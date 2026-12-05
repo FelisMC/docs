@@ -57,7 +57,7 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 - 管理员登录（在管理控制台发起，由已在游戏内的管理员批准）；
 - 首次设置链接中的设置令牌（用于初始化第一个所有者）。
 
-安装位于 Cloudflare Access 之后时，Access 在边缘执行，felis-api 不读取 Access 令牌。登录相关接口按来源地址限流，超出限制时返回 `429 rate_limited` 并附带 `Retry-After` 响应头。
+安装位于 Cloudflare Access 之后时，felis-api 是否校验管理控制台请求的 Access 令牌见 [Cloudflare Tunnel 与 Access](/operations/access#cloudflare)。登录相关接口按来源地址和登录标识分别限流，同一标识无论对应账户是否存在都计入同一额度，超出限制时返回 `429 rate_limited` 并附带 `Retry-After` 响应头。每个来源网络发送登录验证码另有每小时份额，用尽后返回 `429 mail_rate_limited`。
 
 ### API 密钥 {#api-keys}
 
@@ -70,7 +70,8 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 - **开启条件**：所有者在平台设置中开启后才可创建与使用密钥，默认关闭，见[API 密钥](/guide/administration#api-keys)。关闭后所有已有密钥立即失效，重新开启后未过期也未撤销的密钥恢复可用。
 - **身份**：密钥代表创建它的账户。同一请求同时带有会话 Cookie 与 API 密钥时返回 `401`。
 - **会话限定的操作**：密钥不能用来管理密钥，使用 API 密钥管理 `/api/v1/account/api-tokens` 时返回 `403 session_required`。使用 API 密钥的请求也不能通过[身份复核](#reauthentication)，要求身份复核的操作同样返回 `403 session_required`。
-- **有效期与数量**：普通密钥可不设有效期，设置时最长 365 天。每个账户最多 10 个密钥。
+- **有效期与数量**：每个密钥都必须设置有效期，普通密钥最长 365 天。每个账户最多 10 个密钥。
+- **随会话撤销**：用户退出其他设备，或所有者、管理员撤销该用户的全部会话时，该账户的全部密钥一并撤销。
 - **管理密钥**：管理员与所有者创建密钥时可设置 `admin: true`。管理密钥只在管理控制台域名下具有管理权限，必须设置不超过 90 天的有效期，创建时须完成身份复核。
 - **存储与审计**：创建响应返回一次明文密钥，服务端只保存其 SHA-256 摘要。审计日志以 `api_key:<前缀>` 记录来源，前缀是密钥开头的 18 个字符。
 - **跨站检查**：使用 API 密钥的请求不受[跨站写入](#common-behaviour)检查限制。
@@ -97,6 +98,8 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 - 普通用户可使用通行密钥或邮箱验证码复核。
 - 管理员和所有者使用通行密钥复核，或重新登录；单独的邮箱验证码对工作人员不构成复核因素。
 - 使用 API 密钥的请求不能通过身份复核，返回 `403 session_required`。
+- 未成功的复核尝试按账户计数，24 小时内最多 15 次，超出后返回 `429 rate_limited` 并附带 `Retry-After`。
+- 退出其他设备同时会清除账户的受信任设备，因此同样要求身份复核。
 
 ### 首次设置锁定 {#setup-lockdown}
 

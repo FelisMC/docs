@@ -62,7 +62,7 @@ Select **Details** in the user list to:
 - **Linked Minecraft Accounts**: link a game identity, or **Unlink** one. After unlinking, the user loses the in-game identity tied to that UUID.
 - **Quotas**: see [Quotas](#quotas).
 - **Assign server**: give a server to this user; see [Assigning a server](#assign-server).
-- **Sessions**: revoke a single session, or select **Revoke All** to sign the user out of every device.
+- **Sessions**: revoke a single session, or select **Revoke All** to sign the user out of every device and revoke every API key of the user.
 - **Danger Zone**:
   - **Disable User** prevents sign-in and revokes every session at once; **Enable User** allows sign-in again.
   - **Unbind passkeys** removes every passkey of the account, for lost or compromised authenticators; other sign-in methods, including email codes and in-game approval, remain available.
@@ -170,7 +170,7 @@ The submission list shows the review status (Pending Review, Approved, Rejected)
 3. When satisfied, select **Approve**. Approval pins the digest of the current context and starts a Kaniko build and Trivy scan automatically.
 4. To reject, select **Reject** and enter a **Rejection Reason** (up to 1000 characters), which is shown to the submitter.
 
-If the submitter uploaded the context again after your review, approval is refused; download and review the latest version. A submission without an uploaded context cannot be approved. Select **Delete submission** to remove a submission that is no longer needed.
+**Approve** accepts only the context that the approving Admin personally downloaded in full most recently. If that Admin has never downloaded it, or the submitter uploaded the context again after that download, approval is refused; download and review the latest version. Downloads started by another website do not count. A submission without an uploaded context cannot be approved. Select **Delete submission** to remove a submission that is no longer needed.
 
 ## Platform settings {#platform-settings}
 

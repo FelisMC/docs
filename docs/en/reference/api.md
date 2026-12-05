@@ -57,7 +57,7 @@ Sessions are issued by these passwordless sign-in methods:
 - staff login (started on the operator console and approved by a staff member who is in the game);
 - the setup token in the first-run setup link (used to initialize the first Owner).
 
-When the installation sits behind Cloudflare Access, Access is enforced at the edge and felis-api does not read the Access token. The sign-in endpoints are rate-limited per source address; over the limit they return `429 rate_limited` with a `Retry-After` header.
+When the installation sits behind Cloudflare Access, whether felis-api verifies the Access token on operator console requests is described in [Cloudflare Tunnel and Access](/en/operations/access#cloudflare). The sign-in endpoints are rate-limited per source address and per sign-in identifier; an identifier spends the same quota whether or not an account exists for it. Over the limit they return `429 rate_limited` with a `Retry-After` header. Each source network also has an hourly share of sign-in codes; once it is spent, requests for codes return `429 mail_rate_limited`.
 
 ### API keys {#api-keys}
 
@@ -70,7 +70,8 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 - **Availability**: the Owner must turn API keys on in the platform settings before keys can be created or used. The setting is off by default; see [API keys](/en/guide/administration#api-keys). When it is turned off, every existing key stops working immediately. When it is turned on again, keys that have neither expired nor been revoked work again.
 - **Identity**: a key represents the account that created it. A request that carries both a session cookie and an API key returns `401`.
 - **Operations that require a session**: a key cannot manage keys. Using an API key on `/api/v1/account/api-tokens` returns `403 session_required`. A request made with an API key also cannot pass [reauthentication](#reauthentication), and operations that require reauthentication return `403 session_required` for it.
-- **Validity and limit**: an ordinary key may have no expiry; when one is set, it can last at most 365 days. Each account can hold up to 10 keys.
+- **Validity and limit**: every key must have an expiry; an ordinary key can last at most 365 days. Each account can hold up to 10 keys.
+- **Revocation with sessions**: when a user signs out other devices, or the Owner or an Admin revokes all of that user's sessions, every key of the account is revoked as well.
 - **Admin keys**: Admins and the Owner can set `admin: true` when they create a key. An admin key holds administrative permissions only on the operator console domain. It must have a validity period of no more than 90 days, and creating it requires reauthentication.
 - **Storage and audit**: the creation response returns the plain-text key once; the server stores only its SHA-256 digest. The audit log records the source as `api_key:<prefix>`, where the prefix is the first 18 characters of the key.
 - **Cross-site checks**: requests made with an API key are not subject to the [cross-site write](#common-behaviour) check.
@@ -97,6 +98,8 @@ Operations that add, remove or change a way into an account, and the host operat
 - Users reauthenticate with a passkey or an email code.
 - Admins and the Owner reauthenticate with a passkey or by signing in again; an email code alone is not a factor for staff.
 - A request made with an API key cannot pass reauthentication and returns `403 session_required`.
+- Unsuccessful reauthentication attempts are counted per account, up to 15 in 24 hours; beyond that the request returns `429 rate_limited` with a `Retry-After` header.
+- Signing out other devices also clears the account's trusted devices, so it requires reauthentication as well.
 
 ### Setup lockdown {#setup-lockdown}
 
