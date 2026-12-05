@@ -134,7 +134,7 @@ sudo felis node firewall --peers "$PEERS" --controller-ip <主控地址>
 
 ### 使用命令行接入 {#add-worker-cli}
 
-1. 在主控上为每台工作节点创建独立的接入令牌，默认 10 分钟内有效。输出文件仅 root 可读，令牌不会打印：
+1. 在主控上为每台工作节点创建独立的接入令牌，默认 10 分钟内有效；有新节点就绪或到期时，令牌随即撤销。输出文件仅 root 可读，令牌不会打印：
 
    ```bash
    sudo felis node token --name worker-01 --ttl 10m --out /root/worker-01.bootstrap

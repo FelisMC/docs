@@ -134,7 +134,7 @@ Enrollment is for hosts without k3s only; a host that has already joined the clu
 
 ### Enrolling from the command line {#add-worker-cli}
 
-1. On the controller, create a separate bootstrap token for each worker, valid for 10 minutes by default. The output file is readable by root only, and the token is not printed:
+1. On the controller, create a separate bootstrap token for each worker, valid for 10 minutes by default; the token is revoked as soon as a new node becomes Ready or the token expires. The output file is readable by root only, and the token is not printed:
 
    ```bash
    sudo felis node token --name worker-01 --ttl 10m --out /root/worker-01.bootstrap
