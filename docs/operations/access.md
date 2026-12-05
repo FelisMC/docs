@@ -27,7 +27,7 @@ Felis 支持三种访问方式：
 | 访问方式 | TLS | Felis 所做的修改 | 访客地址来源 |
 | --- | --- | --- | --- |
 | 直接访问 | 面板的自签证书，浏览器首次访问时警告 | 记录两个域名并重启 felis-api | TCP 连接的对端地址 |
-| 自有反向代理 | 由 Caddy、nginx、Traefik 等反向代理终止 | 记录两个域名，将 `client_ip_header` 设为 `X-Forwarded-For`，并重启 felis-api | `X-Forwarded-For` 最右侧的一项 |
+| 自有反向代理 | 由 Caddy、nginx、Traefik 等反向代理终止 | 记录两个域名，将 `client_ip_header` 设为 `X-Forwarded-For`，并重启 felis-api | `X-Forwarded-For` 中从右往左第一个不属于受信任代理的地址 |
 | Cloudflare Tunnel | 由 Cloudflare 边缘终止 | 创建名为 `felis` 的隧道并配置域名路由，为管理控制台启用 Cloudflare Access，写入 `/etc/felis/cloudflared.yml`，安装 `cloudflared-felis.service`，确认连接器工作后对公网关闭面板端口 | `CF-Connecting-IP` |
 
 访客地址用于登录接口的按客户端限流。安装时，`felis setup` 的访问方式步骤（「How should people reach the panel?」）选择其中一种；按 Esc 跳过即为直接访问。之后可在面板或 `felis setup` 中随时更改。
@@ -68,6 +68,7 @@ Felis 发给玩家和服务器所有者的面板链接随访问方式变化：
 - 上游地址为 `https://127.0.0.1:30443`。该端口使用自签证书，反向代理须跳过上游 TLS 校验。
 - 转发原始的 `Host` 请求头，Felis 据此区分面板与管理控制台。
 - 反向代理须将访客地址追加到 `X-Forwarded-For`；Caddy、nginx 和 Traefik 默认如此。
+- 本机与集群节点始终视为受信任代理。反向代理位于其他机器或 CDN 之后时，在「访问方式与域名」卡片的「额外信任的代理地址」中填写其出口地址或 CIDR 网段，每行一项或以逗号分隔。未填写时，所有访客都显示为代理的地址，登录限流会同时作用于所有访客。
 - 用防火墙限制面板端口，只允许反向代理访问。否则直接访问端口的客户端可以伪造 `X-Forwarded-For` 中的地址。
 
 Caddy 配置示例（管理控制台域名与面板域名各一段）：
@@ -93,7 +94,8 @@ console.example.com {
 Cloudflare Tunnel 方式由主机主动连接 Cloudflare，不需要对公网开放面板端口：
 
 - 主机创建隧道，为面板域名和管理控制台域名配置路由，并为管理控制台创建 Access 应用，只允许「允许登录的身份」中的邮箱或邮箱域名通过。
-- Access 只在 Cloudflare 边缘执行。felis-api 仍要求自己的登录，且所有请求都经由 cloudflared 到达，因此 felis-api 信任 `CF-Connecting-IP` 中的访客地址。
+- felis-api 仍要求自己的登录，且所有请求都经由 cloudflared 到达，因此 felis-api 信任 `CF-Connecting-IP` 中的访客地址。
+- 在「访问方式与域名」卡片中同时填写「Access 应用 AUD 标签」与「Access 团队域名」后，felis-api 还会校验管理控制台请求携带的 Access 令牌，拒绝未经该 Access 应用放行的请求。AUD 标签可在 Cloudflare Zero Trust 的应用概览页复制，团队域名形如 `your-team.cloudflareaccess.com`。应用前须确认该 Access 应用已覆盖管理控制台域名，否则管理员无法进入管理控制台。两项均留空时，Access 只在 Cloudflare 边缘执行。
 - 连接器确认工作后，Felis 在 nftables 表 `felis_edge` 中将面板端口限制为仅回环地址可访问。连接器未确认工作时不会关闭端口，任务报告 `edge origin NOT fenced: ...`，面板端口保持可访问；隧道恢复后重新应用即可。
 - 失败后重试是安全的：重试会复用已创建的隧道、DNS 记录和 Access 应用，不会重复创建。
 

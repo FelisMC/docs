@@ -27,7 +27,7 @@ Felis supports three access methods:
 | Access method | TLS | What Felis changes | Visitor address taken from |
 | --- | --- | --- | --- |
 | Direct access | The panel's self-signed certificate; browsers warn on the first visit | Records both hostnames and restarts felis-api | The TCP peer |
-| Own reverse proxy | Terminated by your reverse proxy, such as Caddy, nginx or Traefik | Records both hostnames, sets `client_ip_header` to `X-Forwarded-For`, and restarts felis-api | The rightmost entry of `X-Forwarded-For` |
+| Own reverse proxy | Terminated by your reverse proxy, such as Caddy, nginx or Traefik | Records both hostnames, sets `client_ip_header` to `X-Forwarded-For`, and restarts felis-api | The first `X-Forwarded-For` entry, read from the right, that is not a trusted proxy |
 | Cloudflare Tunnel | Terminated at Cloudflare's edge | Creates a tunnel named `felis` and routes the hostnames, puts Cloudflare Access in front of the operator console, writes `/etc/felis/cloudflared.yml`, installs `cloudflared-felis.service`, and closes the panel port to the public once the connector is confirmed serving | `CF-Connecting-IP` |
 
 The visitor address keys the per-client rate limit on the sign-in endpoints. During installation, the access step of `felis setup` ("How should people reach the panel?") picks one of the methods; skipping it with Esc chooses direct access. You can change the method later in the panel or in `felis setup`.
@@ -68,6 +68,7 @@ With your own reverse proxy, Felis only records the hostnames; you configure the
 - The upstream is `https://127.0.0.1:30443`. That port uses the self-signed certificate, so the proxy must skip upstream TLS verification.
 - Forward the original `Host` header; Felis uses it to tell the panel from the operator console.
 - The proxy must append the visitor's address to `X-Forwarded-For`; Caddy, nginx and Traefik do so by default.
+- This host and the cluster nodes are always trusted as proxies. When the reverse proxy runs on another machine or sits behind a CDN, enter its egress addresses or CIDR ranges under **Additional trusted proxy addresses** on the **Access and domain** card, one per line or separated by commas. Without them, every visitor appears as the proxy's address, and the sign-in rate limit applies to all visitors at once.
 - Firewall the panel port so that only the reverse proxy reaches it. Otherwise a client connecting to the port directly can write any address it likes into `X-Forwarded-For`.
 
 A Caddy example, with one block for the operator console hostname and one for the panel hostname:
@@ -93,7 +94,8 @@ console.example.com {
 With Cloudflare Tunnel the host connects out to Cloudflare, and the panel port does not need to be open to the public:
 
 - The host creates the tunnel, routes the panel and operator console hostnames, and creates an Access application for the operator console that admits only the email address or email domain given in **Who may sign in**.
-- Access is enforced at Cloudflare's edge only. felis-api still requires its own sign-in, and since every request arrives through cloudflared, felis-api trusts the visitor address in `CF-Connecting-IP`.
+- felis-api still requires its own sign-in, and since every request arrives through cloudflared, felis-api trusts the visitor address in `CF-Connecting-IP`.
+- Once both **Access application audience (AUD) tag** and **Access team domain** are filled in on the **Access and domain** card, felis-api also verifies the Access token on operator console requests and rejects any request that the Access application did not admit. Copy the AUD tag from the application overview in Cloudflare Zero Trust; the team domain takes the form `your-team.cloudflareaccess.com`. Before applying, confirm that the Access application covers the operator console hostname, or Admins cannot reach the operator console. With both fields empty, Access is enforced at Cloudflare's edge only.
 - Once the connector is confirmed serving, Felis restricts the panel port to loopback in the nftables table `felis_edge`. When the connector cannot be confirmed, the port is left open and the task reports `edge origin NOT fenced: ...`; apply the method again once the tunnel is healthy.
 - Retrying after a failure is safe: a retry reuses the tunnel, DNS records and Access application created so far instead of making duplicates.
 
