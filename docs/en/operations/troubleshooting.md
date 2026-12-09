@@ -1613,7 +1613,7 @@ Act on the cause in the table. A live backup also needs scratch space on the sam
 
 **Cause**
 
-The world cleanup runs once a day as a Job in the `minecraft` namespace. On every install it expires old backups and reads archives back to verify them. With a worlds root configured, it also archives and removes worlds idle for more than 15 days and carries out servers given up or deleted in the panel. A world is never removed without a confirmed backup, so a failed run keeps the worlds. The run fails (exits 1) when any of these counters in its summary line is above zero: `skipped` (servers the run failed on), `expire_failed` (expired backups it could not remove), `corrupt` (archives that failed verification and are now marked **Corrupt**) or `verify_failed` (archives that could not be read; retried next run). The Job retries twice.
+The world cleanup runs every 15 minutes as a Job in the `minecraft` namespace. It expires old backups, reads archives back to verify them, archives and removes worlds idle for more than 15 days, and carries out servers given up or deleted in the panel. A world is never removed without a confirmed backup, so a failed run keeps the worlds. The run fails (exits 1) when any of these counters in its summary line is above zero: `skipped` (servers the run failed on), `expire_failed` (expired backups it could not remove), `corrupt` (archives that failed verification and are now marked **Corrupt**) or `verify_failed` (archives that could not be read; retried next run). The Job retries twice.
 
 **Diagnosis**
 

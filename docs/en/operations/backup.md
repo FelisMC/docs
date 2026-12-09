@@ -37,7 +37,7 @@ A world backup is a compressed archive of the server's entire data volume, the v
 
 Libraries and cache account for most of the size of a stock Paper server: a fresh instance is about 170 MB before its world grows. Size the archive store for whole data volumes ([Storage and disks](/en/operations/storage#disk-layout)).
 
-Every archive is checked against a sha256 recorded when it was written. The daily cleanup run reads back up to ten archives that have not been checked in the past week. An archive that fails the check is marked **Corrupt** on the server's backup page and cannot be restored.
+Every archive is checked against a sha256 recorded when it was written. Each world cleanup run reads back up to ten archives that have not been checked in the past week. An archive that fails the check is marked **Corrupt** on the server's backup page and cannot be restored.
 
 ### Kinds of backup {#backup-kinds}
 
@@ -124,7 +124,7 @@ The Owner sets backup and audit retention on **Platform settings → Notificatio
 | **Store and audit**: **Backup store cap (GiB)** | `max_local_bytes` | 0–1048576 (0: no cap) |
 | **Store and audit**: **Days audit rows are kept** | `[audit] retention` | 0 (keep every row), or 30–3650 days |
 
-- Select **Save retention settings** to apply. felis-api applies a save at once; the backup Job reads the policy when it starts, and world cleanup on its next daily run.
+- Select **Save retention settings** to apply. felis-api applies a save at once; the backup Job reads the policy when it starts, and world cleanup on its next run.
 - Until a policy is saved, the card shows the values from `felis.toml`, rounded to the card's units. **Restore install-time settings** discards the saved values, and `felis.toml` applies again.
 - `warn_before`, the warning offsets of world cleanup, is set only in `felis.toml`.
 - When the saved policy cannot be read, `felis.toml` stays in force: felis-api logs `felis.toml stands`, and the backup Job and world cleanup log `the panel's retention policy is unreadable, [archive] stands`.
@@ -147,7 +147,7 @@ A restore without the safety snapshot overwrites the current world permanently. 
 
 ### Deleting a backup {#delete-backup}
 
-**Delete backup** removes a backup from every list and every restore at once. Its archive is deleted at the next daily cleanup run, and its off-site copy at the next sync. Admins may delete any backup; users may delete only backups of worlds they owned. While a restore may be reading the archive, the delete answers `409 restore_in_progress`. The audit action is `backup.delete`, with the backup id, former owner and size.
+**Delete backup** removes a backup from every list and every restore at once. Its archive is deleted at the next cleanup run, and its off-site copy at the next sync. Admins may delete any backup; users may delete only backups of worlds they owned. While a restore may be reading the archive, the delete answers `409 restore_in_progress`. The audit action is `backup.delete`, with the backup id, former owner and size.
 
 Until the next cleanup run, an admin can take a delete back with the backup id from the audit entry. Clearing `offsite_at` makes the next sync copy the archive off site again in case its copy is already gone:
 
@@ -160,6 +160,15 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 ::: danger
 An archive written by world cleanup can be the only remaining copy of a removed world. Once the cleanup run has deleted it, it cannot be recovered.
 :::
+
+### Archives of removed servers {#archives}
+
+After a server is deleted, released or reclaimed for idleness, the archive world cleanup wrote for it is listed on the panel's **Archives** page until its `retention` ends (90 days by default). Owners see every archive; other users see the archives of servers they once owned. Each archive shows its former server, former owner, creation time, size and expiry.
+
+- **Restore**: choose a server under **Restore into** and select **Restore this backup**. The archive overwrites that server's current world, so stop the server first; a server that has never started needs no safety snapshot. Users can restore only into servers they own; admins into any server. If no server is offered, create one first.
+- **Delete permanently**: select **Delete backup**. The rules of [Deleting a backup](#delete-backup) apply. The archive file is removed at the next cleanup run and cannot be recovered afterwards.
+
+A corrupt or expired archive cannot be restored.
 
 ## Back up every world {#backup-now}
 
@@ -198,7 +207,7 @@ With `-stop` (**Stop running servers first**), the players on every running serv
 
 ## World cleanup {#world-cleanup}
 
-World cleanup (the reaper) is a Kubernetes CronJob that runs once a day. It always maintains the archive store. When it is enabled, it also archives and removes worlds that have been idle for more than 15 days.
+World cleanup (the reaper) is the Kubernetes CronJob `felis-reaper`, which runs every 15 minutes. It maintains the archive store and archives and removes the worlds of deleted or released servers, as well as worlds that have been idle for more than 15 days. Whatever node a world is on, the cleanup run packs it on that node and sends it to the archive service `felis-archive`.
 
 ### Archive store maintenance {#store-maintenance}
 
@@ -210,9 +219,9 @@ Every run:
 
 ### Removing idle worlds {#idle-worlds}
 
-Idle-world removal is enabled by the installer variable `FELIS_WORLDS_HOST_PATH`. On the k3s the installer provisions, rerun the installer with `FELIS_WORLDS_HOST_PATH=/var/lib/rancher/k3s/storage` ([Installation](/en/guide/deployment#install)). Without it, the installer reports `idle-world retention is off`, the run only maintains the archive store, and its summary shows `evaluated=0`.
+Idle-world removal is on whenever world cleanup is. An installation with the Helm value `backups.enabled=false` has no archive store, so the run evaluates no server and its summary shows `evaluated=0`; with `cronjobs.reaper.enabled=false`, no cleanup job is deployed.
 
-With idle-world removal enabled:
+Idle-world removal follows these rules:
 
 - A world is removed only when its server has had no join for more than 15 days. The 15-day limit is fixed. A join or a claim of the server restarts the clock.
 - The owner receives an email warning 3 days and 1 day before removal (`warn_before`), at the owner's verified address, through the mail relay ([Mail relay](/en/operations/monitoring#mail-relay)). Without a relay no warning is sent; a warning counts as sent only once it is delivered. Unowned servers receive no warning and are still removed.

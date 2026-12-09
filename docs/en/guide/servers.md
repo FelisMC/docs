@@ -488,7 +488,7 @@ Manual actions:
 - **Restore this backup**: stops the server (with a 30-second notice to online players) and overwrites the current world with the chosen backup. Tick **Take a safety snapshot of the current world first (recommended)**: the restore starts only once the snapshot succeeds, and nothing is restored if it fails. To undo a restore, restore the **Pre-restore snapshot**; the last 3 pre-restore snapshots are kept.
 - **Download backup**: downloads a `.tar.gz`, checked during transfer against the sha256 recorded at backup time.
 - **Export world**: stop the server first. The current world is packaged as a `.tar.gz` and downloaded automatically; keep the page open, as the server cannot start until the download ends.
-- **Delete backup**: the backup leaves the list at once and can no longer be restored. Its archive is removed at the next daily cleanup, and its off-site copy at the next sync.
+- **Delete backup**: the backup leaves the list at once and can no longer be restored. Its archive is removed at the next reclaim run, and its off-site copy at the next sync.
 
 A backup that fails read-back verification is marked **Corrupt** and cannot be restored intact. **Recent operations** lists backup, restore and export tasks with the reason for any failure. When the backup store is full, manual backups by server owners are refused.
 
@@ -529,7 +529,7 @@ A server owner can give up a server; Admins can also delete it:
 1. On the server's **Settings** tab, select **Give up** or **Delete** in the **Danger zone**.
 2. Type the server's name and confirm.
 
-The server then stops and is processed at the next daily reclaim run; until then it stays stopped and cannot be started. Archives are kept for 90 days by default. Before the run, select **Cancel request** on the console to withdraw it; a deletion requested by an Admin can be cancelled only by an Admin. A server that was given up counts toward the account's quota until it has been processed.
+The server then stops and is processed at the next reclaim run; until then it stays stopped and cannot be started. Archives are kept for 90 days by default and are listed on the panel's **Archives** page, where they can be restored into another server or deleted permanently; see [Archives of removed servers](/en/operations/backup#archives). Before the run, select **Cancel request** on the console to withdraw it; a deletion requested by an Admin can be cancelled only by an Admin. A server that was given up counts toward the account's quota until it has been processed.
 
 With world cleanup enabled, worlds nobody has played for more than 15 days are backed up and then deleted. See [World cleanup](/en/operations/backup#world-cleanup).
 
