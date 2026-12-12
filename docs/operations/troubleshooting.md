@@ -1123,21 +1123,33 @@ sudo k3s kubectl get pods -A | grep -v Running
 
 **原因**
 
-安装与安装时的 IP 地址绑定。k3s 节点、网络策略、面板证书和默认的 `<ip>.nip.io` 根域名都使用该地址。主机失去该地址后（DHCP 租约变化、虚拟机迁移），集群和游戏代理仍使用旧地址，面板也无法通过原名称访问。
+以下几处记录主机的 IP 地址：
+
+- k3s 节点在 k3s 启动时登记主机地址，重启 k3s 之前一直使用登记的地址。
+- 网络策略 `felis-server-egress` 拒绝游戏服务器访问各节点自身的地址，拒绝名单由安装命令在每次运行时按当时的地址生成。
+- 工作节点按 `felis node join` 时给出的地址连接主控。
+- 形如 `<ip>.nip.io` 的根域名直接包含地址。
+
+主机地址变化后（DHCP 租约变化、虚拟机迁移），节点变为 `NotReady`，工作节点失去与主控的连接。新地址是公网地址时，网络策略没有拒绝该地址，operator 暂不启动新的服务器（服务器状态原因为 `NodeAddressReachable`），看门狗随即发出告警。
 
 **排查**
-
-节点变为 `NotReady`，或 k3s 日志中出现连接旧地址失败的记录：
 
 ```bash
 ip -brief address
 sudo k3s kubectl get nodes -o wide
 sudo journalctl -u k3s -n 100
+sudo felis doctor
 ```
+
+`felis doctor` 在「Kubernetes cluster」下列出 `node/<节点名>/address` 时，网络策略没有拒绝该节点当前的地址。
 
 **解决**
 
-1. 为主机恢复原地址：在路由器上设置 DHCP 保留，或配置静态地址。使用 NetworkManager 时（例如 Rocky Linux）：
+可以为主机恢复原地址，也可以让安装改用新地址。
+
+恢复原地址：
+
+1. 在路由器上设置 DHCP 保留，或配置静态地址。使用 NetworkManager 时（例如 Rocky Linux）：
 
    ```bash
    sudo nmcli con mod <connection> ipv4.method manual ipv4.addresses <ip>/<prefix> ipv4.gateway <gateway> ipv4.dns <dns>
@@ -1151,7 +1163,29 @@ sudo journalctl -u k3s -n 100
    sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
    ```
 
-集群安装目前不支持将安装迁移到新地址。主机必须更换地址时，应在操作前为每台服务器创建最新备份（见[备份全部世界](/operations/backup#backup-now)），并保留数据库备份包（见[复制到主机之外](/operations/backup#copy-off-host)）。
+改用新地址：
+
+1. 在主控主机上以安装时使用的通道重新运行安装命令，见[升级 Felis](/operations/upgrade#update)。k3s 节点仍登记着主机已不再持有的地址时，安装器先重启 k3s，使节点登记当前地址；随后按主机与各节点当前的地址更新网络策略的拒绝名单。
+2. 主控地址变化时，在主控上运行 `sudo felis node token` 生成加入令牌，再在每个工作节点上以新地址重新加入。重新加入会重启 k3s-agent，节点保留原有的审批状态：
+
+   ```bash
+   sudo felis node join --server https://<new-controller-ip>:6443 --token-file -
+   ```
+
+3. 工作节点地址变化时，在主控上放行该节点的新地址，在该工作节点上重启 k3s-agent，再在主控上重新运行一次安装命令，使拒绝名单包含该节点的新地址：
+
+   ```bash
+   sudo felis node allow-peer <new-worker-ip>   # 在主控上
+   sudo systemctl restart k3s-agent             # 在工作节点上
+   ```
+
+4. 根域名形如 `<旧地址>.nip.io` 时，改为新地址，影响与后续处理见[更换根域名](/operations/access#change-domain)：
+
+   ```bash
+   sudo felis domain set -yes <new-ip>.nip.io
+   ```
+
+5. 运行 `sudo felis doctor`，确认不再列出 `node/<节点名>/address`。
 
 ### k3s 证书即将过期 {#k3s-certificates}
 

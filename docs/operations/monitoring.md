@@ -63,6 +63,7 @@ checks run as the felis-watchdog CronJob runs them (config /etc/felis/felis.toml
 | 最近 24 小时内有备份、恢复或世界清理任务失败 | 立即，仅一次 | 警告 |
 | 世界清理 CronJob 超过 26 小时没有成功运行 | 立即 | 警告 |
 | 节点 `NotReady`，或 kubelet 报告磁盘、内存或 PID 压力 | 5 分钟（压力为 2 分钟） | 严重 |
+| 网络策略 `felis-server-egress` 没有拒绝某个节点自身的地址，新的服务器暂不启动（见[主机地址发生变化](/operations/troubleshooting#host-address-changed)） | 5 分钟 | 严重 |
 | PostgreSQL 不可达 | 3 分钟 | 严重 |
 | 数据库中记录的最新每日数据库备份包超过 26 小时或不存在；之后的手动备份包不会解除此告警 | 10 分钟 | 严重 |
 | 镜像仓库中的构建扫描漏洞库超过 72 小时没有刷新 | 10 分钟 | 警告 |

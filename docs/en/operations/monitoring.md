@@ -63,6 +63,7 @@ The watchdog runs from the CronJob `felis-watchdog`, every 5 minutes by default;
 | A backup, restore or world cleanup job failed in the last 24 hours | At once, once | Warning |
 | The world cleanup CronJob last succeeded more than 26 hours ago | At once | Warning |
 | A node is `NotReady`, or the kubelet reports disk, memory or PID pressure | 5 min (pressure: 2 min) | Critical |
+| The network policy `felis-server-egress` does not deny a node its own address, so servers are held back from starting (see [The host's address changed](/en/operations/troubleshooting#host-address-changed)) | 5 min | Critical |
 | PostgreSQL is unreachable | 3 min | Critical |
 | The newest daily database bundle recorded in the database is more than 26 hours old, or none exists; a later manual bundle does not clear it | 10 min | Critical |
 | The build scan vulnerability database in the registry has not been refreshed for 72 hours | 10 min | Warning |

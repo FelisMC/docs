@@ -1410,21 +1410,33 @@ The largest consumers are usually k3s's images (`sudo k3s crictl images`) and th
 
 **Cause**
 
-An install is bound to the IP address it was installed on. The k3s node, the network policies, the panel certificate and the default `<ip>.nip.io` root domain all use it. When the host loses that address (a DHCP lease that came back different, a moved virtual machine), the cluster and the game proxy keep using the old address and the panel stops answering on its old name.
+The host's IP address is recorded in these places:
+
+- The k3s node registers the host's address when k3s starts and keeps it until k3s restarts.
+- The network policy `felis-server-egress` denies game servers the nodes' own addresses; the install command builds that list from the addresses at hand each time it runs.
+- Workers reach the controller at the address given to `felis node join`.
+- A root domain of the form `<ip>.nip.io` carries the address itself.
+
+When the host's address changes (a DHCP lease that came back different, a moved virtual machine), the node turns `NotReady` and workers lose the controller. When the new address is public, the network policy does not deny it, so the operator holds new servers back from starting (the server's status reason is `NodeAddressReachable`) and the watchdog sends an alert.
 
 **Diagnosis**
-
-The node turns `NotReady`, or the k3s log shows failed connections to the old address:
 
 ```bash
 ip -brief address
 sudo k3s kubectl get nodes -o wide
 sudo journalctl -u k3s -n 100
+sudo felis doctor
 ```
+
+When `felis doctor` lists `node/<node name>/address` under "Kubernetes cluster", the network policy does not deny that node's current address.
 
 **Resolution**
 
-1. Give the host its old address back, either as a DHCP reservation on the router or as a static address. With NetworkManager (for example on Rocky Linux):
+Either give the host its old address back, or move the install to the new address.
+
+To give the host its old address back:
+
+1. Set a DHCP reservation on the router or a static address. With NetworkManager (for example on Rocky Linux):
 
    ```bash
    sudo nmcli con mod <connection> ipv4.method manual ipv4.addresses <ip>/<prefix> ipv4.gateway <gateway> ipv4.dns <dns>
@@ -1438,7 +1450,29 @@ sudo journalctl -u k3s -n 100
    sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
    ```
 
-A cluster installation cannot be moved to a new address yet. When the host must change its address, take a fresh backup of every server first (see [Back up every world](/en/operations/backup#backup-now)) and keep the database bundles (see [Copying off the host](/en/operations/backup#copy-off-host)).
+To move the install to the new address:
+
+1. On the controller host, run the install command again on the channel it was installed with; see [Upgrading Felis](/en/operations/upgrade#update). While the k3s node still carries an address the host no longer holds, the installer first restarts k3s so the node registers the current one; it then rebuilds the network policy's deny list from the current addresses of the host and of every node.
+2. When the controller's address changed, run `sudo felis node token` on the controller for a join token, then join each worker again at the new address. Joining again restarts k3s-agent, and the node keeps its approval:
+
+   ```bash
+   sudo felis node join --server https://<new-controller-ip>:6443 --token-file -
+   ```
+
+3. When a worker's address changed, allow its new address on the controller, restart k3s-agent on that worker, then run the install command on the controller once more so the deny list holds the worker's new address:
+
+   ```bash
+   sudo felis node allow-peer <new-worker-ip>   # on the controller
+   sudo systemctl restart k3s-agent             # on the worker
+   ```
+
+4. When the root domain has the form `<old-address>.nip.io`, change it to the new address; for the effects and the follow-up, see [Changing the root domain](/en/operations/access#change-domain):
+
+   ```bash
+   sudo felis domain set -yes <new-ip>.nip.io
+   ```
+
+5. Run `sudo felis doctor` and confirm that it no longer lists `node/<node name>/address`.
 
 ### k3s certificates are about to expire {#k3s-certificates}
 
