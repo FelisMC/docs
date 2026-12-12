@@ -173,6 +173,7 @@ of its conditions:
 | `ServiceAddressPending` | The server's Service has no cluster address yet | 2 s |
 | `RconSecretUnavailable` | The Secret holding the RCON password is missing or lacks the referenced key | 10 s |
 | `RconNotReachable` | The RCON check could not connect or log in | 2 s |
+| `NodeAddressReachable` | The game servers' egress policy still admits a node address, so the operator creates no game pod | 10 s |
 
 **Diagnosis**
 
@@ -238,6 +239,17 @@ For `RconNotReachable`, the message names the kind of failure:
   25575, the only port `spec.rcon.port` accepts.
 - `RCON probe failed; the operator log has the error`: any other error. The `RCON probe failed`
   entry in the operator log gives the exact error.
+
+For `NodeAddressReachable`, the message names the node address game servers can still reach.
+Before it creates a game pod, the operator confirms that the `felis-server-egress` network
+policy blocks every address of every node, and starts the server only once it does; servers
+already running are unaffected. Common causes and fixes:
+
+- A node joined after installation, or a node's address changed: run the install command again
+  on the controller. The installer writes every node address into
+  `networkPolicies.serverEgressDenyCIDRs`.
+- A range in `networkPolicies.serverEgressAllowCIDRs` contains a node address: narrow the range
+  to the hosts the servers need.
 
 Each RCON check has a fixed 5-second timeout. The time limit for the whole start is a
 separate setting (see [A server shows Failed to start](#server-failed)).

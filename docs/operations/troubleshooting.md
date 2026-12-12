@@ -119,6 +119,7 @@ sudo felis start
 | `ServiceAddressPending` | 服务器的 Service 尚未分配集群地址 | 2 秒 |
 | `RconSecretUnavailable` | 存放 RCON 密码的 Secret 不存在，或缺少引用的键 | 10 秒 |
 | `RconNotReachable` | RCON 检查无法连接或无法登录 | 2 秒 |
+| `NodeAddressReachable` | 游戏服务器的出站策略仍放行某个节点地址，operator 不创建游戏 Pod | 10 秒 |
 
 **排查**
 
@@ -172,6 +173,11 @@ sudo k3s kubectl -n minecraft get secret <secret> -o jsonpath='{.data.<key>}' | 
 - `RCON authentication failed`：Secret 中的密码与服务器的 `rcon.password` 不一致，请使两者一致。
 - `RCON connection refused` 或 `RCON connection timed out`：服务器尚未开放 RCON 端口、`server.properties` 中未启用 RCON，或镜像监听的端口不是 25575（`spec.rcon.port` 只接受该端口）。
 - `RCON probe failed; the operator log has the error`：其他错误。operator 日志中的 `RCON probe failed` 记录给出具体错误。
+
+原因为 `NodeAddressReachable` 时，消息给出游戏服务器仍能访问的节点地址。operator 在创建游戏 Pod 前确认 `felis-server-egress` 网络策略拦截了每个节点的全部地址，确认通过后才启动服务器；已在运行的服务器不受影响。常见原因及处理：
+
+- 安装后加入了节点，或节点地址发生变化：在控制节点上重新运行安装命令。安装脚本会把所有节点地址写入 `networkPolicies.serverEgressDenyCIDRs`。
+- `networkPolicies.serverEgressAllowCIDRs` 中的范围包含节点地址：将该范围缩小到服务器实际需要访问的主机。
 
 每次 RCON 检查的超时固定为 5 秒。整个启动过程的时限是另一项设置（见[服务器显示「启动失败」](#server-failed)）。
 
