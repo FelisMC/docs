@@ -6,7 +6,7 @@ description: Find the cause of a Felis problem from what you observe, confirm it
 # Troubleshooting {#troubleshooting}
 
 This page helps operators diagnose and fix problems on a Felis host. Start with the first
-steps, which show the state of the whole host, then go to the entry that matches what you
+steps, which show the state of the whole platform, then go to the entry that matches what you
 observe. Each entry describes the symptom, its causes, how to confirm the cause and how to
 resolve it. Entries are grouped by area: servers, players and routing, the panel and
 sign-in, the internal API, account linking, builds and images, the host, backups and the
@@ -14,17 +14,17 @@ database, mail, and files and schedules. The [quick reference](#quick-reference)
 maps common symptoms to entries.
 
 ::: info
-Commands on this page run as root on the Felis host. `kubectl` commands use the copy that
-ships with k3s (`sudo k3s kubectl …`), because the cluster's administrator credentials in
-`/etc/rancher/k3s/k3s.yaml` are readable by root only. Game servers run in the `minecraft`
-namespace and the control plane in the `felis` namespace.
+Commands on this page run as root on the controller host. `kubectl` commands use the copy
+that ships with k3s (`sudo k3s kubectl …`), because the cluster's administrator credentials
+in `/etc/rancher/k3s/k3s.yaml` are readable by root only. The control plane runs in the
+`felis` namespace and game servers in the `minecraft` namespace.
 :::
 
 ## First steps {#first-steps}
 
-Before you look at a specific symptom, check the state of the whole host. The commands in
-this section only read: they change nothing and send no mail, so they are safe to run at
-any time. The Owner can run the same checks from the panel.
+Before you look at a specific symptom, check the state of the whole platform. The commands
+in this section only read: they change nothing and send no mail, so they are safe to run at
+any time.
 
 ### Check the platform status {#check-status}
 
@@ -32,16 +32,17 @@ any time. The Owner can run the same checks from the panel.
 sudo felis status
 ```
 
-`felis status` prints the platform at a glance: the release, the node and its kubelet, each
-control-plane Deployment (ready replicas, image, restarts), the game proxy (the
-`felis-velocity` unit and whether the game port accepts connections), every server with its
-desired state, phase, players and newest world backup, the newest database bundle, the
-off-site copy, disks and memory, and the alerts the watchdog has open.
+`felis status` lists the pods, Services and CronJobs in the `felis` namespace. The pods of
+the control-plane components (`felis-api`, `felis-operator`, `felis-postgres`, `registry`,
+`felis-velocity`) should be `Running` and fully ready; the CronJob columns give the last
+time each scheduled task was scheduled.
 
-A component that is down is reported as such and the rest still prints. With k3s stopped,
-the cluster line reads `unreachable (...)` and the servers read
-`unknown while the cluster is unreachable`. With PostgreSQL down, the backup column reads
-`?` and a line below the table gives the reason.
+To see the nodes and the game servers:
+
+```bash
+sudo k3s kubectl get nodes -o wide
+sudo k3s kubectl -n minecraft get minecraftservers
+```
 
 ### Run the health check {#run-doctor}
 
@@ -49,12 +50,12 @@ the cluster line reads `unreachable (...)` and the servers read
 sudo felis doctor
 ```
 
-`felis doctor` runs every check the watchdog runs, with the watchdog's own settings, and adds
-what only the host shows: a Felis unit that failed, `k3s` or `felis-velocity` stopped, a
-timer that no longer fires, alerts that reach no one (no mail relay, or no Owner with a
-verified address) and an unusable heartbeat URL. It prints one line per area: `✓` fine, `!`
-warning, `✗` critical, `-` not checked, with the reason. Each finding says where to look
-next:
+`felis doctor` runs every check the watchdog runs inside felis-api, with the parameters of
+the watchdog CronJob, and additionally checks whether that CronJob is suspended or its last
+run failed, whether alerts can reach anyone (a mail relay is configured and an Owner has a
+verified address) and whether the heartbeat URL is usable. It prints one line per area: `✓`
+fine, `!` warning, `✗` critical, `-` not checked, with the reason. Each finding says where to
+look next:
 
 ```text
 ✓  configuration
@@ -62,90 +63,97 @@ next:
 ✗  PostgreSQL
      critical postgres: PostgreSQL is unreachable: sign-in, the panel and server management fail
               → k3s kubectl -n felis get pods -l app.kubernetes.io/component=postgres; k3s kubectl -n felis logs deploy/felis-postgres --tail=100 (...)
--  off-site copy: not checked, not configured
+✓  database backups
 ...
 1 problem(s): 1 critical, 0 warning(s)
 ```
 
 The command exits with status 1 when it finds a problem and 0 otherwise, so scripts can use
-it. It sends no mail and leaves the watchdog's state alone; the watchdog mails open alerts on
-its own schedule. [Monitoring and alerts](/en/operations/monitoring#diagnostics) describes
-every check.
+it. It sends no mail and leaves the watchdog's state alone; the watchdog sends alerts on its
+own schedule. [Status and health checks](/en/operations/monitoring#diagnostics) describes
+every check. The command cannot run while felis-api is down; in that case, see
+[Platform services are not running](#services-down).
 
-### Create a support bundle {#create-support-bundle}
+### Collect information for help {#collect-info}
 
-When you ask someone for help, attach a support bundle:
+When you ask someone for help, attach the output of these commands:
 
 ```bash
-sudo felis support-bundle
+sudo felis status
+sudo felis doctor
+sudo k3s kubectl get nodes -o wide
+sudo k3s kubectl -n felis get events --sort-by=.lastTimestamp
+sudo k3s kubectl -n felis logs deploy/felis-api --tail=500
+sudo k3s kubectl -n felis logs deploy/felis-operator --tail=500
 ```
 
-The bundle is written to `/var/lib/felis/support/felis-support-<host>-<time>.tar.gz` with
-mode 0600; `-o DIR` writes it to another directory. It contains the output of `felis status`
-and `felis doctor`, a configuration summary without credentials, the Felis units and their
-journals (`-since 48h` and `-log-lines 2000` by default), and the state, events and recent
-logs of the control-plane, build and server namespaces. Game server logs contain player
-names, IP addresses and chat; the bundle includes them only with `-server-logs`.
-
-Secrets, ConfigMaps, configuration file contents, the database and worlds are never
-collected, and credentials are removed from everything that is collected. `MANIFEST.txt` in
-the bundle lists what it holds, what was removed and what could not be collected.
+When the problem concerns a server, also attach
+`sudo k3s kubectl -n minecraft describe minecraftserver <server>` and that server's log. Game
+server logs contain player names, IP addresses and chat; make sure they may be shared before
+you send them.
 
 ::: warning
-Read the bundle before you send it anywhere. A secret written in a format the redaction
-rules do not recognise stays in the bundle.
+This output contains no Secret contents. Never attach the output of `kubectl get secret`,
+`felis.toml` or a database bundle: each holds credentials that give full control of the
+installation (see [Secrets](/en/reference/configuration#secrets)).
 :::
-
-See [Support bundle](/en/operations/monitoring#support-bundle) for the full contents.
 
 ### Find the logs {#logs}
 
 | Component | Command |
 | --- | --- |
-| Panel and API (`felis-api`) | `sudo k3s kubectl -n felis logs deploy/felis-api` |
-| Operator (server lifecycle) | `sudo k3s kubectl -n felis logs deploy/felis-operator` |
-| Database | `sudo k3s kubectl -n felis logs deploy/felis-postgres` |
+| Panel and API (`felis-api`) | `sudo felis logs api` |
+| Operator (server lifecycle) | `sudo felis logs operator` |
+| Database | `sudo felis logs postgres` |
+| Image registry | `sudo felis logs registry` |
+| Game proxy (Velocity) | `sudo k3s kubectl -n felis logs deploy/felis-velocity` |
+| Watchdog | `sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=watchdog` |
 | A game server | `sudo k3s kubectl -n minecraft logs <server>-0`, or the server's console in the panel |
 | Login space and lobby | `sudo k3s kubectl -n minecraft logs login-0`, `sudo k3s kubectl -n minecraft logs lobby-0` |
-| Game proxy (Velocity) | `sudo journalctl -u felis-velocity` |
-| Watchdog | `sudo journalctl -u felis-watchdog` |
-| Host operations started from the panel | `sudo journalctl -u felis-node-control` |
 | k3s | `sudo journalctl -u k3s` |
 
-Add `--tail=200` to `kubectl logs`, or `-n 200` to `journalctl`, to read only the most recent
-lines.
+`felis logs` follows the log until you press Ctrl+C. Add `--tail=200` to `felis logs` or
+`kubectl logs`, or `-n 200` to `journalctl`, to read only the most recent lines.
 
 ### Use the panel {#panel-diagnostics}
 
-The Owner can run the same checks without a shell:
-
-- **Maintenance & Backups → Status** shows the host status (`felis status`) and the
-  watchdog's open alerts.
-- **Maintenance & Backups → Diagnostics** contains the **Health check** card
-  (`felis doctor`; select **Run health check**) and the **Support bundle** card
-  (`felis support-bundle`; select **Create support bundle**, and enable
-  **Include game server logs** only when the problem concerns a server). The bundle
-  downloads through the browser.
-
-Each host task requires a fresh identity verification and is recorded in the audit log, and
-only one host task runs at a time. When the panel cannot reach the host, for example because
-`felis-node-control` is down, use the commands above.
-[Running host operations from the panel](/en/operations/#panel-host-operations) lists every
-operation and its command-line equivalent.
+**Maintenance & Backups → Status** shows the platform version, the root domain, the access
+method and the upload storage setting; the **Control-plane database backup** card on
+**Maintenance & Backups → Backups** shows the time of the newest daily backup. The health of
+the control-plane components and the watchdog's alerts are available through the commands
+above and the [alert mail](/en/operations/monitoring#alerts).
 
 ## Platform services are not running {#services-down}
 
-When the platform did not fully come back after a reboot, or `felis status` or `felis doctor`
-shows units such as k3s or the game proxy not running, run:
+After the controller host reboots, k3s starts as a systemd service and the control-plane
+Deployments come back with the cluster; nothing else is needed. When `felis status` cannot
+reach the cluster, or control-plane pods stay not ready for a long time:
 
-```bash
-sudo felis start
-```
+1. Check and start k3s:
 
-It starts the cluster and waits for the node to be Ready, then starts the other services and
-timers set to start at boot, then waits for every control plane Deployment to be ready, and
-prints the outcome of each. Services already running are left alone. If a part still does not
-come up, read its logs with the command the output gives; see [felis start](/en/reference/cli#start).
+   ```bash
+   sudo systemctl status k3s
+   sudo systemctl start k3s
+   sudo journalctl -u k3s -n 200
+   ```
+
+2. Once the node is Ready, wait for the control plane:
+
+   ```bash
+   sudo k3s kubectl get nodes
+   sudo k3s kubectl -n felis wait --for=condition=Available deploy/felis-postgres deploy/felis-api deploy/felis-operator --timeout=5m
+   ```
+
+3. When a pod is still not ready, read its events and logs:
+
+   ```bash
+   sudo k3s kubectl -n felis describe pod <pod>
+   sudo k3s kubectl -n felis logs <pod> --previous
+   ```
+
+   When the events show `Evicted` or disk pressure, see
+   [Pods are evicted or images go missing when the disk fills](#disk-full-symptoms); when the
+   database is not ready, see [The database is unavailable](#database-unavailable).
 
 ## Servers {#server-problems}
 
@@ -213,7 +221,7 @@ For `PodNotReady`, act on what `describe pod` shows:
 | Volume claim `Pending` (`sudo k3s kubectl -n minecraft get pvc`) | The storage class does not exist, or no class can provide the requested size | Correct the storage class or the size |
 | The container restarts before the game port opens | The server software, its plugins or its start script fail | Read the container log and fix the server's configuration, plugins or image |
 | Stuck in an `Init:` step, or `AccessDeniedException` / `Permission denied` in the log | Game servers run as uid and gid 1000 with all capabilities dropped. Before each start, the `prepare-data` init container hands world files to 1000:1000 | Read `sudo k3s kubectl -n minecraft logs <server>-0 -c prepare-data`: it reports how many entries it changed and lists up to 20 it could not change. An image that writes outside `/data` and `/tmp` must be rebuilt to keep its state under `/data` |
-| Every start waits about 30 seconds in its last `Init:` step | The `egress-gate` init container waits until the server's network fence is in effect | Read `sudo k3s kubectl -n minecraft logs <server>-0 -c egress-gate`. `is unreachable after …; the egress lock is in effect` is the normal result. `still answers after 30s; starting anyway` means network policies are not enforced (a CNI without NetworkPolicy support, or k3s started with `--disable-network-policy`), or an allowed private range for game servers (`--server-egress-allow-cidr`) covers the node. Narrow the range to the hosts the servers need |
+| Every start waits about 30 seconds in its last `Init:` step | The `egress-gate` init container waits until the server's network fence is in effect | Read `sudo k3s kubectl -n minecraft logs <server>-0 -c egress-gate`. `is unreachable after …; the egress lock is in effect` is the normal result. `still answers after 30s; starting anyway` means network policies are not enforced (a CNI without NetworkPolicy support, or k3s started with `--disable-network-policy`), or an allowed private range for game servers (the Helm value `networkPolicies.serverEgressAllowCIDRs`) covers the node. Narrow the range to the hosts the servers need |
 | `FailedCreate … violates PodSecurity "baseline"` | The `minecraft` namespace enforces the `baseline` Pod Security profile, and the refused pod was created or edited outside Felis | Run `sudo k3s kubectl get events -n minecraft --field-selector reason=FailedCreate` to see the offending field, and remove that change |
 
 For `RconSecretUnavailable`, the message names the problem:
@@ -248,8 +256,9 @@ already running are unaffected. Common causes and fixes:
 - A node joined after installation, or a node's address changed: run the install command again
   on the controller. The installer writes every node address into
   `networkPolicies.serverEgressDenyCIDRs`.
-- A range in `networkPolicies.serverEgressAllowCIDRs` contains a node address: narrow the range
-  to the hosts the servers need.
+- A range in the Helm value `networkPolicies.serverEgressAllowCIDRs` contains a node address:
+  narrow the range to the hosts the servers need (see
+  [Helm values](/en/reference/configuration#helm-values) for how to change it).
 
 Each RCON check has a fixed 5-second timeout. The time limit for the whole start is a
 separate setting (see [A server shows Failed to start](#server-failed)).
@@ -418,9 +427,10 @@ Run `list` in the server's console in the panel to see the reply. Felis reads th
 
 1. Turn on **Idle handling** on the **Settings** tab and choose how long the server waits
    without players.
-2. For servers created before idle auto-stop or RCON became defaults, run system server
-   completion: `sudo felis converge` gives servers without an idle setting the default of 600
-   seconds, and `sudo felis converge -user-rcon` turns RCON on for older user servers. Read
+2. For servers created before idle auto-stop or RCON became defaults, select **Run completion**
+   on the **System server completion** card under **Platform settings → Access and security**,
+   which gives servers without an idle setting the default of 600 seconds; turning on
+   **Enable RCON on older user servers** as well turns RCON on for older user servers. Read
    [System server fields](#system-server-fields) before you enable RCON: a server whose image
    has no RCON listener then fails to start.
 3. Restore a supported `list` reply, for example by removing the plugin's override or its
@@ -454,8 +464,7 @@ free -m
 **Resolution**
 
 1. Give the node swap at least as large as the memory of the servers on it that hibernate.
-   Running the installer again creates `/swapfile` on a node without swap, or create one by
-   hand:
+   These commands create a 16 GB `/swapfile` and enable it at boot:
 
    ```bash
    sudo fallocate -l 16G /swapfile
@@ -544,7 +553,7 @@ with their result.
    ```
 
    Removing a `reap@` lock also cancels that cleanup run: world cleanup keeps the world and
-   tries again the next day (see [World cleanup](/en/operations/backup#world-cleanup)).
+   tries again at its next run (see [World cleanup](/en/operations/backup#world-cleanup)).
 4. For `not_stopped`, retry once the pod list for the server is empty.
 
 ### The login space or the lobby is missing {#system-servers-missing}
@@ -563,14 +572,9 @@ sudo k3s kubectl -n minecraft get minecraftservers login lobby
 
 **Resolution**
 
-1. As the Owner, select **Create again** on the **Login & lobby** page. The same task runs from **Platform settings → Access and security → System server completion**.
-2. Alternatively, run on the host:
+As the Owner, select **Create again** on the **Login & lobby** page. The same task runs from **Platform settings → Access and security → System server completion**. The missing servers are created from the current version's images and start on their own.
 
-   ```bash
-   sudo felis converge
-   ```
-
-The missing servers are created from the images configured at installation and start on their own.
+When the page says `This installation has no login space or lobby image configured`, the Helm value `velocity.enabled` is `false`, and this installation deploys no game proxy, login space or lobby.
 
 ## Players and routing {#player-problems}
 
@@ -598,13 +602,19 @@ player after 120 seconds without an answer from felis-api, and after one hour in
 
 **Diagnosis**
 
-1. Run `sudo felis status` and read the game proxy line (the `felis-velocity` unit and
-   whether the game port accepts connections) and the state of the login space and the lobby.
-2. Read the proxy's state and log:
+1. Run `sudo felis status` and check that the `felis-velocity` pod is `Running` and ready.
+   The proxy listens on the game port of the node it runs on through a hostPort (the Helm value
+   `velocity.gamePort`, 25565 by default), and players connect to that node's address:
 
    ```bash
-   sudo systemctl status felis-velocity
-   sudo journalctl -u felis-velocity -n 200
+   sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=velocity -o wide
+   ```
+
+2. Read the proxy's events and log:
+
+   ```bash
+   sudo k3s kubectl -n felis describe deploy/felis-velocity
+   sudo k3s kubectl -n felis logs deploy/felis-velocity --tail=200
    ```
 
 3. Look for the line `Felis routing ready: rootDomain=…, login=…, lobby=…`. A line starting
@@ -621,11 +631,12 @@ player after 120 seconds without an answer from felis-api, and after one hour in
 
 **Resolution**
 
-1. If the proxy is not running, start it with `sudo systemctl restart felis-velocity`. If it
-   keeps failing, read its journal. Long garbage-collection pauses or `OutOfMemoryError` call
-   for a larger heap: raise **Heap ceiling** on the **Game proxy** card in
-   **Platform settings → Access and security**. The proxy restarts and disconnects all
-   players.
+1. If the proxy pod keeps restarting or is not ready, read its log and events. When another
+   program holds the game port on the node, the pod stays `Pending` and its events show a port
+   conflict. Long garbage-collection pauses or `OutOfMemoryError` call for a larger heap: raise
+   the Helm value `velocity.xmx` (see [Helm values](/en/reference/configuration#helm-values)).
+   The proxy restarts and disconnects all players. To restart the proxy right away, run
+   `sudo k3s kubectl -n felis rollout restart deploy/felis-velocity`.
 2. If players have not completed sign-in, they follow the steps in
    [Player access](/en/guide/players#joining) and link their account.
 3. If the proxy cannot reach felis-api, restore felis-api (see [The panel shows an
@@ -653,7 +664,7 @@ it is ready.
 | `403 forbidden` | `You're not allowed to start « <server> ».` | The autostart policy is **Owner only** and the player is not the owner, or **Wake list** and the player has no wake permission | Grant the player wake permission on the server's **Wake list**, have the owner start the server, or change the policy on the server's **Settings** tab (see [Autostart](/en/guide/servers#autostart)) |
 | `409 maintenance_in_progress` | `« <server> » is under maintenance (restore, backup or file edit). Please try again shortly.` | Another operation holds the world | Wait for it to finish; see [An operation reports that the world is busy](#world-busy) |
 | `409 world_reclaiming` | `« <server> » sat idle too long and its world is being archived, so it can't start.` | World cleanup is archiving the idle world; afterwards the server is released with an empty world | The old world stays in the archive; see [World cleanup](/en/operations/backup#world-cleanup) |
-| `409 server_retiring` | `« <server> » has been given up or is being deleted, so it can't be started.` | The owner gave the server up or an admin is deleting it; it stays down until the next daily cleanup run | Cancel the request in the panel to make the server startable again |
+| `409 server_retiring` | `« <server> » has been given up or is being deleted, so it can't be started.` | The owner gave the server up or an admin is deleting it; it stays down until world cleanup handles it | Cancel the request in the panel to make the server startable again |
 | `409 start_failed` | `« <server> » failed to start and its automatic retries are spent.` | The last start failed and its automatic retries are spent | See [A server shows Failed to start](#server-failed) |
 | `429 cooldown` | No message; the player keeps waiting | A wake for this server is already under way | None |
 | `503 at_capacity` | `The cluster is at capacity right now — « <server> » can't start. Please try again later.` | The running-server limit is reached | Stop another server, or raise the limit |
@@ -675,11 +686,7 @@ Saved values apply on all API replicas without a restart.
 ### Routing is disabled {#routing-disabled}
 
 Players can connect, but servers are not reached by their hostname and no server wakes when
-someone joins. The proxy log contains one of these lines:
-
-```text
-Felis routing DISABLED: the proxy is in offline mode (online-mode=false). Domain autostart and the allowlist trust Mojang-verified UUIDs; refusing to route on spoofable identities. /link remains available. Set online-mode=true to enable routing.
-```
+someone joins. The proxy log contains:
 
 ```text
 Felis routing DISABLED: no root-domain configured. Add 'root-domain=' to felis-link.properties (or set FELIS_ROOT_DOMAIN) to enable host-based routing. /link remains available.
@@ -687,32 +694,27 @@ Felis routing DISABLED: no root-domain configured. Add 'root-domain=' to felis-l
 
 **Cause**
 
-- Wakes, claims and the wake list trust Minecraft identities that Mojang verified. A proxy in
-  offline mode would accept forged identities, so the Felis plugin refuses to route.
-  Server-side settings such as the autostart policy cannot make an offline proxy safe; the
-  proxy is where this is enforced.
-- The plugin has no root domain, so it has no hostnames to route by.
+The proxy reads the root domain and the panel hostname from the ConfigMap
+`felis-velocity-link`, which felis-api maintains. When the ConfigMap is missing or its root
+domain is empty, the plugin has no hostnames to route by. `/link` keeps working meanwhile.
 
-In both cases `/link` keeps working.
+The proxy image always runs in online mode (`online-mode = true`): wakes, claims and the wake
+list rely on identities that Mojang verified.
 
 **Diagnosis**
 
 ```bash
-sudo journalctl -u felis-velocity | grep 'Felis routing'
-sudo grep -n 'online-mode' /opt/felis/velocity/velocity.toml
-sudo grep -n 'root-domain' /opt/felis/velocity/plugins/felis-link/felis-link.properties
+sudo k3s kubectl -n felis logs deploy/felis-velocity | grep 'Felis routing'
+sudo k3s kubectl -n felis get configmap felis-velocity-link -o yaml
 ```
 
 **Resolution**
 
-1. Re-run the installer (see [Installation](/en/guide/deployment#install)). The installer
-   manages both files: it writes `online-mode = true` to `velocity.toml` and the root domain
-   to `felis-link.properties`, and restarts the proxy when they change. Restarting the proxy
+1. Select **Run completion** on the **System server completion** card under
+   **Platform settings → Access and security**. felis-api rewrites the ConfigMap from the
+   current root domain and restarts the proxy when its contents change. Restarting the proxy
    disconnects all players.
-2. For a proxy on another host, set `online-mode = true` in its `velocity.toml` and
-   `root-domain=<root domain>` in its `felis-link.properties` (or the `FELIS_ROOT_DOMAIN`
-   environment variable), then restart it.
-3. Confirm that the proxy log shows `Felis routing ready`.
+2. Confirm that the proxy log shows `Felis routing ready`.
 
 If the root domain itself has changed, follow [Changing the root
 domain](/en/operations/access#change-domain).
@@ -735,8 +737,7 @@ and the panel shows a translated message for common codes.
 | **The service is currently unavailable. Retry later.** | `5xx` | felis-api, or a component behind it, is down or restarting |
 | **The operation failed because of an internal server error. Ask an admin to check the logs. Request ID: …** | `500 internal` | An unexpected error; the details are only in the felis-api log |
 | **Unable to connect to Felis. The network may be unavailable or the Cloudflare Access session may have expired. …** | No answer | The browser cannot reach the panel, or the Cloudflare Access session has expired |
-| **Host node service is unavailable. Inspect felis-node-control.service on the controller.** | `503 node_control_unavailable` | The service that runs host operations is down |
-| **Node maintenance is running. Server starts and additional node tasks are temporarily blocked.** | `409 node_operation_busy` | A host or node task is running. Only one runs at a time, and while a task that takes the control plane away runs (a database restore, a host rebuild, a credential rotation, a domain move), server starts are refused |
+| **Node maintenance is running. Server starts and additional node tasks are temporarily blocked.** | `409 node_operation_busy` | A platform task is running, such as a root domain change, an access method change, an upload storage change or system server completion. Only one runs at a time |
 
 **Diagnosis**
 
@@ -752,14 +753,6 @@ and the panel shows a translated message for common codes.
 
    ```bash
    sudo felis status
-   sudo k3s kubectl -n felis get pods
-   ```
-
-3. For host operations, check the host service:
-
-   ```bash
-   sudo systemctl status felis-node-control
-   sudo journalctl -u felis-node-control -n 100
    ```
 
 **Resolution**
@@ -776,8 +769,6 @@ and the panel shows a translated message for common codes.
   doctor` for the state of every component.
 - **Unable to connect**: reload the page; behind Cloudflare Access, sign in to Access again.
   See [Access methods](/en/operations/access#access-methods) for how the panel is reached.
-- **Host node service unavailable**: restart it with
-  `sudo systemctl restart felis-node-control`.
 - **Node maintenance is running**: wait for the running task to finish. Its stage and log
   are shown in the panel where it was started.
 
@@ -791,7 +782,7 @@ A staff account is signed in, but admin pages and actions answer
 Felis recognises the operator console by the request's hostname: `admin_hostname`, by
 default `op.console.<root domain>`. A bare IP address counts as the operator console only
 when the installation names it: the address embedded in a `<ip>.nip.io` or `<ip>.sslip.io`
-root domain (the local panel address `felis setup` prints), or an `admin_hostname` set to
+root domain (the panel address the install command prints when no root domain is set), or an `admin_hostname` set to
 that address. Any other address, loopback included, is served as the player console. A staff
 account that opens `https://127.0.0.1:30443` through an SSH tunnel therefore gets 403 on
 admin routes.
@@ -818,11 +809,11 @@ on the **Access and domain** card in **Platform settings → Access and security
 
 | Message | Answer | Cause | Resolution |
 | --- | --- | --- | --- |
-| **Owner account not initialized; sign-in unavailable** | — | No Owner exists yet | Run `sudo felis setup` on the host and open the one-time setup link it prints (see [Setup wizard](/en/guide/deployment#setup-wizard)) |
-| **The setup link is invalid or has already been used** | — | The one-time setup link expired or was used | Run `sudo felis setup` again to get a new link |
+| **Owner account not initialized; sign-in unavailable** | — | No Owner exists yet | Run `sudo felis setup-link` on the controller host and open the one-time setup link it prints (see [Setup wizard](/en/guide/deployment#setup-wizard)) |
+| **The setup link is invalid or has already been used** | — | The one-time setup link expired or was used | Run `sudo felis setup-link -new-link` to get a new link |
 | **Local sign-in is disabled in this deployment. Access the console through the organization's secure entry point.** | `403 local_auth_disabled` | The `local_auth_enabled` platform setting is off or missing. Creating the first Owner turns it on. While it is off, existing sessions are refused too | Run `sudo felis break-glass` to create or recover the Owner, which turns local sign-in on (see [Emergency access](/en/operations/access#break-glass)) |
 | **Sign-in requests are rate-limited. Retry after the limit resets.** | `429 rate_limited` | One client address made too many sign-in calls | Wait for the time in the `Retry-After` header. If everyone is affected at once, see [Everyone is rate-limited at once](#sign-in-rate-limited) |
-| **Mail delivery is not configured, so verification codes cannot be sent. …** | `503 mail_unavailable` | No mail relay is configured, in the panel or in the configuration file | Sign in with a passkey, or players with a bind code. Configure a relay (see [Mail relay](/en/operations/monitoring#mail-relay)) |
+| **Mail delivery is not configured, so verification codes cannot be sent. …** | `503 mail_unavailable` | No mail relay is configured | Sign in with a passkey, or players with a bind code. Configure a relay (see [Mail relay](/en/operations/monitoring#mail-relay)) |
 | **Mail delivery is rate-limited. …** | `429 mail_rate_limited` | The installation's mail budget is spent: the **Hourly mail cap** (default 120 messages per hour) | See [mail problems](#mail-problems) |
 | **The verification email could not be delivered — …** | `502 mail_undeliverable` | The mail relay refused the message | See [mail problems](#mail-problems) |
 | **Too many incorrect attempts, please request a new verification code.** | `429 otp_locked` | This code has used up its attempts | Request a new code |
@@ -864,7 +855,7 @@ more than 10 a minute are refused for 10 minutes (see
 **Resolution**
 
 1. Select the access method that matches how the panel is reached, on the **Access and
-   domain** card in **Platform settings → Access and security** or in `felis setup` (see
+   domain** card in **Platform settings → Access and security** (see
    [Access methods](/en/operations/access#access-methods)). **Own reverse proxy** keys the
    limit on the rightmost `X-Forwarded-For` entry, the one your proxy appends;
    **Cloudflare Tunnel** keys it on `CF-Connecting-IP`.
@@ -943,30 +934,31 @@ account can approve. The request expires after a short time.
    command shows whose request it is; the administrator approves it with
    `/felis web op approve <code> <account>`, naming the account.
 2. Sign in with a passkey instead, which needs no in-game approval.
-3. If no staff account can sign in, restore access on the host with `sudo felis break-glass`
+3. If no staff account can sign in, restore access on the controller host with `sudo felis break-glass`
    (see [Emergency access](/en/operations/access#break-glass)).
 
 ## Internal API and game plugins {#internal-api}
 
 ### Game plugins cannot reach the internal API {#internal-api-errors}
 
-The game proxy, the login space, build Jobs and `felis backup-now` call felis-api's internal
-API (port 8081, routes under `/api/v1/internal/`). It is reached through the ClusterIP
-Service `felis-api-internal`, which is separate from the panel's `felis-api` Service on port
-443 and is never exposed on the node. Each caller authenticates with its own bearer token,
+The game proxy, the login space and build Jobs call felis-api's internal API (port 8081,
+routes under `/api/v1/internal/`). It is reached through the ClusterIP Service
+`felis-api-internal`, which is separate from the panel's `felis-api` Service and is never
+exposed on the node. Each caller authenticates with its own bearer token,
 and each route serves only the callers listed for it in the OpenAPI document (see
 [API reference](/en/reference/api#authentication)).
 
 | Caller | Secret in `felis` (key `token`) | API variable | Where the caller reads it |
 | --- | --- | --- | --- |
-| Game proxy (`velocity`) | `felis-service-token` | `FELIS_SERVICE_TOKEN` | `service-token` in `/opt/felis/velocity/plugins/felis-link/felis-link.properties` |
+| Game proxy (`velocity`) | `felis-service-token` | `FELIS_SERVICE_TOKEN` | The `felis-velocity` pod's `FELIS_SERVICE_TOKEN` variable |
 | Login space (`limbo`) | `felis-limbo-token`, with a copy in `minecraft` | `FELIS_LIMBO_TOKEN` | The login pod's `FELIS_SERVICE_TOKEN` variable |
-| Build Jobs (`build`) | `felis-build-token`, with a copy in the build namespace | `FELIS_BUILD_TOKEN` | The build Job's fetch step |
-| `felis backup-now` (`ops`) | `felis-ops-token` | `FELIS_OPS_TOKEN` | The Secret, on each run |
+| Build Jobs (`build`) | `felis-build-token`, with a copy in `felis-build` | `FELIS_BUILD_TOKEN` | The build Job's fetch step |
 
-The installer generates the four tokens into `/etc/felis/secrets.env` (`SERVICE_TOKEN`,
-`LIMBO_TOKEN`, `BUILD_TOKEN`, `OPS_TOKEN`) and applies them on every run. The audit log
-records internal actions with the source `internal:<caller>`.
+The chart generates the token Secrets with random values at the first installation and keeps
+those values on upgrades; a fourth token, `felis-ops-token`, serves the operator commands.
+Every copy holds the same value as its Secret. Pods read environment variables only at
+start, so after a Secret changes, the pods that use it must restart. The audit log records
+internal actions with the source `internal:<caller>`.
 
 When the internal API fails, the proxy logs `server list refresh failed …; keeping current
 registrations` and keeps routing on the last server list it received; players read
@@ -978,7 +970,7 @@ registrations` and keeps routing on the last server list it received; players re
 | Symptom | Cause |
 | --- | --- |
 | Calls fail to connect, with no HTTP status | The `felis-api-internal` Service is missing or no longer selects the API pods, or felis-api is down |
-| Every call from one caller gets `401` | The caller's token is unset, or differs from the API's copy |
+| Every call from one caller gets `401` | The caller's token is unset, or only one side restarted after the Secret changed, so the two read different values |
 | `403 wrong_caller` | The token is valid but belongs to a caller this route does not serve, for example the build token on a proxy route |
 | felis-api pods stay in `CreateContainerConfigError` | One of the four token Secrets is missing in `felis` |
 | felis-api refuses to start with `the X and Y tokens are the same value; each caller needs its own` | Two callers have the same token |
@@ -988,7 +980,7 @@ registrations` and keeps routing on the last server list it received; players re
 1. Read the proxy's summary and refresh lines:
 
    ```bash
-   sudo journalctl -u felis-velocity | grep -E 'Felis: last 10 min|server list refresh'
+   sudo k3s kubectl -n felis logs deploy/felis-velocity | grep -E 'Felis: last 10 min|server list refresh'
    ```
 
    The proxy logs a summary for every active 10 minutes, for example
@@ -1009,11 +1001,12 @@ registrations` and keeps routing on the last server list it received; players re
    sudo k3s kubectl -n felis logs deploy/felis-api | grep 'unset'
    ```
 
-4. Compare the caller's token with its Secret, for example for the proxy:
+4. Compare the start times of the caller's pod and the felis-api pod. When one started before
+   the Secret changed and the other after, they hold different tokens:
 
    ```bash
-   sudo k3s kubectl -n felis get secret felis-service-token -o jsonpath='{.data.token}' | base64 -d; echo
-   sudo grep '^service-token=' /opt/felis/velocity/plugins/felis-link/felis-link.properties
+   sudo k3s kubectl -n felis get pods -l 'app.kubernetes.io/component in (api,velocity)' \
+     -o custom-columns=NAME:.metadata.name,STARTED:.status.startTime
    ```
 
 5. For the login space, read its log:
@@ -1024,23 +1017,20 @@ registrations` and keeps routing on the last server list it received; players re
 
 **Resolution**
 
-1. For a missing Service, a missing Secret or a mismatched token, re-run the installer (see
-   [Installation](/en/guide/deployment#install)). It applies the Service, the four Secrets and
-   every caller's copy of its token.
-2. For a proxy on another host, set `service-token` in its `felis-link.properties` to the
-   value in Secret `felis/felis-service-token`; the plugin reads the new value within a few
-   seconds.
-3. For `wrong_caller`, configure the caller with its own token from the table above.
-4. For two identical tokens, rotate one of them:
+1. For a missing Service or Secret, run the install command again (see
+   [Installation](/en/guide/deployment#install)). The chart recreates the missing Services,
+   Secrets and copies; a newly created Secret gets a new random value.
+2. For a mismatched token, restart felis-api and the caller so that both read the same value:
 
    ```bash
-   sudo felis rotate-token <kind>
-   sudo felis rotate-token -yes <kind>
+   sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
+   sudo k3s kubectl -n minecraft delete pod login-0
    ```
 
-   Without `-yes`, the command only prints what it would change and what that interrupts.
-   [Credential rotation](/en/operations/access#rotate-credentials) lists what each rotation
-   restarts.
+   Restarting the proxy disconnects all players.
+3. For `wrong_caller`, check that the caller references its own Secret from the table above.
+4. For two identical tokens, delete one of the Secrets and its copy, then regenerate and
+   restart as in steps 1 and 2.
 
 ## Account linking and claims {#account-linking}
 
@@ -1077,7 +1067,7 @@ failures, read the felis-api log and the proxy log:
 
 ```bash
 sudo k3s kubectl -n felis logs deploy/felis-api --tail=200
-sudo journalctl -u felis-velocity -n 200
+sudo k3s kubectl -n felis logs deploy/felis-velocity --tail=200
 ```
 
 If `/link` itself fails in the game, check the internal API (see
@@ -1124,35 +1114,18 @@ Administrators can read the same scan data over the API: `GET /api/v1/images/bui
 
 **Resolution**
 
-- **Scan blocked:** update the vulnerable component in the image and build again. To accept a finding as a known risk, add its id (a CVE or GHSA id, or a secret rule id such as `aws-access-key-id`) to `[registry] scan_accept`; accepted findings are still counted and listed. A vulnerability with no fixed release blocks only when `scan_fail_unfixed = true`. Adding `HIGH` to `scan_fail_on` blocks every build based on the platform's `felis/paper` image, whose upstream `paper.jar` carries five fixable HIGH findings, until those ids are accepted:
-
-  ```toml
-  [registry]
-  scan_fail_on = ["CRITICAL", "HIGH"]
-  scan_accept = ["CVE-2021-35515", "CVE-2021-35516", "CVE-2021-35517", "CVE-2021-36090", "CVE-2025-67030"]
-  ```
-
-  Review the accepted ids whenever the base image changes.
-- **Downloads blocked:** base the Dockerfile on an image in the internal registry, such as the platform's `felis/paper`, and put every file the build needs into the uploaded context.
+- **Scan blocked:** update the vulnerable component in the image and build again. To accept a finding as a known risk, add its id (a CVE or GHSA id, or a secret rule id such as `aws-access-key-id`) to `[registry] scan_accept`; accepted findings are still counted and listed. A vulnerability with no fixed release blocks only when `scan_fail_unfixed = true`. Review the accepted ids whenever the base image changes.
+- **Downloads blocked:** base the Dockerfile on an image in the internal registry, such as the Java runtime `mirror/eclipse-temurin:21-jre`, and put every file the build needs into the uploaded context.
 - **Context changed:** download and review the new upload, then approve again. When the review happened outside the panel (a command-line download or another browser), compare the `sha256sum` of the file you reviewed with the digest shown on the review page.
 - **Upload quota:** delete rejected submissions or raise `user_uploads_max_bytes`. A rejected submission's upload is deleted 7 days after the verdict.
-- **Push `401`:** re-run the installer, which recreates the push Secret. **Push `403`:** choose a repository outside `felis/` and `mirror/`.
+- **Push `401`:** run the install command again; the chart recreates a missing push Secret. **Push `403`:** choose a repository outside `felis/` and `mirror/`.
 - **Evicted:** raise `build_disk_limit` and keep the node's free disk above it.
 - **NetworkPolicy not enforced:** restore NetworkPolicy enforcement in the cluster.
 
-To change a `[registry]` key, edit both configuration files and reload the API. felis-api reads its configuration from the `felis-config` Secret, so a restart alone does not pick up the edit.
-
-1. Edit the key in `/etc/felis/felis.host.toml` and in `/etc/felis/felis.pod.toml`.
-2. Render the Secret again and restart felis-api:
-
-   ```bash
-   sudo k3s kubectl -n felis create secret generic felis-config \
-     --from-file=felis.toml=/etc/felis/felis.pod.toml --dry-run=client -o yaml | sudo k3s kubectl apply -f -
-   sudo k3s kubectl -n felis rollout restart deployment/felis-api
-   ```
+The `[registry]` keys are kept in `felis.toml` in the `felis-config` Secret; see [Editing rules](/en/reference/configuration#editing-rules) for how to change them.
 
 ::: tip
-A scan reflects the vulnerability database on the day of the build, and an admitted image is not scanned again later. To rescan an image, refresh the database with `sudo felis mirror-build-tools -only trivy-db` and start a new build of the same context.
+A scan reflects the vulnerability database on the day of the build, and an admitted image is not scanned again later. To rescan an image, refresh the database with `sudo felis mirror-build-tools`, wait for that Job to finish, then start a new build of the same context.
 :::
 
 ### Build pods do not start {#build-pods-not-starting}
@@ -1168,22 +1141,22 @@ Build pods run Kaniko and Trivy, and Trivy reads a vulnerability database and a 
 | Vulnerability database | `mirror/trivy-db:2` |
 | Java database | `mirror/trivy-java-db:1` |
 
-The installer makes these copies with `felis mirror-build-tools`, and `felis-build-tools.timer` refreshes them at 04:00 and 16:00. Copying needs access to gcr.io, ghcr.io and mirror.gcr.io.
+The CronJob `felis-build-tools` makes these copies: once when the install command finishes, then daily at 03:45 (the Helm value `cronjobs.buildTools.schedule`). Copying needs access to gcr.io, ghcr.io, mirror.gcr.io and Docker Hub.
 
 | Symptom | Cause |
 | --- | --- |
 | The build stays **Queued** | `[registry] max_concurrent_builds` builds (default 2, at most 6) are already running. Queued builds start oldest first. |
-| `ImagePullBackOff` on `mirror/kaniko-executor` or `mirror/trivy` | The first copy has not finished, or the host had no internet access during the install. |
+| `ImagePullBackOff` on `mirror/kaniko-executor` or `mirror/trivy` | The first copy has not finished, or the node had no internet access during the install. |
 | The scan fails with `failed to download vulnerability DB` | `mirror/trivy-db:2` is missing. |
-| Watchdog: `the vulnerability DB was last refreshed … ago` | The timer's runs fail (network, registry down, full disk). The watchdog warns after three days without a clean run; scans keep gating, against old advisories. |
+| Watchdog: `the vulnerability DB was last refreshed … ago` | The scheduled task's runs fail (network, registry down, full disk). The watchdog warns after three days without a clean run; scans keep gating, against old advisories. |
 | No build starts after setting `build_user_namespaces = "on"` | The node cannot run a pod with `hostUsers: false`. User namespaces need Kubernetes 1.33 or later, containerd 2.x and a kernel with idmapped mounts (5.19 or later; the RHEL and CentOS Stream 9 kernels carry the backport). |
 
 **Diagnosis**
 
 ```bash
 sudo k3s kubectl -n felis-build get pods
-journalctl -u felis-build-tools -n 50
-sudo cat /var/lib/felis/build-tools/status.json
+sudo k3s kubectl -n felis get cronjob felis-build-tools
+sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50
 sudo k3s kubectl -n felis logs deploy/felis-api | grep 'build pods run'
 ```
 
@@ -1191,14 +1164,15 @@ The felis-api log states at startup whether build pods use a user namespace: `bu
 
 **Resolution**
 
-1. Once the host can reach gcr.io, ghcr.io and mirror.gcr.io, copy the tools again:
+1. Once the node can reach these sites, run a copy right away:
 
    ```bash
-   sudo felis mirror-build-tools                  # every build tool and runtime
-   sudo felis mirror-build-tools -only trivy-db   # one tool
+   sudo felis mirror-build-tools
    ```
 
-2. On an air-gapped host, fetch the four images on a machine with internet access and push them into the registry under the names above, as the `platform` user, through a port-forward:
+   The command creates a Job from the CronJob `felis-build-tools`, which copies every build tool and runtime.
+
+2. On an air-gapped installation, fetch the four images on a machine with internet access and push them into the registry under the names above, as the `platform` user, through a port-forward:
 
    ```bash
    sudo k3s kubectl -n felis port-forward svc/registry 5000:5000
@@ -1206,7 +1180,7 @@ The felis-api log states at startup whether build pods use a user namespace: `bu
    sudo k3s kubectl -n felis get secret felis-registry-auth -o jsonpath='{.data.platform}' | base64 -d
    ```
 
-   Push to `localhost:5000/mirror/<name>:<tag>`. Repeat this for the two databases as often as current advisories matter to you. The watchdog warning stays until the timer can reach upstream.
+   Push to `localhost:5000/mirror/<name>:<tag>`. Repeat this for the two databases as often as current advisories matter to you. The watchdog warning stays until the scheduled task can reach upstream.
 3. If builds stopped starting after setting `build_user_namespaces = "on"`, set it back to `"auto"` (the default, which turns user namespaces on only when the node supports them) or `"off"`, as described in [An image build fails](#build-failures).
 
 ::: info
@@ -1217,26 +1191,24 @@ Kaniko v1.24.0 is the final upstream release and receives no security fixes. To 
 
 **Cause**
 
-The platform registry runs as the `registry` Deployment in the `felis` namespace, and images are addressed as `registry.felis.svc:5000/<repository>:<tag>`. The node pulls through the loopback port `127.0.0.1:5000`, which `/etc/rancher/k3s/registries.yaml` maps the registry name onto. Both the port and the file must be present for pulls to work. Reads are anonymous; every write needs a token from the `felis-registry-auth` Secret.
+The platform registry runs as the `registry` Deployment in the `felis` namespace, and images are addressed as `registry.felis.svc:5000/<repository>:<tag>`. containerd on the node cannot resolve in-cluster names, so the install command maps `registry.felis.svc:5000` onto the cluster IP of the registry Service in `/etc/rancher/k3s/registries.yaml`. Reads are anonymous; every write needs a token from the `felis-registry-auth` Secret.
 
 | Symptom | Cause |
 | --- | --- |
 | The registry pod never starts and its volume stays `Pending` | The cluster has no default StorageClass. |
-| Writes answer `503` with `Retry-After` while pulls work | The daily garbage collection holds a read-only window. The installer and build pushes wait for it to end. |
 | A push of a very large layer is killed | The registry ran out of memory (its limit is 2Gi). |
-| Pulls fail after disk pressure or image garbage collection | `registries.yaml` is missing or changed, or the registry is down. |
+| Server or build pods fail to pull `registry.felis.svc:5000/…`, and the events say the hostname cannot be resolved | `registries.yaml` is missing or changed, or its cluster IP no longer matches the current Service (for example after the Service was deleted and recreated). |
 | A push answers `401` | The credential is missing or wrong. A missing `felis-registry-auth` Secret leaves the registry read-only. |
-| Platform and user images are gone | The registry volume was lost. |
-| The installer warns `could not pull …` on an air-gapped host | The registry and PostgreSQL images come from Docker Hub, pinned by digest. |
+| Runtimes, build tools and user images are all gone | The registry volume `felis-registry-data` was lost. |
 
 **Diagnosis**
 
 ```bash
 sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=registry
-sudo k3s kubectl -n felis get pvc registry
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5000/healthz   # expect 200
+sudo k3s kubectl -n felis get pvc felis-registry-data
+sudo k3s kubectl -n felis get svc registry -o jsonpath='{.spec.clusterIP}{"\n"}'
 sudo cat /etc/rancher/k3s/registries.yaml
-sudo k3s kubectl -n felis logs deploy/registry -c registry-gc
+curl -s -o /dev/null -w '%{http_code}\n' http://<cluster IP>:5000/healthz   # expect 200
 ```
 
 An anonymous `GET /v2/` answers `401`; that is expected.
@@ -1244,43 +1216,22 @@ An anonymous `GET /v2/` answers `401`; that is expected.
 **Resolution**
 
 - **Volume `Pending`:** mark a StorageClass as the cluster default.
-- **`503` during garbage collection:** wait for the window to end. To run the collection at once, remove its marker and restart the registry pod:
-
-  ```bash
-  sudo k3s kubectl -n felis exec deploy/registry -c registry-gc -- rm -f /var/lib/registry/.felis-last-gc
-  sudo k3s kubectl -n felis rollout restart deploy/registry
-  ```
-
-- **Pulls fail:** `registries.yaml` must map `registry.felis.svc:5000` to `http://127.0.0.1:5000`. If it is missing or changed, re-run the installer.
-- **Credentials:** `sudo felis rotate-token -yes registry` replaces the registry tokens and restarts the registry and felis-api. See [Rotating credentials](/en/operations/access#rotate-credentials).
-- **Volume lost:** re-run the installer, which pushes every platform image again. With the [off-site copy](/en/operations/backup#offsite) configured, `sudo felis offsite fetch-images` puts user images back at their old digests; it pushes only what is missing, so a second run after an interruption is cheap. Without it, rebuild user images from their approved submissions, whose uploaded contexts stay on the uploads volume. Servers pinned to a digest the registry no longer holds fail to pull until an administrator picks a current image (see [game images](#game-images)).
-- **Air-gapped `could not pull`:** install from release assets copied to the host ([Offline installation](/en/guide/deployment#offline-install)). Without assets, fetch the image by the same digest for the host's architecture on a connected machine, export it with containerd and import it on the host:
-
-  ```bash
-  # on a machine with internet access; $ref is the full reference with digest from the warning
-  sudo ctr images pull --platform linux/amd64 "$ref"
-  sudo ctr images export --platform linux/amd64 image.tar "$ref"
-  # on the Felis host
-  sudo k3s ctr images import image.tar
-  ```
-
-  Use `linux/arm64` on an ARM host. A `docker save` rewrites the manifest, and the copy then no longer matches the digest. Re-run the installer afterwards; it finds the image and pins it against image garbage collection.
+- **Pulls fail:** run the install command again. It rewrites `registries.yaml` from the current Service address and restarts k3s. When the file already lists other mirrors, the install command only prints a warning; add the entry `registry.felis.svc:5000` → `http://<cluster IP>:5000` by hand and restart k3s, as described in [When an image does not come back](/en/operations/storage#disk-full-images).
+- **Credentials:** run the install command again, and the chart recreates a missing `felis-registry-auth` Secret; then run `sudo k3s kubectl -n felis rollout restart deploy/registry deploy/felis-api`.
+- **Volume lost:** run `sudo felis mirror-build-tools` to copy the runtimes and build tools again, then rebuild user images from their approved submissions, whose uploaded contexts stay on the uploads volume. Servers pinned to a digest the registry no longer holds fail to pull until an administrator picks a current image (see [game images](#game-images)).
 
 ### Creating a server or changing its image is refused {#game-images}
 
 **Cause**
 
-Game images live under tags that an installer run can move, such as `registry.felis.svc:5000/felis/paper:demo`. A server is pinned to the digest its tag named when it was created, so it keeps running exactly that build. Each installer run also pushes every game build under a versioned tag that no later run rewrites, `<Minecraft version>-<12 hex digits of the image id>` (for example `felis/paper:26.2-3f9c0a1b2c4d`). The registry deletes a build that no server and no whitelist entry has referenced for 24 hours, and always keeps the 5 newest builds of each `felis/` repository.
+A server that runs an image references a tag in the internal registry, such as a `registry.felis.svc:5000/<repository>:<tag>` the build pipeline produced. A server is pinned to the digest its tag named when it was created, so it keeps running exactly that build. The registry deletes a build that no server and no whitelist entry has referenced for 24 hours.
 
 | Message | Cause | Resolution |
 | --- | --- | --- |
 | `image_not_in_registry` | The whitelisted tag was never pushed to the internal registry, or was deleted. | Push or rebuild the image, then retry. |
 | `registry_unavailable` | felis-api could not reach `registry.felis.svc:5000`. | Check the registry pod, and check that the `felis-registry-ingress` NetworkPolicy still admits felis-api. |
-| `the registry no longer holds build …` | The image names a digest the registry pruned. | Pick a current tag. Whitelist the versioned tag of any build you want to keep. |
+| `the registry no longer holds build …` | The image names a digest the registry pruned. | Pick a current tag. Whitelist the tag of any build you want to keep. |
 | `409 image_change_unconfirmed` | An image change over the API without `"confirmImageChange": true`. | Back up the world, then send the change with the confirmation. |
-| Installer warns `could not pin every user server` | The registry was down, or a server names a tag the registry lost. | Fix the registry, then run `sudo felis pin-images` before starting those servers. A server whose tag is gone keeps its bare tag until an administrator picks a new image. |
-| Installer warns `could not pin the login system server` (or the lobby) | The registry did not answer right after the push. | Re-run the installer once the registry pod is Ready. |
-| A running server restarted once during an installer run | The installer pinned it to the build it already ran. | No action; this happens once per server. |
 
 **Diagnosis**
 
@@ -1309,19 +1260,18 @@ A server that runs server software installs it before starting. When the install
 
 ```bash
 sudo k3s kubectl -n minecraft logs <server>-0 -c install-server
-sudo k3s kubectl -n felis logs deploy/felis-artifacts --tail=50
 ```
 
 | Message | Cause | Fix |
 | --- | --- | --- |
 | `fetch <path>: … content does not match its published digest` | The download does not match the hash the official source publishes; the file is damaged or was replaced. | Retry the start. If it happens every time, report it. |
-| `fetch <path>: HTTP 403`, `HTTP 5xx` or a timeout | The node cannot reach the download site, or the site is temporarily unavailable. The cache logs `artifact download failed` for it. | Make sure the node can reach the internet, then retry the start. |
+| `fetch <path>: HTTP 403`, `HTTP 5xx` or a timeout | The node cannot reach the download site, or the site is temporarily unavailable. | Make sure the node can reach the internet, then retry the start. |
 | `software: <address> answered HTTP …` | Version information could not be read for the first installation. | Retry the start later. Installed servers are not affected. |
 | `the custom jar <path> is not in the server's files yet` | The custom jar has not been uploaded. | Upload the jar to the server files, or correct the path on the server's **Settings** tab. |
 | `the forge installer failed` (or neoforge) | The official installer failed, usually because it cannot reach its Maven repository or runs out of memory. The installer runs within the server's memory limit. | Read the installer output in the log; raise the server's memory if it ran out. |
 | `a forwarding mod (Modrinth …) for <core> <version> not found` | Modrinth no longer publishes the forwarding component that was available when the server was created. | Change the game version, or report it. |
 
-When the download cache is unavailable, servers download from the official sources directly, and the installation does not fail because of it.
+Each server downloads its server files directly from the official sources and keeps them on its world volume.
 
 ### Java runtime unavailable {#runtime-unavailable}
 
@@ -1329,55 +1279,23 @@ Creating a server or changing its server software answers `runtime_unavailable`,
 
 **Cause**
 
-Server software runs on Java runtime images in the in-cluster registry. The installer and `felis-build-tools.timer` copy them from Docker Hub with `felis mirror-build-tools`; until the copy has completed, or while the host cannot reach Docker Hub, the runtime is unavailable.
+Server software runs on Java runtime images in the in-cluster registry. The CronJob `felis-build-tools` copies them from Docker Hub; until the copy has completed, or while the node cannot reach Docker Hub, the runtime is unavailable.
 
-| Java version | Copy in the registry | `-only` name |
-| --- | --- | --- |
-| 8 | `mirror/eclipse-temurin:8-jre` | `runtime-java8` |
-| 17 | `mirror/eclipse-temurin:17-jre` | `runtime-java17` |
-| 21 | `mirror/eclipse-temurin:21-jre` | `runtime-java21` |
-| 25 | `mirror/eclipse-temurin:25-jre` | `runtime-java25` |
+| Java version | Copy in the registry |
+| --- | --- |
+| 8 | `mirror/eclipse-temurin:8-jre` |
+| 17 | `mirror/eclipse-temurin:17-jre` |
+| 21 | `mirror/eclipse-temurin:21-jre` |
+| 25 | `mirror/eclipse-temurin:25-jre` |
 
 **Fix**
 
-Once the host can reach Docker Hub, copy the runtimes:
+Once the node can reach Docker Hub, run a copy right away:
 
 ```bash
-sudo felis mirror-build-tools                          # build tools and every runtime
-sudo felis mirror-build-tools -only runtime-java21     # one runtime
+sudo felis mirror-build-tools
+sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=build-tools
 ```
-
-### The installer builds images on the host during a release install {#host-build-fallback}
-
-**Cause**
-
-A release install takes its images and the Velocity plugin from the release's assets and checks each against the release's `SHA256SUMS`. When an asset cannot be used, the installer names it and the reason, and builds that image on the host with Docker instead; the registry and PostgreSQL images are then pulled from Docker Hub. Each download is tried three times, five seconds apart, and a transfer that stays under 1 KiB/s for a minute is restarted.
-
-**Diagnosis**
-
-Read the installer messages printed before the build:
-
-| Message | Meaning | Resolution |
-| --- | --- | --- |
-| `release vX publishes no SHA256SUMS … building them on this host instead` | The release has no assets, or they are still being uploaded. | For a new release, re-run once the release page lists `SHA256SUMS`. |
-| `SHA256SUMS lists no <file>` or `could not download <file> from release vX` | The release lacks that asset. | Re-run later. The host build is correct meanwhile. |
-| `downloaded <file> hashes to …, but release vX's SHA256SUMS says …` | The download was corrupted, or the asset was replaced. | Re-run. If the same mismatch repeats, the asset itself is bad; report it. |
-| `the release's image listing … is malformed` | `felis-images-linux-<arch>.txt` does not parse. | Report it. Every image is built on the host. |
-| `the release's registry image is …, but this installer runs …` | The installer and the release are from different versions. | Run the installer read at the release's tag; `felis update --panel` prints that command. |
-| `k3s containerd holds no <image> from <tar>` | The tar did not contain the image under the listed digest. | `sudo k3s ctr images ls \| grep felis` shows what was imported. Report it. |
-| `FELIS_ARTIFACT_DIR: …`, and the install stops | A file in the asset directory is missing or fails its checksum. Nothing is built from a directory install. | Copy the named file from the release again and re-run. |
-
-During plugin builds, `[felis] Downloading <file> (<host>)` lines identify each Gradle download, and an active download reports its progress every ten seconds. `no new data for …; waiting for the download` reports a download that has received nothing for thirty seconds; Gradle's own timeouts and retries still apply.
-
-**Resolution**
-
-A host build needs about 8 GiB under `/var/lib/containerd` (2 GiB when Docker already has a build cache there). Without that room the install stops before Docker is installed:
-
-```
-building here what the release did not supply takes about … MiB under /var/lib/containerd, and … has … MiB free; nothing has been built
-```
-
-Re-run once the asset can be downloaded, free the space, or set `FELIS_PREFLIGHT=warn` to build anyway. An interrupted install keeps the downloaded files in `/var/lib/felis/artifacts`, and the next run reuses those that still match `SHA256SUMS`.
 
 ## System servers and configuration {#configuration}
 
@@ -1387,7 +1305,7 @@ These entries cover settings that do not take effect on existing servers, idle h
 
 **Cause**
 
-The installer creates the login space and lobby servers only when they are missing and leaves existing ones unchanged. A field that a newer release added to their definition therefore stays unset on an older install: the lobby may lack RCON (its console stays dead and its online count always shows 0), or the login space may lack its HTTP readiness check. User servers created before idle auto-stop became the default have no idle setting and never stop when empty. User servers created before RCON became the default have a dead console, always show 0 players, cannot be backed up live and never stop when idle.
+felis-api creates a missing login space or lobby at start and switches both to the current version's images; their other fields on existing servers stay unchanged. User servers created before idle auto-stop became the default have no idle setting and never stop when empty. User servers created before RCON became the default have a dead console, always show 0 players, cannot be backed up live and never stop when idle.
 
 Some fields act only under conditions:
 
@@ -1407,30 +1325,16 @@ sudo k3s kubectl -n minecraft get minecraftserver \
 
 **Resolution**
 
-Run the following after the images are in place, that is after an installer run or update. Enabling RCON or the readiness check on a server whose image lacks the listener keeps that server in `Starting` until it is marked `Failed`.
+Run these from the **System server completion** card under **Platform settings → Access and security**. Enabling RCON on a server whose image lacks the listener keeps that server in `Starting` until it is marked `Failed`.
 
-1. Fill the missing fields of the system servers and give older user servers the default idle handling (hibernate after 600 s with nobody online):
-
-   ```bash
-   sudo felis converge
-   ```
-
-   Servers that are already current report `already converged`. Values that are set are never overwritten, so an idle stop an administrator turned off stays off. Without `-user-rcon`, the command lists the user servers that lack RCON and leaves them unchanged.
-2. Turn RCON on for older user servers whose RCON was never set:
-
-   ```bash
-   sudo felis converge -user-rcon
-   ```
-
-   Each server gets the RCON block of a newly created server, and the change applies at its next start. Felis's own Paper and lobby images open RCON; check that a user-built image does before running this. A server whose RCON someone set, on or off, is left unchanged.
-
-The same actions are available in the panel: **Platform settings → Access and security → System server completion**, with **Enable RCON on older user servers** for step 2, then **Run completion**.
+1. Select **Run completion**: it repairs the settings of the login space, the lobby and the game proxy, and gives older user servers the default idle handling (hibernate after 600 s with nobody online). Servers that are already current report `already converged`. Values that are set are never overwritten, so an idle stop an administrator turned off stays off. With **Enable RCON on older user servers** off, the task lists the user servers that lack RCON and leaves them unchanged.
+2. Turn on **Enable RCON on older user servers** and select **Run completion** again to turn RCON on for older user servers whose RCON was never set. Each server gets the RCON block of a newly created server, and the change applies at its next start. Felis's own lobby image and servers that run server software open RCON; check that a user-built image does before running this. A server whose RCON someone set, on or off, is left unchanged.
 
 ### A deleted server's world volume remains {#world-volume-kept}
 
 **Cause**
 
-A world volume outlives its MinecraftServer object. Deleting the object directly (for example with `kubectl`) keeps the volume, so a server that comes back under the same name mounts the same world. The world cleanup is the only process that deletes a world volume, and only after a verified backup. A server given up or deleted in the panel is archived and its volume removed by the next daily cleanup run, which needs a worlds root (`FELIS_WORLDS_HOST_PATH`, see [World cleanup](/en/operations/backup#world-cleanup)). While the volume exists it holds the name: creating a new server with that name answers `409 world_volume_exists`.
+A world volume outlives its MinecraftServer object. Deleting the object directly (for example with `kubectl`) keeps the volume, so a server that comes back under the same name mounts the same world. The world cleanup is the only process that deletes a world volume, and only after a verified backup. A server given up or deleted in the panel is archived and its volume removed by world cleanup; an installation with `backups.enabled=false` or `cronjobs.reaper.enabled=false` skips this step (see [World cleanup](/en/operations/backup#world-cleanup)). While the volume exists it holds the name: creating a new server with that name answers `409 world_volume_exists`.
 
 **Diagnosis**
 
@@ -1462,11 +1366,12 @@ These entries cover the disk, the host's address, the k3s certificates and the c
 
 **Cause**
 
-When the disk fills, the kubelet evicts game server pods first. The control-plane pods (felis-api, the operator, the world cleanup and the registry) run under the `system-cluster-critical` priority class and are not evicted; the kubelet logs `Eviction manager: cannot evict a critical pod` for them. The kubelet may then remove images that nothing runs. Backups stop as well: a backup that would leave less than 10% of the archive filesystem free fails with `not enough free disk for the archive`.
+When the disk fills, the kubelet evicts pods by priority and resource usage, and may remove images that nothing runs. The control-plane pods have no priority class, so they can be evicted too. Backups stop as well: a backup that would leave less than 10% of the archive filesystem free fails with `not enough free disk for the archive`.
 
 Typical symptoms:
 
-- The login space or lobby is evicted, and players cannot join.
+- Game servers, the login space or the lobby are evicted, and players cannot join.
+- felis-api, felis-postgres or the registry is evicted, and the panel is unreachable or servers cannot start.
 - Pods stay in `ImagePullBackOff` after the eviction.
 - The watchdog mails `node … reports DiskPressure: the kubelet is evicting pods`, or `the filesystem holding … is …% free` (a warning below 15% free, critical below 5%).
 - After space is freed, the node keeps `DiskPressure: True` for up to about 5 minutes, and pods waiting to be scheduled wait with it.
@@ -1474,33 +1379,33 @@ Typical symptoms:
 **Diagnosis**
 
 ```bash
-df -h / /var/lib/rancher /var/lib/felis
+df -h / /var/lib/rancher
 sudo k3s kubectl describe node | grep -A 8 Conditions
 sudo k3s kubectl get pods -A | grep -v Running
 ```
 
-The largest consumers are usually k3s's images (`sudo k3s ctr images ls -q`) and the world and backup volumes under `/var/lib/rancher/k3s/storage`.
+The largest consumers are usually k3s's images (`sudo k3s crictl images`) and the world and backup volumes under `/var/lib/rancher/k3s/storage`.
 
 **Resolution**
 
 1. Free space or grow the disk as described in [Recovering from a full disk](/en/operations/storage#disk-full).
-2. Images come back on their own: every platform image is also stored in the platform registry, and the node pulls a removed image from there on the next attempt. Delete a pod stuck in `ImagePullBackOff` to retry at once.
-3. If a pull still fails, check the registry pod, `http://127.0.0.1:5000/healthz` and `registries.yaml` as described in [Pushing to or pulling from the registry fails](#registry-errors).
-4. For an image that is in neither place, re-run the installer. It rebuilds or re-imports the images from the host's Docker store and pushes them to the registry, so keep that store as the recovery copy.
+2. Control-plane images are pulled again from where they are published (the GitHub container registry and Docker Hub), and the Java runtimes and build tools from the platform registry. Delete a pod stuck in `ImagePullBackOff` to retry at once.
+3. If a pull still fails, check the registry pod and `registries.yaml` as described in [Pushing to or pulling from the registry fails](#registry-errors); when a control-plane image fails to pull, check that the node can reach `ghcr.io` and Docker Hub.
 
 ### The host's address changed {#host-address-changed}
 
 **Cause**
 
-An install is bound to the IP address it was installed on. The k3s node, the network policies, the panel certificate and the default `<ip>.nip.io` root domain all use it. When the host loses that address (a DHCP lease that came back different, a moved virtual machine), the cluster and the game proxy keep using the old address and the panel stops answering on its old name. The installer warns at install time when the address is a DHCP lease.
+An install is bound to the IP address it was installed on. The k3s node, the network policies, the panel certificate and the default `<ip>.nip.io` root domain all use it. When the host loses that address (a DHCP lease that came back different, a moved virtual machine), the cluster and the game proxy keep using the old address and the panel stops answering on its old name.
 
 **Diagnosis**
 
-The watchdog reports the finding `host-address` (critical, after 5 minutes): `this host no longer holds <ip>, the address the install was made on (it has: …)`.
+The node turns `NotReady`, or the k3s log shows failed connections to the old address:
 
 ```bash
 ip -brief address
-journalctl -u felis-watchdog -n 40
+sudo k3s kubectl get nodes -o wide
+sudo journalctl -u k3s -n 100
 ```
 
 **Resolution**
@@ -1512,18 +1417,14 @@ journalctl -u felis-watchdog -n 40
    sudo nmcli con up <connection>
    ```
 
-2. Restart felis-api and the game proxy:
+2. Restart k3s, then felis-api and the game proxy:
 
    ```bash
-   sudo k3s kubectl -n felis rollout restart deploy/felis-api
-   sudo systemctl restart felis-velocity
+   sudo systemctl restart k3s
+   sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
    ```
 
-Moving an install to a new address means reinstalling onto a restored backup; see [Moving to another host](/en/operations/backup#move-host). With the default `<ip>.nip.io` root domain, run `sudo felis domain set <new-ip>.nip.io` once the install runs on its new address ([Changing the root domain](/en/operations/access#change-domain)).
-
-::: info
-A hostname change is harmless. The installer pins the k3s node name in `/etc/rancher/k3s/config.yaml.d/50-felis.yaml` (`node-name:`), and every local volume is bound to that name. Check the pin with `sudo k3s kubectl get node -o jsonpath='{.items[0].metadata.annotations.k3s\.io/node-args}'`.
-:::
+A cluster installation cannot be moved to a new address yet. When the host must change its address, take a fresh backup of every server first (see [Back up every world](/en/operations/backup#backup-now)) and keep the database bundles (see [Copying off the host](/en/operations/backup#copy-off-host)).
 
 ### k3s certificates are about to expire {#k3s-certificates}
 
@@ -1533,7 +1434,7 @@ k3s issues its client and serving certificates (API server, kubelet, admin kubec
 
 **Diagnosis**
 
-The watchdog reports the certificate that expires first as `k3s-certs`: a warning 30 days before expiry, critical in the last 7 days and after expiry. Its hint says whether a restart renews the certificate.
+The watchdog does not check the k3s certificates; look up the earliest expiry regularly:
 
 ```bash
 sudo k3s certificate check --output table
@@ -1557,17 +1458,17 @@ sudo k3s certificate check --output table
 
 3. A CA certificate needs `k3s certificate rotate-ca` and the procedure in the [k3s certificate documentation](https://docs.k3s.io/cli/certificate).
 
-The panel's own certificate (`/etc/felis/panel-tls.crt`) is separate from this check; see [Panel TLS certificate](/en/operations/access#tls). `felis watchdog -k3s-cert-dirs ""` turns the certificate check off.
+The panel's own certificate is kept in the Secret `felis-api-tls` and is outside this scope; see [Panel TLS certificate](/en/operations/access#tls).
 
 ### The system clock is not synchronized {#clock}
 
 **Cause**
 
-Sign-in codes and sessions expire by the system clock, S3 refuses off-site uploads signed more than 15 minutes off, and certificate checks fail on a clock that is far off. The installer turns NTP on (`timedatectl set-ntp true`, installing chrony where no client exists) unless `FELIS_MANAGE_TIME_SYNC=0`. A firewall that drops outbound UDP port 123 keeps the clock unsynchronized.
+Sign-in codes and sessions expire by the system clock, S3 refuses upload storage requests signed more than 15 minutes off, and certificate checks fail on a clock that is far off. The install command does not configure time synchronization; the host's NTP client (such as chrony or systemd-timesyncd) is responsible for it. A firewall that drops outbound UDP port 123 keeps the clock unsynchronized.
 
 **Diagnosis**
 
-The watchdog reports the finding `clock` (warning, after 30 minutes). On a host whose clock is deliberately left unsynchronized, [ignore the alert](/en/operations/monitoring#ignore-alerts).
+The watchdog reports the finding `clock` (warning, after 30 minutes).
 
 ```bash
 timedatectl          # expect "System clock synchronized: yes" and "NTP service: active"
@@ -1587,7 +1488,7 @@ chronyc sources
 
 ## Backups and the database {#backups-database}
 
-These entries cover world backups, the world cleanup, downloads, the control-plane database and its backups, and the off-site copy. Restore and rebuild procedures are on [Backup and restore](/en/operations/backup).
+These entries cover world backups, the world cleanup, downloads, and the control-plane database and its backups. [Backup and restore](/en/operations/backup) describes backups and restores in full.
 
 ### A world backup is refused or fails {#backup-failures}
 
@@ -1601,7 +1502,7 @@ A backup runs as a Job that archives the server's whole data volume. A stopped s
 | `507 backup_store_full` | Present backups add up to the backup store cap (`max_local_bytes`). | Delete backups that are no longer needed, or raise the cap. Administrators are exempt. |
 | `not enough free disk for the archive` | The archive would leave less than 10% of the archive filesystem free. | Free disk space ([Recovering from a full disk](/en/operations/storage#disk-full)). |
 | `409 not_stopped`, `the server is starting or stopping; back it up once it is running or stopped` | The server is between states. | Retry once it is running or stopped. |
-| `503 live_backup_console` | The game did not answer `save-off` or `save-all flush` over RCON: RCON is off or unreachable. | Retry, back the server up while stopped, or turn RCON on with `sudo felis converge -user-rcon` ([A newer setting never reaches an existing server](#system-server-fields)). |
+| `503 live_backup_console` | The game did not answer `save-off` or `save-all flush` over RCON: RCON is off or unreachable. | Retry, back the server up while stopped, or turn RCON on for older user servers with **System server completion** ([A newer setting never reaches an existing server](#system-server-fields)). |
 | `409 maintenance_in_progress` | A restore, another backup, a file change, a world download or the world cleanup holds the world, or a restart is under way. | Retry once that operation ends. |
 | `409 not_stopped`, `stop the server before backing up its world` | This felis-api cannot back up a running server. | Stop the server first. |
 | `409 restore_in_progress` when deleting a backup | A restore may be reading the archive. | Wait for the restore to finish. |
@@ -1621,7 +1522,7 @@ Scheduled backups (daily restore points) follow the same limits. While the store
 
 **Resolution**
 
-Act on the cause in the table. A live backup also needs scratch space on the same node at least as large as the world; free space when the copy step refuses to start. To back up every world before maintenance, use `felis backup-now` ([Backing up all worlds](/en/operations/backup#backup-now)).
+Act on the cause in the table. A live backup also needs scratch space on the same node at least as large as the world; free space when the copy step refuses to start. To back up every world before maintenance, see [Back up every world](/en/operations/backup#backup-now).
 
 ### The world cleanup Job fails {#world-cleanup-failed}
 
@@ -1648,16 +1549,14 @@ felis reaper: evaluated=12 reaped=1 released=0 deleted=0 awaiting_offsite=0 awai
 | --- | --- |
 | `store_full` | Worlds kept because the backup store is full. |
 | `awaiting_stop` | Idle servers left for the next run because they were not yet stopped. A server that stays here for days is being started again, or a Job keeps holding its world. |
-| `awaiting_offsite` | Worlds archived but kept until the archive's off-site copy is confirmed. Above zero for more than a day means the off-site copy is failing. |
 | `orphan_archives` | Archives no backup record points to. They are removed once older than the retention, and each run lists the first few by path. |
-| `evaluated=0` | No worlds root is configured (`FELIS_WORLDS_HOST_PATH`). The run only expires backups and verifies archives; idle worlds are neither archived nor released, and servers given up or deleted in the panel wait. |
+| `evaluated=0` | The installation runs with `backups.enabled=false` and has no archive store. Idle worlds are neither archived nor released, and servers given up or deleted in the panel wait. |
 
 **Resolution**
 
-1. Fix the error named above the summary line. A server that fails every day keeps its world and fails the Job every day until the cause is fixed.
+1. Fix the error named above the summary line. A server the run fails on keeps its world and fails every run until the cause is fixed.
 2. `store_full`: free space in the backup store or raise its cap.
-3. `awaiting_offsite`: see [The off-site copy has stopped](#offsite-stopped).
-4. Idle worlds are tracked by player joins. If the game proxy cannot deliver join events, an actively played world can become eligible for cleanup after 15 days; see [Players cannot join](#players-cannot-join) and [Internal API errors](#internal-api-errors). Unowned servers get no warning mail before cleanup; claim servers you want to keep, or exempt them with `spec.reaperExempt: true`. Retention and warnings are described in [World cleanup](/en/operations/backup#world-cleanup).
+3. Idle worlds are tracked by player joins. If the game proxy cannot deliver join events, an actively played world can become eligible for cleanup after 15 days; see [Players cannot join](#players-cannot-join) and [Internal API errors](#internal-api-errors). Unowned servers get no warning mail before cleanup; claim servers you want to keep, or exempt them with `spec.reaperExempt: true`. Retention and warnings are described in [World cleanup](/en/operations/backup#world-cleanup).
 
 ### A backup or world download fails {#download-failures}
 
@@ -1689,100 +1588,70 @@ The reason appears under **Recent operations** on the server's **Backups & resto
    sudo k3s kubectl -n minecraft delete job -l app.kubernetes.io/managed-by=felis-export,felis.lolicon.best/server=<name>
    ```
 
-### The database backup is overdue or incomplete {#database-backup-overdue}
+### The database backup is overdue {#database-backup-overdue}
 
 **Cause**
 
-`felis-db-backup.timer` runs `felis db backup` daily at `FELIS_DB_BACKUP_TIME` (default `*-*-* 03:30:00`, plus up to 15 minutes of random delay). Every check watches the newest daily bundle with a 26-hour limit; a newer manual, pre-upgrade or off-site bundle can be restored but leaves the alarm standing, because the daily timer is still broken. Common causes:
+The CronJob `felis-db-backup` runs `felis db backup` daily at the time the Helm value `cronjobs.dbBackup.schedule` sets (default `0 3 * * *`). Every check watches the newest daily bundle with a 26-hour limit; a newer manual or pre-upgrade bundle can be restored but leaves the alarm standing, because the daily scheduled task is still broken. Common causes:
 
-- felis-postgres is not running: `kubectl exec` finds no running pod, or `pg_dump: … connection refused` ([The database is unavailable](#database-unavailable)).
-- `k3s: executable file not found`: `felis` ran with neither `/usr/local/bin` on `PATH` nor k3s elsewhere.
-- The backup directory's disk is full. The half-written file is removed and earlier bundles stay intact.
-- `pg_dump: server version mismatch`: an external database is newer than the host's client tools.
+- felis-postgres is not running: the log shows `pg_dump: … connection refused` ([The database is unavailable](#database-unavailable)).
+- The disk holding the volume `felis-backups` is full. The half-written file is removed and earlier bundles stay intact.
+- The CronJob is suspended (`SUSPEND` is `True`), or the installation runs with `cronjobs.dbBackup.enabled=false`.
 
-A bundle is **Incomplete** when the cluster did not answer the export of the MinecraftServer objects three times running. The bundle still holds the database, but a restore from it brings back no servers; `felis db backup` then exits 1. An upgrade stops with `pre-migration backup failed, nothing applied` for the same causes and applies no migration.
+During an upgrade, a failed pre-upgrade backup Job `felis-db-backup-pre-upgrade` stops the Helm upgrade, and no migration is applied.
 
 **Diagnosis**
 
-The **Control-plane database backup** card on **Maintenance & Backups → Backups** shows **Overdue**, **Never backed up** or **Incomplete** together with the commands to fix it. The watchdog mails the owners. On the host:
+The **Control-plane database backup** card on **Maintenance & Backups → Backups** shows **Overdue** or **Never backed up** together with the commands to fix it. The watchdog mails the owners. On the controller host:
 
 ```bash
-sudo felis db check                                   # exits 1 with the reason
-sudo felis db list                                    # every bundle with its age
-sudo systemctl status felis-db-backup.timer
-sudo journalctl -u felis-db-backup -n 50 --no-pager
+sudo k3s kubectl -n felis get cronjob felis-db-backup
+sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=db-backup
+sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=50
 ```
-
-The Prometheus alerts are `FelisDBBackupStale` and `FelisDBBackupMetricMissing`. The second fires when node-exporter's textfile collector does not read the directory of `FELIS_DB_BACKUP_METRICS` (default `/var/lib/node_exporter/textfile_collector/felis_db_backup.prom`).
 
 **Resolution**
 
-1. Fix the cause shown in the journal. For a version mismatch with an external database, install the matching `postgresql` client package.
-2. Run the daily backup now, which clears the alarm:
+1. Fix the cause shown in the log. When the CronJob is suspended, run `sudo k3s kubectl -n felis patch cronjob felis-db-backup -p '{"spec":{"suspend":false}}'`.
+2. Run a daily backup now; once it succeeds, the alarm clears:
 
    ```bash
-   sudo systemctl start felis-db-backup.service
+   sudo k3s kubectl -n felis create job felis-db-backup-$(date +%s) --from=cronjob/felis-db-backup
    ```
 
-3. For an **Incomplete** bundle, wait until `sudo k3s kubectl get minecraftservers -A` answers, then run `sudo felis db backup`.
-
-Schedule, retention and restore are described in [Database backups](/en/operations/backup#database-backups).
-
-### The off-site copy has stopped {#offsite-stopped}
-
-**Cause**
-
-`felis-offsite.timer` copies world archives, database bundles, user images and uploads to the bucket every hour. The watchdog and the **Off-site copy** tab (**Needs attention**) report these states:
-
-| Message | Cause |
-| --- | --- |
-| `the off-site copy last completed … ago` | No sync has completed for 12 hours (network, credentials, bucket, clock). The mail adds the last error. |
-| `the off-site copy has never completed; …` | The first sync has not succeeded. |
-| `the off-site copy has stopped: the bucket's objects are sealed with another key, …` | `/etc/felis/offsite.env` holds a different key than the one the bucket was written with, for example after a reinstall that generated a new key. The installer ends with `OFF-SITE COPY STOPPED`. |
-| `the off-site copy has stopped: <host> took the bucket over, …` | Another host ran `felis offsite take-over`. |
-| `this host was built from another host's backup and copies nothing into the off-site bucket: …` | This host was restored from a bundle and stands by while another host writes the bucket. |
-| The installer ends with `NO OFF-SITE COPY` | No bucket is configured. |
-
-One object that the uplink cannot send within 10 minutes plus its size at 512 KiB/s fails alone, stays pending and is retried on the next pass.
-
-**Diagnosis**
-
-```bash
-sudo felis offsite status        # last run, errors, bucket contents, pending items; exits 1 after 12 hours without a sync
-sudo felis offsite check-key     # whether offsite.env holds the bucket's key
-sudo journalctl -u felis-offsite -n 50 --no-pager
-systemctl list-timers felis-offsite.timer
-```
-
-`missing:` lines in `status` are archives removed from the volume by hand; nothing is left to copy for those. `not whole:` lists images the registry lost during a run.
-
-**Resolution**
-
-- **Transient failure:** fix the network, credentials or clock ([The system clock is not synchronized](#clock)), then run a sync with `sudo systemctl start felis-offsite.service` or **Copy now** on the card.
-- **Wrong key:** set `FELIS_OFFSITE_KEY` in `/etc/felis/offsite.env` to the bucket's key and run a sync, or point `[offsite]` at an empty bucket or prefix and re-run the installer ([Encryption key](/en/operations/backup#offsite-key)).
-- **Taken over by mistake** (for example by a rehearsal machine): run `sudo felis offsite take-over -yes` on the production host.
-- **Standing by after a rebuild:** once this host permanently replaces the old one, run `sudo felis offsite take-over -yes` ([Rebuilding a host](/en/operations/backup#rebuild-host)).
-- **Timer missing:** re-run the installer.
+Schedule, retention and copying are described in [Database backups](/en/operations/backup#database-backups).
 
 ### The database is unavailable {#database-unavailable}
 
 **Cause**
 
-The control-plane database runs as the `felis-postgres` Deployment, with its data in `/var/lib/felis/postgres` on the host. When it is unavailable, sign-in, the panel and server management fail.
+The control-plane database runs as the `felis-postgres` Deployment, with its data on the volume `felis-postgres-data`. When it is unavailable, sign-in, the panel and server management fail.
 
 | Symptom | Cause | Resolution |
 | --- | --- | --- |
-| `ImagePullBackOff` or `ErrImagePull` on `postgres` | The node cannot reach Docker Hub and has no copy. | Import the image as described in [Pushing to or pulling from the registry fails](#registry-errors). |
-| `CreateContainerConfigError`, `secret "felis-postgres" not found` | The superuser Secret is gone. | Re-run the installer, which creates a new one. |
-| The log shows `Permission denied` on `/var/lib/postgresql/18/docker` | The data directory lost its owner (uid 999) or, with SELinux enforcing, its `container_file_t` label. | Re-run the installer, or run `sudo chown -R 999:999 /var/lib/felis/postgres` and `sudo restorecon -R /var/lib/felis/postgres`. |
-| The log shows `database files are incompatible with server` | The data was created by another PostgreSQL major version. | Follow [PostgreSQL major upgrades](/en/operations/upgrade#postgresql-major). |
+| `ImagePullBackOff` or `ErrImagePull` on `postgres` | The node cannot reach Docker Hub and has no copy. | Restore the node's access to Docker Hub, then delete the pod to retry. |
+| `CreateContainerConfigError`, naming a Secret that does not exist | A database Secret is gone. | See [Recreating the database Secrets](#recreate-db-secrets) below the table. |
+| The volume claim `felis-postgres-data` is `Pending` | The cluster has no default StorageClass, or the class `storageClassName` names does not exist. | Correct the StorageClass. |
+| The log shows `database files are incompatible with server` | The data was created by another PostgreSQL major version. | See [PostgreSQL major versions](/en/operations/upgrade#postgresql-major). |
 | `Pending`, `Insufficient memory` | The node has no room for the pod. | Free memory on the node. |
-| felis-api in `CrashLoopBackOff` with `database schema is newer than this felis build: …` | felis-api was rolled back across an upgrade that migrated the database. | Restore the `pre-migrate` bundle the upgrade took ([Rollback](/en/operations/upgrade#rollback)). |
-| `database schema is behind this felis build` | Migrations are missing. | Run `sudo felis migrate up -config /etc/felis/felis.host.toml`. |
+| felis-api stays at `Init:` and its init container `migrate` reports `database schema is newer than this felis build: …` | felis-api was rolled back across an upgrade that migrated the database. | Return to the version that migrated the database; see [Rolling back](/en/operations/upgrade#rollback). |
+| felis-api stays at `Init:` and its init container `migrate` fails | The database migrations failed. | Read `sudo k3s kubectl -n felis logs deploy/felis-api -c migrate` and act on its error. |
 | `audit: lost …` in the felis-api log, alert `FelisAuditWriteFailing` | Audit rows cannot be written, almost always because PostgreSQL is failing. | Check the database as below. |
 | Requests slow down; `canceling statement due to statement timeout` | Requests queue for one of the 25 pool connections, or a statement exceeded 15 seconds. | Look for a slow query or a lock with `pg_stat_activity`. |
 
-The installer stops with `felis-postgres did not become ready` after 10 minutes and prints the pod's events. The watchdog mails `PostgreSQL is unreachable: …` after 3 minutes.
+The watchdog mails `PostgreSQL is unreachable: …` once the database has been unreachable for 3 minutes.
+
+#### Recreating the database Secrets {#recreate-db-secrets}
+
+- `felis-postgres-superuser` or `felis-db-jobs` is gone: run the install command again. The superuser password is used only to initialize an empty data directory, and the `felis_jobs` password is set from its Secret every time the database starts, so the newly generated values work as they are.
+- `felis-db-password` is gone: the password of the `felis` role in the database stays as it was, so recreate the Secret with the original password from the connection URL in `felis.toml`, then run the install command again:
+
+  ```bash
+  sudo k3s kubectl -n felis get secret felis-config -o jsonpath='{.data.felis\.toml}' | base64 -d | grep 'postgres://'
+  # the URL reads postgres://felis:<password>@felis-postgres…; take <password> from it
+  sudo k3s kubectl -n felis create secret generic felis-db-password --from-literal=password='<password>' \
+    --dry-run=client -o yaml | sudo k3s kubectl apply -f -
+  ```
 
 **Diagnosis**
 
@@ -1812,7 +1681,7 @@ Apply the fix in the table. To undo a mistaken change or recover damaged data, r
 
 **Cause**
 
-One mail relay delivers sign-in codes, email verification and identity confirmations, world cleanup warnings, watchdog alerts and break-glass codes. A relay saved on the panel's **Mail delivery** card overrides the `[smtp]` relay that `felis setup` wrote into `felis.toml`.
+One mail relay delivers sign-in codes, email verification and identity confirmations, world cleanup warnings, watchdog alerts and break-glass codes. The relay is configured on the panel's **Mail delivery** card; a relay saved in the panel overrides an `[smtp]` section written into `felis.toml` by hand.
 
 | Symptom | Cause | Resolution |
 | --- | --- | --- |
@@ -1824,8 +1693,8 @@ One mail relay delivers sign-in codes, email verification and identity confirmat
 | `smtp_auth` | The relay rejected the credentials. | Correct the user name and password. |
 | `smtp_sender_refused`, `smtp_recipient_refused` | The relay refused the sender or the recipient. | Use a sender address the provider has authorized, and check the recipient address. |
 | `409 mail_settings_changed` | The relay changed since the card was loaded. | Reload and save again. |
-| The install ends with `NO ALERT MAIL`; alerts appear only in the journal | No relay, or no Owner with a verified email address. | Configure a relay and verify the Owner's address. |
-| `reaper: warning suppressed — no warner wired` in the world cleanup log | No relay, or the owner has no verified address. | Configure a relay. The pending warning is sent on the next daily run while the warning window lasts. |
+| `felis doctor` reports `no mail relay is configured` or `no owner account has a verified email`; alerts appear only in the watchdog log | No relay, or no Owner with a verified email address. | Configure a relay and verify the Owner's address. |
+| `reaper: warning suppressed — no warner wired` in the world cleanup log | No relay, or the owner has no verified address. | Configure a relay. The pending warning is sent on the next run while the warning window lasts. |
 
 **Diagnosis**
 
@@ -1835,16 +1704,15 @@ One mail relay delivers sign-in codes, email verification and identity confirmat
 
    ```bash
    sudo k3s kubectl -n felis logs deploy/felis-api | grep -i smtp
-   journalctl -u felis-watchdog -n 40
+   sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=watchdog --tail=40
    sudo felis doctor
    ```
 
 **Resolution**
 
-1. On the **Mail delivery** card, enter the relay and select **Check and save**. Felis delivers one self-test message to the sender address and saves only once the relay has accepted it. The sender must be a plain address without a display name.
-2. Alternatively, run `sudo felis setup` and configure email. Saving there writes `[smtp]` and also clears a relay saved in the panel, so the relay typed in setup is the one in force. Change the relay password through `felis setup`; a hand edit of the `felis-smtp` Secret lasts only until the next installer run.
-3. For a relay without STARTTLS reached over a trusted network, turn off **Require an encrypted connection** on the card, or set `require_tls = false` under `[smtp]` in `/etc/felis/felis.toml` and `/etc/felis/felis.pod.toml`.
-4. For alert mail, verify the Owner's email address under **Account → Email Verification**.
+1. On the **Mail delivery** card, enter the relay and select **Check and save**. Felis delivers one self-test message to the sender address and saves only once the relay has accepted it. The sender must be a plain address without a display name. The relay password is kept in the Secret `felis-smtp`; to change it, enter it again on the card.
+2. For a relay without STARTTLS reached over a trusted network, turn off **Require an encrypted connection** on the card.
+3. For alert mail, verify the Owner's email address under **Account → Email Verification**.
 
 Sign-in limits and locked accounts are covered in [Sign-in problems](#sign-in-problems). The relay, the watchdog and the heartbeat are described in [Mail relay](/en/operations/monitoring#mail-relay), [Watchdog](/en/operations/monitoring#watchdog) and [Heartbeat](/en/operations/monitoring#heartbeat).
 
@@ -1934,8 +1802,8 @@ Act on the detail in the table. Timing rules that explain unexpected run times:
 
 | Symptom | See |
 | --- | --- |
-| Where to start: status, health check, support bundle, logs | [First steps](#first-steps) |
-| The platform did not come back after a reboot; k3s, the game proxy or another service is not running | [Platform services are not running](#services-down) |
+| Where to start: status, health check, information for help, logs | [First steps](#first-steps) |
+| The platform did not come back after a reboot; k3s is not running; control-plane pods are not ready | [Platform services are not running](#services-down) |
 | Server stuck in `Starting`; `PodNotReady`, `RconNotReachable` | [A server is stuck starting](#server-stuck-starting) |
 | Server in `Failed`; `StartupTimeout`, `ReadinessTimeout` | [A server is in Failed](#server-failed), [A newer setting never reaches an existing server](#system-server-fields) |
 | A server does not stop | [A server does not stop](#server-wont-stop) |
@@ -1951,28 +1819,24 @@ Act on the detail in the table. Timing rules that explain unexpected run times:
 | Account linking or claim errors | [Account linking errors](#account-link-errors) |
 | Build failed; scan blocked; `context_changed`; `uploads_full` | [An image build fails](#build-failures) |
 | Build stays **Queued**; `ImagePullBackOff` on `mirror/kaniko-executor`; `failed to download vulnerability DB` | [Build pods do not start](#build-pods-not-starting) |
-| Registry push or pull fails; writes answer `503`; `could not pull …` on an air-gapped host | [Pushing to or pulling from the registry fails](#registry-errors) |
+| Registry push or pull fails; the hostname cannot be resolved when pulling `registry.felis.svc:5000/…` | [Pushing to or pulling from the registry fails](#registry-errors) |
 | `image_not_in_registry`, `registry_unavailable`, `image_change_unconfirmed`; moving a world to a newer Minecraft | [Creating a server or changing its image is refused](#game-images) |
 | A server running server software fails to start; errors in the `install-server` log | [Server software installation fails](#software-install) |
 | `runtime_unavailable`; `ImagePullBackOff` on `mirror/eclipse-temurin` | [Java runtime unavailable](#runtime-unavailable) |
-| The installer builds images on the host during a release install | [The installer builds images on the host](#host-build-fallback) |
-| Lobby console dead; older servers lack RCON or idle stop; `felis converge` | [A newer setting never reaches an existing server](#system-server-fields) |
+| Older servers lack RCON or idle stop; system server completion | [A newer setting never reaches an existing server](#system-server-fields) |
 | `409 world_volume_exists`; volume left after deleting a server | [A deleted server's world volume remains](#world-volume-kept) |
 | Pods evicted; `DiskPressure`; filesystem alerts | [Pods are evicted when the disk fills](#disk-full-symptoms), [Recovering from a full disk](/en/operations/storage#disk-full) |
-| Watchdog `host-address`; panel unreachable after an address change | [The host's address changed](#host-address-changed) |
-| Watchdog `k3s-certs` | [k3s certificates are about to expire](#k3s-certificates) |
-| Watchdog `clock`; S3 refuses off-site uploads | [The system clock is not synchronized](#clock) |
+| Node `NotReady`; panel unreachable after the host's address changed | [The host's address changed](#host-address-changed) |
+| k3s certificates are about to expire | [k3s certificates are about to expire](#k3s-certificates) |
+| Watchdog `clock`; S3 refuses upload storage requests | [The system clock is not synchronized](#clock) |
 | `backup_cooldown`, `backup_store_full`, `live_backup_console`, `not enough free disk for the archive` | [A world backup is refused or fails](#backup-failures) |
 | World cleanup Job failed; `awaiting_stop`; a backup marked **Corrupt** | [The world cleanup Job fails](#world-cleanup-failed) |
 | Download refused or cut off: `export_busy`, `export_expired`, `export_unavailable` | [A backup or world download fails](#download-failures) |
-| Database backup **Overdue**, **Never backed up** or **Incomplete**; `FelisDBBackupStale`; `pre-migration backup failed, nothing applied` | [The database backup is overdue or incomplete](#database-backup-overdue) |
-| `the off-site copy last completed … ago`; `OFF-SITE COPY STOPPED`; `awaiting_offsite` stays above 0 | [The off-site copy has stopped](#offsite-stopped) |
-| `felis-postgres did not become ready`; `database schema is newer than this felis build` | [The database is unavailable](#database-unavailable) |
-| Undo a mistaken change; restore the database | [Restoring the database](/en/operations/backup#restore-database) |
-| The host is lost | [Rebuilding a host](/en/operations/backup#rebuild-host) |
+| Database backup **Overdue** or **Never backed up**; a failed pre-upgrade backup stopped an upgrade | [The database backup is overdue](#database-backup-overdue) |
+| felis-postgres not ready; `database schema is newer than this felis build`; a database Secret is gone | [The database is unavailable](#database-unavailable) |
 | An upgrade went wrong | [Rollback](/en/operations/upgrade#rollback) |
-| `mail_unavailable`, `mail_rate_limited`, `smtp_tls`; `NO ALERT MAIL` | [Mail is not delivered](#mail-problems) |
-| Alert mail from the watchdog; `NO HEARTBEAT` | [Watchdog](/en/operations/monitoring#watchdog), [Heartbeat](/en/operations/monitoring#heartbeat) |
+| `mail_unavailable`, `mail_rate_limited`, `smtp_tls`; alerts reach no one | [Mail is not delivered](#mail-problems) |
+| Alert mail from the watchdog; heartbeat | [Watchdog](/en/operations/monitoring#watchdog), [Heartbeat](/en/operations/monitoring#heartbeat) |
 | No administrator can sign in | [Emergency access](/en/operations/access#break-glass) |
 | Server Files: a change, upload or extraction refused | [The file manager refuses a change or an upload](#file-manager-errors) |
 | A scheduled task shows Skipped, Missed or Failed | [A scheduled task is skipped, missed or failed](#schedule-errors) |
