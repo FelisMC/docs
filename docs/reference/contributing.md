@@ -11,17 +11,18 @@ description: Felis 的仓库结构、本地开发流程、测试与检查、代�
 
 | 路径 | 内容 |
 | --- | --- |
-| `cmd/felis/` | `felis` 二进制的入口：全部子命令（如 `api`、`operator`、`migrate`、`reaper`、`setup`、`manifests`、`backup-now`、`db`、`update`）和安装向导 |
+| `cmd/felis/` | `felis` 二进制的入口：全部子命令（如 `api`、`operator`、`migrate`、`reaper`、`setup-link`、`manifests`、`db`、`update`） |
+| `charts/felis/` | 部署 Felis 的 Helm chart |
 | `internal/` | 后端各包，见下表 |
 | `api/openapi.yaml` | HTTP API 的 OpenAPI 定义，发布在 [/openapi.yaml](/openapi.yaml) |
 | `panel/` | React 与 Vite Web 面板；`panel/dev/` 是本地模拟 API，`panel/e2e/` 是浏览器测试 |
 | `plugins/` | Velocity、Limbo、Paper 插件与加载器模组，见[服务端插件](/reference/plugins) |
-| `deploy/` | 安装器 `bootstrap.sh`、卸载脚本 `uninstall.sh`、系统服镜像的 Dockerfile（`limbo/`、`lobby/`、`paper/`）、游戏组件版本锁 `game-stack.lock`、告警规则 `alerts/`、CRD 定义 `crd/`、发布资产脚本和端到端测试脚本 |
+| `deploy/` | 安装器 `install.sh`、卸载脚本 `uninstall.sh`、系统服镜像的 Dockerfile（`limbo/`、`lobby/`、`paper/`、`velocity/`）、Felis-nano 的 Compose 部署 `nano/`、游戏组件版本锁 `game-stack.lock`、告警规则 `alerts/`、CRD 定义 `crd/`、发布资产脚本和端到端测试脚本 |
 | `assets/` | 品牌图标，见[品牌图标](#brand-icons) |
 | `scripts/` | 开发辅助脚本，例如图标导出脚本 `generate-icons.cjs` |
 | `Dockerfile` | 控制面镜像 |
-| `bootstrap_asset.go` | 把安装器、CRD 和游戏镜像所需的源码嵌入 `felis` 二进制，供没有源码检出的安装流程使用 |
-| `.github/workflows/` | `ci.yml`（拉取请求与 `main` 分支的检查）、`e2e.yml`（在全新主机上端到端安装）、`release.yml`（发布） |
+| `bootstrap_asset.go` | 把安装器、CRD 和游戏镜像所需的源码嵌入 `felis` 二进制 |
+| `.github/workflows/` | `ci.yml`（拉取请求与 `main` 分支的检查）、`e2e.yml`（在全新的 k3s 上端到端部署）、`containers.yml`（构建并发布镜像与 Helm chart）、`release.yml`（发布） |
 
 `internal/` 中的主要包：
 
@@ -32,7 +33,7 @@ description: Felis 的仓库结构、本地开发流程、测试与检查、代�
 | `internal/apis/felis` | `MinecraftServer` 自定义资源的类型定义 |
 | `internal/platform` | 控制面集群对象：工作负载、RBAC、网络策略、高可用布局 |
 | `internal/store` | 业务数据库与内嵌迁移 |
-| `internal/nodecontrol` | 面板下发的主机任务与节点操作 |
+| `internal/nodecontrol` | 面板下发的平台任务与节点操作：操作清单与参数校验 |
 | `internal/build`、`internal/submit` | 镜像构建与投稿 |
 | `internal/backup`、`internal/backupjob`、`internal/restore`、`internal/dbbackup`、`internal/offsite` | 世界备份与恢复、数据库备份包、异地副本 |
 | `internal/panel` | 内嵌的 Web 面板 |
@@ -111,26 +112,15 @@ curl -X POST http://127.0.0.1:5173/api/v1/__mock/reset
 
 ### 集成环境 {#integration-environment}
 
-完整的集成与验收环境使用一台干净的 Linux 虚拟机或可丢弃的服务器，普通编码和快速测试仍在本地完成。在该主机上以 `dev` 通道运行安装器，从 `main` 分支的源码构建：
+完整的集成与验收环境使用一台干净的 Linux 虚拟机或可丢弃的服务器，普通编码和快速测试仍在本地完成。在该主机上以 `--dev` 运行安装命令，安装 `main` 分支最新一次构建发布的 chart 与镜像：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/bootstrap.sh | sudo FELIS_VERSION_BOOTSTRAP=dev bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
 ```
 
-常用的开发变量：
+验证尚未合入 `main` 的改动时，构建控制面镜像并导入 k3s 的 containerd，再以本地 chart 部署。`e2e.yml` 中构建镜像（Build local linux/amd64 …）、导入 k3s（Install k3s and import built image）与部署 chart（Deploy Felis Helm chart）的步骤给出了完整的命令。通道和安装器行为见[安装与部署](/guide/deployment#channels)。
 
-| 变量 | 作用 |
-| --- | --- |
-| `FELIS_VERSION_BOOTSTRAP=dev` | 构建 `main` 分支（默认为最新的发布版） |
-| `FELIS_REPO_URL` | 从指定的 git 地址（例如自己的 fork）构建，仅在通过 `curl` 直接运行安装脚本时有效 |
-| `FELIS_REF` | 固定构建的分支、标签或提交，覆盖通道选择并强制从源码构建 |
-| `FELIS_GITHUB_TOKEN` | 仅私有 fork 需要：对该 fork 有读权限的 GitHub 令牌 |
-
-`sudo` 会重置环境变量，在 `sudo` 之前 `export` 的变量不会传给安装器。把变量写在 `sudo` 同一行，或使用 `sudo -E`。通道和安装器行为见[安装与部署](/guide/deployment#channels)，全部安装变量见[配置参考](/reference/configuration#installer-variables)。
-
-`sudo felis setup` 只使用主机上已安装的二进制重新配置主机，不能切换通道；需要改用其他通道时，重新运行安装器并设置 `FELIS_VERSION_BOOTSTRAP`。
-
-通道决定写入二进制的版本号，`felis update` 依据它与上游比较。测试更新相关功能时，通过安装器或 Dockerfile 的 `FELIS_VERSION` 构建参数构建；未写入版本号的 `go build` 产物显示 `dev`，并禁用更新报告。见[后端](/guide/building#backend)。
+镜像的版本号决定 `felis update` 的比较对象。测试更新相关功能时，通过 Dockerfile 的 `FELIS_VERSION` 构建参数写入版本号；未写入版本号的 `go build` 产物显示 `dev`，并禁用更新报告。见[后端](/guide/building#backend)。
 
 ## 测试与检查 {#testing}
 
@@ -143,7 +133,7 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/bootstrap
 | Go 测试 | `go test -race ./...` |
 | Go 漏洞检查 | `go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...` |
 | PostgreSQL 集成测试 | `go test -race -tags pgint -count=1 ./internal/pgint/`，针对 PostgreSQL 13 和 18 |
-| Shell 脚本 | 按各脚本的 shebang 检查语法；shellcheck 0.11.0（`-S warning`）；`deploy/` 中的 Shell 测试 |
+| Shell 脚本 | 按各脚本的 shebang 检查语法；shellcheck 0.11.0（`-S warning`） |
 | 告警规则 | `promtool check rules` 与 `promtool test rules` |
 | 面板 | `npm test`、`npm run typecheck`、`npm run lint`、`npm run test:e2e` |
 | API 类型 | `npm run gen:api` 后 `panel/src/lib/openapi.gen.ts` 不得有差异 |

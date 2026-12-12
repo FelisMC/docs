@@ -9,7 +9,7 @@ description: Felis 正式大厅镜像的作用、默认行为、在面板中的�
 
 ## 概览 {#overview}
 
-正式大厅是可选的中转服务器，镜像由 Paper 26.3、Felis 大厅插件（`felis-paper`）和 LuckPerms 组成。`felis.toml` 的 `[velocity] lobby_image` 指定镜像后，`felis setup` 把它创建为系统服，不参与空闲停服和世界清理：安装时启用大厅则处于运行状态（`DesiredState=Running`），未启用（`[velocity] lobby_enabled = false`）则创建为停止状态（`DesiredState=Stopped`），之后可在面板[玩家进入策略](/guide/players#entry-policy)中随时启用或停用。安装器会准备该镜像并完成配置。
+正式大厅是可选的中转服务器，镜像由 Paper 26.3、Felis 大厅插件（`felis-paper`）和 LuckPerms 组成。felis-api 启动时把它创建为系统服，不参与空闲停服和世界清理：安装时同意了 Minecraft EULA（安装命令的 `--accept-eula`）则处于运行状态（`DesiredState=Running`），否则创建为停止状态（`DesiredState=Stopped`），之后可在面板[玩家进入策略](/guide/players#entry-policy)中随时启用或停用。镜像由 Helm 参数 `velocity.lobbyImage` 指定，留空时使用与 Felis 版本对应的官方镜像。
 
 大厅提供 `/menu` 服务器菜单，菜单的行为见[大厅菜单](/reference/plugins#lobby-menu)。
 
@@ -66,7 +66,7 @@ description: Felis 正式大厅镜像的作用、默认行为、在面板中的�
 - **控制台与运行日志**：查看日志，执行大厅命令，例如设置出生点或管理玩家。
 - **地图备份与恢复**：在更换地图、插件或镜像之前保存备份，或从已有备份恢复。
 - **大厅建造权限**：输入 Minecraft 角色名，选择「允许建造」或「禁止建造」。修改建造权限需要大厅处于运行状态。
-- **管理镜像与版本**：更换大厅镜像和资源设置。
+- **管理镜像与版本**：更换大厅镜像和资源设置。felis-api 每次启动时把大厅切换回 Helm 参数 `velocity.lobbyImage` 指定的镜像，长期使用自定义镜像时请设置该参数，见[构建镜像](#build)。
 
 ### 更换地图 {#replace-map}
 
@@ -85,7 +85,7 @@ description: Felis 正式大厅镜像的作用、默认行为、在面板中的�
 
 ## 构建镜像 {#build}
 
-安装器会自动构建大厅镜像。需要自行构建时，在仓库根目录使用 `deploy/game-stack.lock` 中的 Paper 和 LuckPerms 版本：
+大厅镜像随 Felis 发布在 `ghcr.io`，只有定制镜像时才需要自行构建。自行构建时，在仓库根目录使用 `deploy/game-stack.lock` 中的 Paper 和 LuckPerms 版本：
 
 ```bash
 . <(grep -E '^(PAPER|LUCKPERMS)_' deploy/game-stack.lock)
@@ -97,20 +97,20 @@ docker build -f deploy/lobby/Dockerfile \
 
 Paper 版本必须与登录空间一致：Limbo 每个构建只支持一种协议，客户端需要同时通过登录空间和大厅。
 
-把镜像推送到集群内的镜像仓库，并在配置中引用它。在节点本机执行时，Docker 默认把 `127.0.0.1` 视为非安全仓库：
+把镜像推送到集群各节点都能拉取的镜像仓库，再以 Helm 参数 `velocity.lobbyImage` 引用它，方法见[Helm 参数](/reference/configuration#helm-values)：
 
 ```bash
-docker tag  felis-lobby:demo 127.0.0.1:5000/felis/lobby:demo
-docker push 127.0.0.1:5000/felis/lobby:demo
+docker tag  felis-lobby:demo registry.example.com/felis/lobby:demo
+docker push registry.example.com/felis/lobby:demo
 ```
-
-在 `felis.toml` 中设置 `[velocity] lobby_image = "registry.felis.svc:5000/felis/lobby:demo"`，然后执行：
 
 ```bash
-sudo felis setup
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
+  --version <当前 chart 版本> -n felis --reuse-values \
+  --set velocity.lobbyImage=registry.example.com/felis/lobby:demo
 ```
 
-镜像仓库按主机名之后的路径区分仓库，因此从另一台机器经 `kubectl -n felis port-forward svc/registry 5000:5000` 推送效果相同。
+felis-api 重启后把大厅切换到新镜像。重新运行安装命令会把该参数恢复为默认值，之后须再次设置。
 
 ## 运行要求 {#runtime-requirements}
 

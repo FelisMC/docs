@@ -5,11 +5,11 @@ description: The Felis Velocity, Limbo and Paper plugins and the loader mods —
 
 # Server plugins {#plugins}
 
-This page describes the Java plugins and mods in the repository's `plugins/` directory: what each module does, the Minecraft versions it supports, the identity trust model, the game proxy's routing behaviour, the lobby menu, and how to build, verify and deploy them by hand. It is for developers and for operators who deploy plugins manually. The installer builds and deploys the plugins the game proxy, the login space and the lobby need.
+This page describes the Java plugins and mods in the repository's `plugins/` directory: what each module does, the Minecraft versions it supports, the identity trust model, the game proxy's routing behaviour, the lobby menu, and how to build, verify and deploy them by hand. It is for developers and for operators who deploy plugins manually. The plugins the game proxy, the login space and the lobby need are packaged into the images Felis publishes.
 
 ## Overview {#overview}
 
-| Module | Platform | Compiles against | Jar | Built by the installer |
+| Module | Platform | Compiles against | Jar | In the published images |
 | --- | --- | --- | --- | --- |
 | `velocity/` | Velocity proxy plugin | velocity-api 3.5.1 (Java 21 bytecode) | `felis-velocity-0.1.0.jar` | Yes |
 | `limbo/` | LOOHP/Limbo plugin (login space) | Limbo API 2026.0.3-ALPHA (Java 17 bytecode) | `felis-limbo-0.1.0.jar` | Yes |
@@ -28,21 +28,21 @@ What each module does:
 
 `/link` is the in-game step of account linking: a player who is already online runs `/link`, the plugin asks felis-api to mint a one-time code for the player's verified UUID and shows it in chat, and the player enters the code on the panel's **Account** page to complete the link. The login space needs no command: it mints the code when the player arrives. See [Player access](/en/guide/players#account-linking) for the linking flow.
 
-The Velocity, Limbo and Paper versions the installer uses are the builds pinned in `deploy/game-stack.lock`: Velocity is `VELOCITY_VERSION`, Limbo is `LIMBO_VERSION`, and Paper is the build in `PAPER_JAR_URL`. The repository's Go tests fail when a compile dependency and the lock disagree; see [Dependency verification](#dependency-verification).
+The Velocity, Limbo and Paper versions in the published images are the builds pinned in `deploy/game-stack.lock`: Velocity is `VELOCITY_VERSION`, Limbo is `LIMBO_VERSION`, and Paper is the build in `PAPER_JAR_URL`. The repository's Go tests fail when a compile dependency and the lock disagree; see [Dependency verification](#dependency-verification).
 
 ::: warning The loader mods are for standalone servers only
-Inside a Felis network, the game proxy's `/link` serves every backend and takes precedence over a backend's own command of the same name, so user game servers need no mod. A mod answers `/link` only when its server runs `online-mode=true`. The installer does not deploy these mods; build them with the commands under [Building](#building) and install them by hand.
+Inside a Felis network, the game proxy's `/link` serves every backend and takes precedence over a backend's own command of the same name, so user game servers need no mod. A mod answers `/link` only when its server runs `online-mode=true`. Felis does not deploy these mods; build them with the commands under [Building](#building) and install them by hand.
 :::
 
 ::: danger The token a mod holds is a real credential
-A mod's token can mint a bind code for any UUID. Anyone who can read that server's files (its operator, any plugin or mod on it, the holder of a copied backup) can bind a not-yet-linked player's account to their own panel account. Install a mod only on a server whose operator you trust with that, and give it the `limbo` token: it opens only the link-code, link-status and blacklist endpoints. The `velocity` token can also approve staff logins and wake or claim servers for any player; keep it on the proxy host. To replace a leaked token, run `sudo felis rotate-token -yes limbo`: the login space restarts with the new value; update the mod's `felis-link.properties` by hand, and the mod picks up the new value on its next call without a restart.
+A mod's token can mint a bind code for any UUID. Anyone who can read that server's files (its operator, any plugin or mod on it, the holder of a copied backup) can bind a not-yet-linked player's account to their own panel account. Install a mod only on a server whose operator you trust with that, and give it the `limbo` token: it opens only the link-code, link-status and blacklist endpoints. The `velocity` token can also approve staff logins and wake or claim servers for any player; keep it in the game proxy. A cluster install has no command to replace a token yet; if a token may have leaked, remove the mod and its `felis-link.properties` from that server at once.
 :::
 
 ## Minecraft versions {#minecraft-versions}
 
 | Module | Runs on | Minecraft |
 | --- | --- | --- |
-| `velocity` | The Felis game proxy (Velocity 3.5.1) | The client versions the proxy accepts: 26.3 natively, older clients through the ViaVersion components the installer deploys |
+| `velocity` | The Felis game proxy (Velocity 3.5.1) | The client versions the proxy accepts: 26.3 natively, older clients through the ViaVersion components in the proxy image |
 | `limbo` | The Felis login space (Limbo) | 26.3 only; Limbo speaks exactly one protocol, the lock's `MC_VERSION` |
 | `paper` | The Felis lobby (Paper 26.3) | 26.3, the lock's `MC_VERSION` |
 | `fabric` | A standalone Fabric server | 1.20.1 (`fabric.mod.json` declares `~1.20.1`) |
@@ -53,7 +53,7 @@ The Felis network itself runs Minecraft 26.3. The loader mods target the 1.20.x 
 
 ## Identity trust {#identity}
 
-Only the paths through the game proxy are protected against forged identities. The game proxy runs with `online-mode=true` (the installer writes it), so every login is verified with Mojang or a configured authentication source, and everything downstream uses that verified identity:
+Only the paths through the game proxy are protected against forged identities. The game proxy runs with `online-mode=true` (written by the proxy image's entrypoint), so every login is verified with Mojang or a configured authentication source, and everything downstream uses that verified identity:
 
 - The proxy's own `/link`, `/felis` and `/invite` use the UUID of the verified connection.
 - The `felis:control` frames a lobby sends are attributed to the backend connection they arrive on, and the `player` field the lobby writes is ignored; see [Lobby menu](#lobby-menu).
@@ -95,7 +95,7 @@ With routing active:
 | Feature | Behaviour |
 | --- | --- |
 | Backend registry | Requests `GET /api/v1/servers` every 15 seconds, reconciles Velocity's dynamic registry and refreshes the player entry policy. A failed request keeps the existing registrations and the last policy, so a brief control-plane outage never deregisters running backends. The API returns each backend Service's host-routable ClusterIP, so the proxy does not depend on cluster DNS. |
-| Proxy restart while the API is down | The proxy routes on the last server list it received, `/opt/felis/velocity/plugins/felis-link/last-servers.json`, until a refresh succeeds. |
+| Proxy restart while the API is down | The proxy routes on the last server list it received, `plugins/felis-link/last-servers.json`, until a refresh succeeds. In the cluster, the file lives on a temporary volume of the game proxy's Pod: it survives a container restart and is cleared when the Pod is recreated. |
 | Join | Resolves `<subdomain>.<root-domain>` and remembers the target. When a panel account link is required, a new connection enters `login` first; when the login space asks for the player's release, the proxy confirms the link again: a ready remembered target is joined directly, and a sleeping target is woken from the lobby and queued. While felis-api restarts, players whose link was confirmed within the last 10 minutes still get through. |
 | Waiting queue | One pass every 2 seconds queries the status of each distinct target server once. A player keeps waiting while the server is starting, or failed but inside the operator's restart backoff, and hears a progress line every minute. The wait ends on transfer, when the player leaves, when the start is given up, when the server is stopped, after 120 seconds without an answer from felis-api, or at a one-hour limit. |
 | Wake check | Calls `POST /api/v1/internal/servers/{name}/wake` with the player's online-mode UUID. `403` means the policy refused, which the player is told before the wait ends; `429` means a wake is already in progress, and the wait continues. |
@@ -157,14 +157,14 @@ Each module builds through its own Gradle wrapper. Every wrapper pins the SHA-25
 
 | Module | Gradle | JDK | Reason |
 | --- | --- | --- | --- |
-| `velocity` | 9.8.1 | 21 or newer runs it; emits Java 21 bytecode | velocity-api 3.5.1 declares `jvm.version = 21` |
-| `paper` | 9.8.1 | Java 25 toolchain | paper-api 26.3 is published as a Java 25 artifact, so the module declares a `JavaLanguageVersion.of(25)` toolchain |
-| `limbo` | 9.8.1 | 21 or newer runs it; emits Java 17 bytecode | Current LOOHP/Limbo releases ship class-file version 65, so the compiling JDK must be 21 or newer to read them; `release 17` bytecode loads on any Limbo running Java 17 or newer |
+| `velocity` | 9.9.3 | 21 or newer runs it; emits Java 21 bytecode | velocity-api 3.5.1 declares `jvm.version = 21` |
+| `paper` | 9.9.3 | Java 25 toolchain | paper-api 26.3 is published as a Java 25 artifact, so the module declares a `JavaLanguageVersion.of(25)` toolchain |
+| `limbo` | 9.9.3 | 21 or newer runs it; emits Java 17 bytecode | Current LOOHP/Limbo releases ship class-file version 65, so the compiling JDK must be 21 or newer to read them; `release 17` bytecode loads on any Limbo running Java 17 or newer |
 | `fabric` | 8.8 | 17 | loom 1.7.4 uses a Gradle API that Gradle 9 removed |
 | `forge` | 8.8 | 17 | ForgeGradle 6 supports Gradle 8 only |
 | `neoforge` | 8.14 | 17 | NeoGradle 7.1.38 requires Gradle API 8.14 or newer |
 
-The three plugins the installer uses are built with Gradle 9.8.1 on every path: through the wrapper locally and in CI, and in the digest-pinned `gradle:9.8.1-jdk25` image in the lobby and login space Dockerfiles and the installer's Velocity build.
+The three plugins packaged into the published images are built with Gradle 9.9.3 on every path: through the wrapper locally and in CI, and in the digest-pinned `gradle:9.9.3-jdk25` image in the game proxy, login space and lobby Dockerfiles.
 
 Run from the repository root:
 
@@ -176,7 +176,7 @@ plugins/paper/gradlew    -p plugins/paper    build
 # Limbo must name the Limbo API version the login space runs: deploy/game-stack.lock's LIMBO_VERSION
 plugins/limbo/gradlew -p plugins/limbo build -PlimboVersion="$(sed -n 's/^LIMBO_VERSION=//p' deploy/game-stack.lock)"
 
-# Fabric, Forge, NeoForge (the installer does not deploy these; use the jars built here)
+# Fabric, Forge, NeoForge (Felis does not deploy these; use the jars built here)
 plugins/fabric/gradlew   -p plugins/fabric   build
 plugins/forge/gradlew    -p plugins/forge    build
 plugins/neoforge/gradlew -p plugins/neoforge build
@@ -186,7 +186,7 @@ The jars are written to each module's `build/libs`. The first build of each mod 
 
 ## Dependency verification {#dependency-verification}
 
-Every dependency version is exact: paper-api is the API of the Paper build `deploy/game-stack.lock` installs (`paper-26.3-40.jar` corresponds to `26.3.build.40-alpha`), Limbo compiles against the lock's `LIMBO_VERSION`, velocity-api is the lock's `VELOCITY_VERSION`, and ForgeGradle is pinned to `6.0.54`. The installer's three modules also carry `gradle/verification-metadata.xml`, the SHA-256 of every artifact their build resolves, and Gradle refuses any artifact whose bytes differ. The Limbo API entry is the jar the login space actually runs; its SHA-256 equals the lock's `LIMBO_JAR_SHA256`.
+Every dependency version is exact: paper-api is the API of the Paper build `deploy/game-stack.lock` installs (`paper-26.3-40.jar` corresponds to `26.3.build.40-alpha`), Limbo compiles against the lock's `LIMBO_VERSION`, velocity-api is the lock's `VELOCITY_VERSION`, and ForgeGradle is pinned to `6.0.54`. The three modules packaged into the published images also carry `gradle/verification-metadata.xml`, the SHA-256 of every artifact their build resolves, and Gradle refuses any artifact whose bytes differ. The Limbo API entry is the jar the login space actually runs; its SHA-256 equals the lock's `LIMBO_JAR_SHA256`.
 
 After `deploy/update-game-stack-lock.sh` moves Paper, Limbo or Velocity, update the pins, regenerate the verification files and review the diff:
 
@@ -209,16 +209,16 @@ The loader mods also pin exact plugin and dependency versions and their wrappers
 
 ## Deploying {#deploying}
 
-The installer deploys the Velocity, Limbo and Paper plugins automatically. The following steps apply to manual deployment, such as installing a loader mod on a standalone server or running a lobby yourself:
+The Velocity, Limbo and Paper plugins are included in the Felis images. The following steps apply to manual deployment, such as installing a loader mod on a standalone server or running a lobby yourself:
 
 1. Put the matching jar into the server's or proxy's `mods` or `plugins` directory.
 2. Start it once to generate `config/felis-link.properties` (`plugins/felis-link/felis-link.properties` on Velocity).
 3. Set `api-base-url` and `service-token`, or provide the environment variables `FELIS_API_BASE_URL` and `FELIS_SERVICE_TOKEN`, which take precedence.
 
-The token is one of felis-api's per-caller internal tokens: the game proxy uses the `velocity` token (Secret `felis/felis-service-token`), the login space the `limbo` token (`felis-limbo-token`), and each token reaches only its own endpoints; on another caller's endpoint it gets `403 wrong_caller`. A loader mod uses the `limbo` token, on a standalone online-mode server only. Treat the token as a secret; `sudo felis rotate-token -yes <caller>` replaces it (see the [Command-line reference](/en/reference/cli#rotate-token)).
+The token is one of felis-api's per-caller internal tokens: the game proxy uses the `velocity` token (Secret `felis/felis-service-token`), the login space the `limbo` token (`felis-limbo-token`), and each token reaches only its own endpoints; on another caller's endpoint it gets `403 wrong_caller`. A loader mod uses the `limbo` token, on a standalone online-mode server only. Treat the token as a secret.
 
 A token read from the file follows the file: the proxy or mod re-reads the file at most once a second, presents the new `service-token` from its next call to felis-api, logs `service-token reloaded from … (fingerprint …)`, and keeps its connected players. A token from the environment variable `FELIS_SERVICE_TOKEN` stays fixed until the process restarts.
 
-**Velocity**: also set `root-domain` (and optionally `lobby-server`) in the same file, and make sure `velocity.toml` has `online-mode=true`, to turn routing on. Without either, the proxy still serves `/link` but routing stays off; see [Velocity routing](#velocity-routing). The plugin ID is `felis-link`, so the configuration directory is `plugins/felis-link/`. On an installed host, the proxy configuration is `/opt/felis/velocity/plugins/felis-link/felis-link.properties`.
+**Velocity**: also set `root-domain` (and optionally `lobby-server`) in the same file, and make sure `velocity.toml` has `online-mode=true`, to turn routing on. Without either, the proxy still serves `/link` but routing stays off; see [Velocity routing](#velocity-routing). The plugin ID is `felis-link`, so the configuration directory is `plugins/felis-link/`. The game proxy in the cluster receives these settings as environment variables, from the ConfigMap `felis-velocity-link` that felis-api maintains and from the chart's Secrets.
 
-**Paper lobby**: there is no token to set and no server list to maintain. The menu shows the servers the proxy routes, which the proxy sends over `felis:control`; a `servers:` list in `plugins/FelisPaper/config.yml` is ignored, and the plugin says so at startup. The lobby must sit behind the same Velocity proxy as the backends and reaches the control plane only through the proxy, so it needs no `api-base-url` or `service-token` of its own. The installer packages the plugin into the lobby image; see [Lobby image](/en/reference/lobby).
+**Paper lobby**: there is no token to set and no server list to maintain. The menu shows the servers the proxy routes, which the proxy sends over `felis:control`; a `servers:` list in `plugins/FelisPaper/config.yml` is ignored, and the plugin says so at startup. The lobby must sit behind the same Velocity proxy as the backends and reaches the control plane only through the proxy, so it needs no `api-base-url` or `service-token` of its own. The plugin is packaged into the lobby image; see [Lobby image](/en/reference/lobby).

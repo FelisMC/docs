@@ -13,31 +13,30 @@ Felis provides development snapshots only; no public release assets are publishe
 
 ## Installation and upgrades {#installation}
 
-- **Fully offline installation is not supported.** When you install from pre-downloaded release assets with `FELIS_ARTIFACT_DIR`, the Felis binary, images and proxy plugin are read from that directory, but k3s and its images, the JRE, cloudflared, Velocity, the Via plugins and system packages are still downloaded. The host needs HTTPS access to those addresses, or `https_proxy`. See [Installing from pre-downloaded assets](/en/guide/deployment#offline-install) and [Network requirements](/en/guide/requirements#network).
-- **PostgreSQL major-version upgrades are manual.** When a release moves the PostgreSQL image to a new major version, the installer finds the old version's data directory and stops; it does not migrate the data. Take a database bundle first and restore it on the new version. See [PostgreSQL major upgrades](/en/operations/upgrade#postgresql-major).
+- **Offline installation is not supported.** Installation needs HTTPS access to GitHub, the Helm download site, `ghcr.io` and `docker.io`, or `https_proxy`. See [Offline environments](/en/guide/deployment#offline-install) and [Network requirements](/en/guide/requirements#network).
+- **Running the install command again resets custom Helm values.** The installer passes only its own values and the rest return to their defaults, so they must be set again after an upgrade; see [Helm values](/en/reference/configuration#helm-values).
+- **No data migration across PostgreSQL major versions.** After the chart moves PostgreSQL to a new major version, felis-postgres cannot read the old version's data, and the only way back is a rollback to the previous revision. See [PostgreSQL major versions](/en/operations/upgrade#postgresql-major).
+- **A reinstall does not take over the volumes kept at uninstall.** Reinstalling after an uninstall gives a fresh installation; see [Uninstalling and reinstalling](/en/operations/uninstall#reinstall).
 
 ## Control plane {#control-plane}
 
-- **felis-api runs as a single replica only.** The felis-api Deployment is fixed at one replica, and an update stops the old Pod before starting the new one, so the API is briefly unavailable. The email code resend cooldown, the submission rate limit and the per-user upload storage budget apply within one process only, and several background tasks run inside the process; scaling felis-api to more replicas would defeat these limits and run the background tasks more than once, so it is not supported.
-- **Updates are neither applied automatically nor announced.** `felis-update-check.timer` checks component versions once a day, and the result appears under **Maintenance & Backups → Updates**; Felis sends no email or in-game notice about available updates and never installs them on its own. To apply an update, run `sudo felis update --apply` on the host; see [Upgrading](/en/operations/upgrade#update).
+- **felis-api runs as a single replica only.** The felis-api Deployment is fixed at one replica; with the upload volume enabled (the default), an update stops the old Pod before starting the new one, so the API is briefly unavailable. The email code resend cooldown, the submission rate limit and the per-user upload storage budget apply within one process only, and several background tasks run inside the process; scaling felis-api to more replicas would defeat these limits and run the background tasks more than once, so it is not supported.
+- **Updates are neither applied automatically nor announced.** The CronJob `felis-update-check` checks versions once a day, and the result appears under **Maintenance & Backups → Updates**; Felis sends no email or in-game notice about available updates and never installs them on its own. To upgrade, run the install command again on the controller host; see [Upgrading](/en/operations/upgrade#update).
+- **No database restore command.** Database bundles are kept on the `felis-backups` volume, but a cluster install has no command yet to restore the database from a bundle; see [Restoring the database](/en/operations/backup#restore-database).
 
 ## Multi-node and high availability {#multi-node}
 
-Multi-node deployment, failover and controller high availability are experimental, disabled by default, and have not completed acceptance on multiple real machines. Enable them on test hosts only. The specific limits are:
+Multi-node deployment and failover are experimental and have not completed acceptance on multiple real machines. Use them on test hosts only. The specific limits are:
 
-- Without controller high availability, the controller is a single point of failure for the control plane and the public entry. Control operations pause while the controller restarts, and the worlds on the controller cannot be failed over.
-- Once enabled, controller high availability cannot be turned off from the panel. To roll back, restore by hand from the database backup (tag `pre-migrate`) and the cluster state snapshot (`pre-ha`) saved while it was enabled.
-- The panel has no operation to remove a controller. To decommission a controller permanently, first confirm that the remaining controllers still form an etcd majority, then remove its etcd member following the k3s documentation and delete the node.
+- A cluster install has a single controller and no controller high availability. The controller is a single point of failure for the control plane and the public entry: control operations pause while the controller restarts, and the worlds on the controller cannot be failed over.
 - After a failover, the original world volume stays on the lost node's disk and is not cleaned up automatically.
-- Multi-node deployment allows no exceptions for game servers to reach private networks; see [Host and network](#host-network).
+- The installer does not upgrade k3s on worker nodes.
 
-See [Multi-node and high availability](/en/guide/distributed#overview) for the procedures.
+See [Multi-node deployment](/en/guide/distributed#overview) for the procedures.
 
 ## Host and network {#host-network}
 
-- **Game servers cannot reach private networks.** The network policies of the `minecraft` namespace allow game servers to reach only DNS and the internet; every private address range is excluded. Plugins that depend on a local-network service (for example, a permissions plugin connecting to a database on the LAN) do not work. On a single-node deployment, an exception can be added only with `--server-egress-allow-cidr` when generating manifests with `felis manifests`; the installer and the panel offer no such setting, and a multi-node deployment allows no exceptions.
-- **A firewalld reload can remove the panel port protection.** With the Cloudflare Tunnel access method, Felis closes the panel NodePort to public access with a separate nftables table (`inet felis_edge`), so the panel is reachable only through Cloudflare. On a host running firewalld, a firewalld reload can flush that table and expose the panel port to the internet again. After a firewalld reload, check with `sudo nft list table inet felis_edge`; if the table is missing, apply the Cloudflare Tunnel access method again (see [Access methods](/en/operations/access#access-methods)). On a host without the `nft` command, the protection step fails with an explicit error, so it never reports success while the port is still open.
-- **The host operations service has no dedicated process domain on SELinux hosts.** The socket directory and files of `felis-node-control.service` have their own SELinux types, and felis-api reaches the service through file permissions and an exclusive mount; the current policy allows container processes to connect to Unix stream sockets of services running as `unconfined_service_t`, and the actual reach is bounded by the file labels and the mount scope.
+- **Game servers cannot reach private networks by default.** The network policies of the `minecraft` namespace allow game servers to reach only DNS and the internet; every private address range and the addresses of the nodes themselves are excluded. Plugins that depend on a local-network service (for example, a permissions plugin connecting to a database on the LAN) need an exception added with the Helm value `networkPolicies.serverEgressAllowCIDRs`; the panel offers no such setting. See [Network isolation](/en/reference/architecture#network-isolation).
 
 ## Players and games {#players-and-games}
 

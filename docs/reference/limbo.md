@@ -9,7 +9,7 @@ description: Felis 登录空间镜像的就绪检查、游戏内登录流程、�
 
 ## 概览 {#overview}
 
-登录空间是常驻的认证网关，镜像由 LOOHP/Limbo 和 Felis 登录插件（`felis-limbo`）组成。`felis.toml` 的 `[velocity] login_image` 指定镜像后，`felis setup` 把它创建为系统服：始终保持运行（`DesiredState=Running`），不参与空闲停服和世界清理。安装器会构建该镜像并完成配置。
+登录空间是常驻的认证网关，镜像由 LOOHP/Limbo 和 Felis 登录插件（`felis-limbo`）组成。felis-api 启动时把它创建为系统服：始终保持运行（`DesiredState=Running`），不参与空闲停服和世界清理。镜像由 Helm 参数 `velocity.loginImage` 指定，留空时使用与 Felis 版本对应的官方镜像。
 
 [玩家进入策略](/guide/players#entry-policy)要求绑定面板账户时，每个新连接首先到达登录空间。它也是唯一安全的回退目的地：后端停止或启动时，玩家回到登录空间，认证不会被绕过。登录插件负责两项工作：就绪检查和游戏内登录。
 
@@ -68,9 +68,9 @@ Limbo 没有 RCON，无法使用 Felis 通常的 RCON 就绪探测；仅检查 T
 
 在 Felis 安装中，以上配置自动接入，无需手动设置：
 
-- **非机密变量**：`felis setup` 把 `FELIS_API_BASE_URL`、`FELIS_ROOT_DOMAIN`、`FELIS_PANEL_HOSTNAME` 和 `FELIS_LOBBY_SERVER` 写入 `login` 系统服的环境变量。内部 API 地址根据控制面命名空间推导，默认命名空间为 `felis`；控制面命名空间改名后需要手动同步该地址。
-- **服务令牌**：登录空间使用独立的 `limbo` 令牌（Secret `felis-limbo-token`），只能生成绑定码、查询绑定状态、检查黑名单和读取玩家进入策略。安装器把令牌复制到 `minecraft` 命名空间，`felis setup` 从控制面命名空间刷新该副本。operator 只向登录空间的 Pod 注入 `FELIS_SERVICE_TOKEN`，依据是保留名称 `login` 与标签 `felis.lolicon.best/system-role=login` 同时匹配，因此用户服务器无法通过取名获得令牌。执行 `sudo felis rotate-token -yes limbo` 可替换令牌并重启登录空间。令牌缺失时插件只提供就绪检查。
-- **服务地址**：`FELIS_API_BASE_URL` 指向控制面命名空间中的 ClusterIP Service `felis-api-internal`（端口 `8081`）。它与外部 NodePort Service `felis-api`（端口 `443`）分开，内部接口不会发布到节点的外部地址。
+- **非机密变量**：felis-api 把 `FELIS_API_BASE_URL`、`FELIS_ROOT_DOMAIN`、`FELIS_PANEL_HOSTNAME` 和 `FELIS_LOBBY_SERVER` 写入 `login` 系统服的环境变量。内部 API 地址由 felis-api 所在的命名空间推导。
+- **服务令牌**：登录空间使用独立的 `limbo` 令牌（Secret `felis-limbo-token`），只能生成绑定码、查询绑定状态、检查黑名单和读取玩家进入策略。chart 在 `felis` 与 `minecraft` 命名空间中各创建一份该 Secret，两份的值相同，升级时沿用。operator 只向登录空间的 Pod 注入 `FELIS_SERVICE_TOKEN`，依据是保留名称 `login` 与标签 `felis.lolicon.best/system-role=login` 同时匹配，因此用户服务器无法通过取名获得令牌。令牌缺失时插件只提供就绪检查。
+- **服务地址**：`FELIS_API_BASE_URL` 指向控制面命名空间中的 ClusterIP Service `felis-api-internal`（端口 `8081`）。它与外部 Service `felis-api`（端口 `443`）分开，内部接口不会发布到节点的外部地址。
 - **网络策略**：`minecraft` 命名空间的出站流量由 `felis-server-egress` 限制为 DNS 和公网，游戏服务器默认无法访问内部接口。`felis-login-to-internal-api` 只开放登录空间 Pod 到 felis-api `8081` 端口的路径，匹配条件与令牌注入相同。
 
 ## 在面板中自定义 {#customize}
@@ -96,11 +96,11 @@ Limbo 没有 RCON，无法使用 Felis 通常的 RCON 就绪探测；仅检查 T
 3. 需要时添加兼容 Limbo 的插件。Paper 世界 ZIP 和 Paper 插件无法在 Limbo 中使用。
 4. 启动登录空间。
 
-页面还提供运行日志、备份与恢复，以及镜像与资源设置。Limbo 不支持 RCON 命令，控制台只显示日志，配置需通过文件管理修改。使用自定义镜像时，必须保留 Felis 登录插件，并支持游戏代理使用的转发协议。
+页面还提供运行日志、备份与恢复，以及镜像与资源设置。felis-api 每次启动时把登录空间切换回 Helm 参数 `velocity.loginImage` 指定的镜像，长期使用自定义镜像时请设置该参数，见[构建镜像](#build)。Limbo 不支持 RCON 命令，控制台只显示日志，配置需通过文件管理修改。使用自定义镜像时，必须保留 Felis 登录插件，并支持游戏代理使用的转发协议。
 
 ## 构建镜像 {#build}
 
-安装器会自动构建登录空间镜像。LOOHP/Limbo 没有官方镜像，也没有发布压缩包；它的 CI（`ci.loohpjames.com/job/Limbo`）每个构建发布两个文件：服务器 jar `target/Limbo-<ver>.jar` 和默认出生点结构 `spawn.schem`。镜像由这两个文件组装，Limbo 在首次运行时生成默认的 `server.properties`。
+登录空间镜像随 Felis 发布在 `ghcr.io`，只有定制镜像时才需要自行构建。LOOHP/Limbo 没有官方镜像，也没有发布压缩包；它的 CI（`ci.loohpjames.com/job/Limbo`）每个构建发布两个文件：服务器 jar `target/Limbo-<ver>.jar` 和默认出生点结构 `spawn.schem`。镜像由这两个文件组装，Limbo 在首次运行时生成默认的 `server.properties`。
 
 在仓库根目录使用 `deploy/game-stack.lock` 中的版本构建：
 
@@ -119,20 +119,20 @@ docker build -f deploy/limbo/Dockerfile \
 | `LIMBO_SCHEM_URL`、`LIMBO_SCHEM_SHA256` | 默认出生点结构及其 SHA-256，保存为 `spawn.schem` 并作为出生点世界加载 |
 | `LIMBO_VERSION` | 插件编译时使用的 Limbo Maven API 版本。它与带 CI 构建后缀的 jar 文件名不同，例如 `Limbo-2026.0.3-ALPHA-26.3.jar` 对应 Maven 版本 `2026.0.3-ALPHA` |
 
-把镜像推送到集群内的镜像仓库，并在配置中引用它。在节点本机执行时，Docker 默认把 `127.0.0.1` 视为非安全仓库：
+把镜像推送到集群各节点都能拉取的镜像仓库，再以 Helm 参数 `velocity.loginImage` 引用它，方法见[Helm 参数](/reference/configuration#helm-values)：
 
 ```bash
-docker tag  felis-limbo:demo 127.0.0.1:5000/felis/limbo:demo
-docker push 127.0.0.1:5000/felis/limbo:demo
+docker tag  felis-limbo:demo registry.example.com/felis/limbo:demo
+docker push registry.example.com/felis/limbo:demo
 ```
-
-在 `felis.toml` 中设置 `[velocity] login_image = "registry.felis.svc:5000/felis/limbo:demo"`，然后执行：
 
 ```bash
-sudo felis setup
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
+  --version <当前 chart 版本> -n felis --reuse-values \
+  --set velocity.loginImage=registry.example.com/felis/limbo:demo
 ```
 
-把镜像存放在镜像仓库中，kubelet 在镜像垃圾回收后才能重新拉取；只导入 containerd 的镜像被回收后无法恢复。镜像仓库按主机名之后的路径区分仓库，因此从另一台机器经 `kubectl -n felis port-forward svc/registry 5000:5000` 推送效果相同。
+felis-api 重启后把登录空间切换到新镜像。镜像应存放在镜像仓库中：kubelet 在镜像垃圾回收后需要重新拉取，只导入 containerd 的镜像被回收后无法恢复。重新运行安装命令会把该参数恢复为默认值，之后须再次设置。
 
 ## 运行要求 {#runtime-requirements}
 

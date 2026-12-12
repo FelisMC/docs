@@ -11,17 +11,18 @@ This page explains how to take part in Felis development: the repository layout,
 
 | Path | Contents |
 | --- | --- |
-| `cmd/felis/` | The entry point of the `felis` binary: every subcommand (such as `api`, `operator`, `migrate`, `reaper`, `setup`, `manifests`, `backup-now`, `db`, `update`) and the setup wizard |
+| `cmd/felis/` | The entry point of the `felis` binary: every subcommand (such as `api`, `operator`, `migrate`, `reaper`, `setup-link`, `manifests`, `db`, `update`) |
+| `charts/felis/` | The Helm chart that deploys Felis |
 | `internal/` | The backend packages; see the table below |
 | `api/openapi.yaml` | The OpenAPI definition of the HTTP API, published at [/openapi.yaml](/openapi.yaml) |
 | `panel/` | The React and Vite web panel; `panel/dev/` is the local mock API, `panel/e2e/` holds the browser tests |
 | `plugins/` | The Velocity, Limbo and Paper plugins and the loader mods; see [Server plugins](/en/reference/plugins) |
-| `deploy/` | The installer `bootstrap.sh`, the uninstall script `uninstall.sh`, the system server image Dockerfiles (`limbo/`, `lobby/`, `paper/`), the game component lock `game-stack.lock`, the alert rules `alerts/`, the CRD definitions `crd/`, the release asset script and the end-to-end test scripts |
+| `deploy/` | The installer `install.sh`, the uninstall script `uninstall.sh`, the system server image Dockerfiles (`limbo/`, `lobby/`, `paper/`, `velocity/`), the Felis-nano Compose deployment `nano/`, the game component lock `game-stack.lock`, the alert rules `alerts/`, the CRD definitions `crd/`, the release asset script and the end-to-end test scripts |
 | `assets/` | Brand icons; see [Brand icons](#brand-icons) |
 | `scripts/` | Development helper scripts, such as the icon export script `generate-icons.cjs` |
 | `Dockerfile` | The control-plane image |
-| `bootstrap_asset.go` | Embeds the installer, the CRD and the sources the game images need into the `felis` binary, for installation paths without a source checkout |
-| `.github/workflows/` | `ci.yml` (checks on pull requests and `main`), `e2e.yml` (end-to-end installation on a fresh host), `release.yml` (releases) |
+| `bootstrap_asset.go` | Embeds the installer, the CRD and the sources the game images need into the `felis` binary |
+| `.github/workflows/` | `ci.yml` (checks on pull requests and `main`), `e2e.yml` (end-to-end deployment on a fresh k3s), `containers.yml` (builds and publishes the images and the Helm chart), `release.yml` (releases) |
 
 The main packages in `internal/`:
 
@@ -32,7 +33,7 @@ The main packages in `internal/`:
 | `internal/apis/felis` | The type definitions of the `MinecraftServer` custom resource |
 | `internal/platform` | Control-plane cluster objects: workloads, RBAC, network policies, the high-availability layout |
 | `internal/store` | The business database and its embedded migrations |
-| `internal/nodecontrol` | Host tasks and node operations requested from the panel |
+| `internal/nodecontrol` | Platform tasks and node operations requested from the panel: the operation list and parameter validation |
 | `internal/build`, `internal/submit` | Image builds and submissions |
 | `internal/backup`, `internal/backupjob`, `internal/restore`, `internal/dbbackup`, `internal/offsite` | World backup and restore, database bundles, the off-site copy |
 | `internal/panel` | The embedded web panel |
@@ -111,26 +112,15 @@ Mock code follows these rules:
 
 ### Integration environment {#integration-environment}
 
-For a complete integration and acceptance environment, use a clean Linux virtual machine or a disposable server, and keep normal coding and quick tests local. On that host, run the installer on the `dev` channel to build from the `main` branch:
+For a complete integration and acceptance environment, use a clean Linux virtual machine or a disposable server, and keep normal coding and quick tests local. On that host, run the install command with `--dev` to install the chart and images published by the latest build of the `main` branch:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/bootstrap.sh | sudo FELIS_VERSION_BOOTSTRAP=dev bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
 ```
 
-Common development variables:
+To verify changes not yet merged into `main`, build the control-plane image, import it into k3s's containerd, and deploy from the local chart. The steps in `e2e.yml` that build the image (Build local linux/amd64 …), import it into k3s (Install k3s and import built image) and deploy the chart (Deploy Felis Helm chart) give the complete commands. See [Installation](/en/guide/deployment#channels) for the channels and installer behaviour.
 
-| Variable | Effect |
-| --- | --- |
-| `FELIS_VERSION_BOOTSTRAP=dev` | Builds the `main` branch; the default is the newest release |
-| `FELIS_REPO_URL` | Builds from the given git URL (such as your fork); effective only when the installer script runs directly through `curl` |
-| `FELIS_REF` | Pins the branch, tag or commit to build, overrides the channel and forces a source build |
-| `FELIS_GITHUB_TOKEN` | For private forks only: a GitHub token with read access to the fork |
-
-`sudo` resets the environment, so variables exported before `sudo` do not reach the installer. Put the variables on the `sudo` line, or use `sudo -E`. See [Installation](/en/guide/deployment#channels) for the channels and installer behaviour, and the [Configuration reference](/en/reference/configuration#installer-variables) for every installer variable.
-
-`sudo felis setup` reconfigures the host only with the binary already installed on it and cannot switch channels; to use another channel, run the installer again with `FELIS_VERSION_BOOTSTRAP`.
-
-The channel determines the version stamped into the binary, which `felis update` compares with upstream. When testing update features, build through the installer or with the Dockerfile's `FELIS_VERSION` build argument; an unstamped `go build` reports `dev` and has update reporting disabled. See [Backend](/en/guide/building#backend).
+The image's version determines what `felis update` compares against. When testing update features, stamp a version with the Dockerfile's `FELIS_VERSION` build argument; an unstamped `go build` reports `dev` and has update reporting disabled. See [Backend](/en/guide/building#backend).
 
 ## Tests and checks {#testing}
 
@@ -143,7 +133,7 @@ Continuous integration (`.github/workflows/ci.yml`) runs these checks on pull re
 | Go tests | `go test -race ./...` |
 | Go vulnerability check | `go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...` |
 | PostgreSQL integration tests | `go test -race -tags pgint -count=1 ./internal/pgint/`, against PostgreSQL 13 and 18 |
-| Shell scripts | Syntax check with the interpreter each script's shebang names; shellcheck 0.11.0 (`-S warning`); the shell tests in `deploy/` |
+| Shell scripts | Syntax check with the interpreter each script's shebang names; shellcheck 0.11.0 (`-S warning`) |
 | Alert rules | `promtool check rules` and `promtool test rules` |
 | Panel | `npm test`, `npm run typecheck`, `npm run lint`, `npm run test:e2e` |
 | API types | After `npm run gen:api`, `panel/src/lib/openapi.gen.ts` must show no difference |

@@ -41,9 +41,9 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 | `velocity` | `felis-service-token` | 游戏代理插件 | 服务器列表、唤醒、认领、状态、进服事件、大厅菜单、管理员登录批准、账号绑定、黑名单、玩家进入策略 |
 | `limbo` | `felis-limbo-token`，副本位于 `minecraft` 命名空间 | 登录空间 | 生成绑定码、查询绑定状态、黑名单、玩家进入策略 |
 | `build` | `felis-build-token`，副本位于 `felis-build` 命名空间 | 镜像构建任务 | 读取投稿的构建上下文 |
-| `ops` | `felis-ops-token` | 主机上的 `felis backup-now` 与 `felis restore-host` | 停服世界备份、整机重建时恢复世界 |
+| `ops` | `felis-ops-token` | 集群安装中暂无使用者 | 停服世界备份、恢复世界 |
 
-缺少令牌或令牌无效时返回 `401`；令牌有效但调用方不在该操作的列表中时返回 `403 wrong_caller`。审计日志以 `internal:<caller>` 记录内部调用的来源。执行 `sudo felis rotate-token -yes <caller>` 替换令牌，见[命令行参考](/reference/cli#rotate-token)。
+缺少令牌或令牌无效时返回 `401`；令牌有效但调用方不在该操作的列表中时返回 `403 wrong_caller`。审计日志以 `internal:<caller>` 记录内部调用的来源。令牌由 chart 在首次安装时生成，升级时沿用；集群安装目前没有替换令牌的命令。
 
 ### 会话 {#sessions}
 
@@ -92,7 +92,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 ### 身份复核 {#reauthentication}
 
-增加、删除或更改账户登录方式的操作，以及会改变主机或读取敏感数据的主机运维操作（见[主机运维接口](#host-operations)），要求会话在最近 5 分钟内证明过一个登录因素，否则返回 `403 reauth_required`。`GET /api/v1/account/reauth` 列出当前账户可用的复核方式。
+增加、删除或更改账户登录方式的操作，以及会改变平台配置或读取敏感数据的平台任务操作（见[平台任务接口](#platform-tasks)），要求会话在最近 5 分钟内证明过一个登录因素，否则返回 `403 reauth_required`。`GET /api/v1/account/reauth` 列出当前账户可用的复核方式。
 
 - 以通行密钥、邮箱验证码、管理员登录或设置令牌登录时，会话即视为已复核；以绑定码登录不计入。
 - 普通用户可使用通行密钥或邮箱验证码复核。
@@ -155,10 +155,10 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 镜像与构建 | `/api/v1/images`、`/api/v1/images/build…` | `admin` | 镜像白名单；构建、构建日志、取消、安全扫描与 SBOM |
 | 审核提交 | `/api/v1/submissions…` | `admin` | 批准或拒绝投稿 |
 | 用户管理 | `/api/v1/users…` | `owner` | 用户、配额、会话、通行密钥、游戏角色绑定 |
-| 平台设置 | `/api/v1/settings/…`、`/api/v1/updates/…`、`/api/v1/platform/db-backup` | `owner` | 玩家进入策略、唤醒与归档策略、自助建服默认配额、心跳、故障切换、邮件中继、认证源、API 密钥开关、维护窗口、版本更新报告、数据库备份状态 |
+| 平台设置 | `/api/v1/settings/…`、`/api/v1/updates/…`、`/api/v1/platform/db-backup` | `owner` | 玩家进入策略、唤醒与归档策略、自助建服默认配额、心跳、故障切换、邮件中继、认证源、API 密钥开关、版本更新报告、数据库备份状态 |
 | 故障切换 | `/api/v1/nodes/{node}/failover` | `owner` | 读取切换计划并对失联节点执行故障切换 |
 | 紧急停止 | `POST /api/v1/servers/{name}/emergency-stop` | `owner` | 立即停止服务器 |
-| 主机运维 | 见下文 | `owner` | 在主控主机上执行运维任务 |
+| 平台任务 | 见[平台任务接口](#platform-tasks) | `owner` | 更改访问方式、根域名与上传存储，补全系统服务器，批准与隔离工作节点 |
 
 ### 服务器高级启动设置 {#server-startup-settings}
 
@@ -182,30 +182,27 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 满额时，启动和重启接口返回 `409 disk_full`。已有的满额限制会保留到新的有效样本确认低于配额；采样失败或过期不能解除限制。正常停止、文件管理与下载继续可用。统计口径与更新延迟见[磁盘用量与配额](/guide/servers#disk-quota)。
 
-### 主机运维接口 {#host-operations}
+### 平台任务接口 {#platform-tasks}
 
-主机运维接口全部属于外部接口，等级为 `owner`。felis-api 把每项任务交给主机上的 root 服务 `felis-node-control.service`，由它执行与命令行相同的 `felis` 命令或安装器功能。面板中的对应位置和命令行等价操作见[运维概览](/operations/#panel-host-operations)。
+平台任务接口全部属于外部接口，等级为 `owner`。felis-api 在自身进程中执行任务，通过其 ServiceAccount 获准的 Kubernetes 权限修改集群，执行方式见[平台任务](/reference/architecture#platform-tasks)。面板中的对应位置见[运维概览](/operations/#panel-host-operations)。
 
 | 方法与路径 | 用途 | 身份复核 |
 | --- | --- | --- |
-| `GET /api/v1/platform/host` | 主机概览：磁盘、内存、服务与定时器、未处理告警、数据库备份包、异地副本、主机设置 | 不需要 |
-| `POST /api/v1/platform/host/quiet` | 在未来七天内的某个时间之前暂停看门狗邮件，或取消暂停 | 需要 |
-| `POST /api/v1/platform/offsite/key` | 读取异地副本加密密钥 | 需要 |
+| `GET /api/v1/platform/host` | 平台概览：版本、根域名、访问方式与上传存储 | 不需要 |
 | `GET /api/v1/platform/audit-export` | 导出审计日志 | 需要 |
-| `GET /api/v1/settings/node-control` | 列出主机任务 | 不需要 |
-| `POST /api/v1/settings/node-control/tasks` | 启动主机任务 | 需要 |
+| `GET /api/v1/settings/node-control` | 列出平台任务；`actions` 字段列出本安装支持的操作 | 不需要 |
+| `POST /api/v1/settings/node-control/tasks` | 启动平台任务 | 需要 |
 | `GET /api/v1/settings/node-control/tasks/{id}` | 读取任务阶段、错误和最近的执行日志 | 不需要 |
 | `POST /api/v1/settings/node-control/tasks/{id}/retry` | 以失败任务为基础创建新的尝试 | 需要 |
-| `GET /api/v1/settings/node-control/tasks/{id}/artifact` | 下载任务生成的文件，例如诊断包 | 需要 |
 
 启动任务的请求体包含以下字段：
 
 | 字段 | 说明 |
 | --- | --- |
-| `action` | 操作名称。节点操作包括 `enable`、`join`、`approve`、`upgrade`、`fence`、`unfence`、`enable-ha`、`join-controller`；主机任务包括 `db-backup`、`db-verify`、`db-delete`、`db-restore`、`offsite-sync`、`offsite-list`、`offsite-check-key`、`offsite-take-over`、`offsite-configure`、`offsite-disable`、`restore-host`、`backup-now`、`rotate-token`、`domain-check`、`domain-set`、`storage-configure`、`connection-configure`、`converge`、`doctor`、`support-bundle`、`host-settings`、`server-forwarding` |
-| `confirmMaintenance` | 必填。所有节点操作，以及会断开玩家、重启面板或替换数据的主机任务，都必须为 `true` |
-| `name`、`sshTarget`、`externalIP`、`peers` | 节点操作的参数：节点名称、已验证的 root SSH 目标、节点固定地址、额外的对等地址 |
-| `params` | 操作自身的输入，随任务保存，例如备份包名称、域名或模式 |
-| `secrets` | 操作所需的凭据，例如存储桶密钥或 API 令牌。只传给主机，不随任务保存，也不会返回；重试时需要重新提供 |
+| `action` | 操作名称：`connection-configure`（访问方式）、`domain-check`、`domain-set`（根域名）、`storage-configure`（上传存储）、`converge`（系统服务器补全）、`approve`、`fence`（批准与隔离工作节点） |
+| `confirmMaintenance` | 会断开玩家、重启面板或替换数据的操作必须为 `true` |
+| `name` | 节点操作的节点名称 |
+| `params` | 操作自身的输入，随任务保存，例如域名或模式 |
+| `secrets` | 操作所需的凭据，例如存储桶密钥或 Cloudflare Tunnel 令牌。只写入对应的 Secret，不随任务保存，也不会返回；重试时需要重新提供 |
 
-任务记录包含 `state`（`running`、`succeeded`、`failed`）、`stage`、`error`、最近 64 KiB 的 `log`、操作报告的数据 `result`，以及生成的文件 `artifact`。同一时间只运行一个任务，另一个任务运行期间再次启动会返回 `409`；主机服务不可用时返回 `503`。
+任务记录包含 `state`（`running`、`succeeded`、`failed`）、`stage`、`error`、最近 64 KiB 的 `log` 与操作报告的数据 `result`。同一时间只运行一个任务，另一个任务运行期间再次启动返回 `409 node_operation_busy`；启动本安装不支持的操作返回 `409 host_action_unsupported`。接口定义中的 `POST /api/v1/platform/host/quiet`、`POST /api/v1/platform/host/ignore`、`POST /api/v1/platform/offsite/key` 与 `GET /api/v1/settings/node-control/tasks/{id}/artifact` 在集群安装中不可用，分别返回 `503` 或 `404`。

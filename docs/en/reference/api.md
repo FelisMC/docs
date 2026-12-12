@@ -41,9 +41,9 @@ The internal face authenticates with `Authorization: Bearer <service-token>`. Ea
 | `velocity` | `felis-service-token` | The game proxy plugin | The server list, wake, claim, status, join events, the lobby menu, staff login approval, account linking, the blacklist, the player entry policy |
 | `limbo` | `felis-limbo-token`, with a replica in the `minecraft` namespace | The login space | Link codes, link status, the blacklist, the player entry policy |
 | `build` | `felis-build-token`, with a replica in the `felis-build` namespace | Image build jobs | A submission's build context |
-| `ops` | `felis-ops-token` | `felis backup-now` and `felis restore-host` on the host | World backups of stopped servers, world restores during a host rebuild |
+| `ops` | `felis-ops-token` | No caller in a cluster install yet | World backups of stopped servers, world restores |
 
-A missing or invalid token returns `401`; a valid token for a caller the operation does not list returns `403 wrong_caller`. The audit log records internal calls with the source `internal:<caller>`. Run `sudo felis rotate-token -yes <caller>` to replace a token; see the [Command-line reference](/en/reference/cli#rotate-token).
+A missing or invalid token returns `401`; a valid token for a caller the operation does not list returns `403 wrong_caller`. The audit log records internal calls with the source `internal:<caller>`. The chart generates the tokens at first install and keeps them on upgrade; a cluster install has no command to replace a token yet.
 
 ### Sessions {#sessions}
 
@@ -92,7 +92,7 @@ The operator console is open to staff only: any request from a User session on t
 
 ### Reauthentication {#reauthentication}
 
-Operations that add, remove or change a way into an account, and the host operations that change the host or read sensitive data (see [Host operation endpoints](#host-operations)), require the session to have proven a sign-in factor within the last 5 minutes; otherwise they return `403 reauth_required`. `GET /api/v1/account/reauth` lists the reauthentication methods available to the current account.
+Operations that add, remove or change a way into an account, and the platform task operations that change the platform configuration or read sensitive data (see [Platform task endpoints](#platform-tasks)), require the session to have proven a sign-in factor within the last 5 minutes; otherwise they return `403 reauth_required`. `GET /api/v1/account/reauth` lists the reauthentication methods available to the current account.
 
 - Signing in with a passkey, an email code, staff login or the setup token counts as reauthentication; signing in with a bind code does not.
 - Users reauthenticate with a passkey or an email code.
@@ -155,10 +155,10 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Images and builds | `/api/v1/images`, `/api/v1/images/build…` | `admin` | The image whitelist; builds, build logs, cancellation, security scans and SBOMs |
 | Submission review | `/api/v1/submissions…` | `admin` | Approve or reject submissions |
 | User administration | `/api/v1/users…` | `owner` | Users, quotas, sessions, passkeys, game profile links |
-| Platform settings | `/api/v1/settings/…`, `/api/v1/updates/…`, `/api/v1/platform/db-backup` | `owner` | Player entry policy, wake and archive policies, the self-service default quota, heartbeat, failover, mail relay, authentication sources, the API key switch, maintenance window, update report, database backup status |
+| Platform settings | `/api/v1/settings/…`, `/api/v1/updates/…`, `/api/v1/platform/db-backup` | `owner` | Player entry policy, wake and archive policies, the self-service default quota, heartbeat, failover, mail relay, authentication sources, the API key switch, update report, database backup status |
 | Failover | `/api/v1/nodes/{node}/failover` | `owner` | Read the failover plan and fail over a lost node |
 | Emergency stop | `POST /api/v1/servers/{name}/emergency-stop` | `owner` | Stop a server immediately |
-| Host operations | See below | `owner` | Run maintenance tasks on the controller host |
+| Platform tasks | See [Platform task endpoints](#platform-tasks) | `owner` | Change the access method, root domain and upload storage, complete the system servers, approve and fence worker nodes |
 
 ### Server advanced settings {#server-startup-settings}
 
@@ -182,30 +182,27 @@ Server status and lists return `disk` only to the server owner and administrator
 
 Start and restart endpoints return `409 disk_full` while the quota blocks startup. An existing block remains until a new successful measurement confirms usage below the quota; failed or stale measurements do not release it. Normal stops, file management and downloads remain available. See [Disk usage and quota](/en/guide/servers#disk-quota) for measurement rules and update delays.
 
-### Host operation endpoints {#host-operations}
+### Platform task endpoints {#platform-tasks}
 
-All host operation endpoints belong to the external face and have the tier `owner`. felis-api hands each task to `felis-node-control.service`, a root service on the host, which runs the same `felis` command or installer function as the command line. The panel location and command-line equivalent of each operation are listed in the [Operations overview](/en/operations/#panel-host-operations).
+All platform task endpoints belong to the external face and have the tier `owner`. felis-api runs each task in its own process and changes the cluster through the Kubernetes permissions granted to its ServiceAccount; see [Platform tasks](/en/reference/architecture#platform-tasks). The panel location of each operation is listed in the [Operations overview](/en/operations/#panel-host-operations).
 
 | Method and path | Purpose | Reauthentication |
 | --- | --- | --- |
-| `GET /api/v1/platform/host` | Host overview: disks, memory, services and timers, open alerts, database bundles, the off-site copy, host settings | Not required |
-| `POST /api/v1/platform/host/quiet` | Hold the watchdog's mail until a time within the next seven days, or lift the hold | Required |
-| `POST /api/v1/platform/offsite/key` | Read the off-site encryption key | Required |
+| `GET /api/v1/platform/host` | Platform overview: version, root domain, access method and upload storage | Not required |
 | `GET /api/v1/platform/audit-export` | Export the audit log | Required |
-| `GET /api/v1/settings/node-control` | List host tasks | Not required |
-| `POST /api/v1/settings/node-control/tasks` | Start a host task | Required |
+| `GET /api/v1/settings/node-control` | List platform tasks; the `actions` field lists the operations this installation supports | Not required |
+| `POST /api/v1/settings/node-control/tasks` | Start a platform task | Required |
 | `GET /api/v1/settings/node-control/tasks/{id}` | Read a task's stage, error and recent execution log | Not required |
 | `POST /api/v1/settings/node-control/tasks/{id}/retry` | Create a new attempt from a failed task | Required |
-| `GET /api/v1/settings/node-control/tasks/{id}/artifact` | Download a file a task produced, such as a support bundle | Required |
 
 The request body that starts a task has these fields:
 
 | Field | Description |
 | --- | --- |
-| `action` | The operation. Node operations are `enable`, `join`, `approve`, `upgrade`, `fence`, `unfence`, `enable-ha` and `join-controller`; host tasks are `db-backup`, `db-verify`, `db-delete`, `db-restore`, `offsite-sync`, `offsite-list`, `offsite-check-key`, `offsite-take-over`, `offsite-configure`, `offsite-disable`, `restore-host`, `backup-now`, `rotate-token`, `domain-check`, `domain-set`, `storage-configure`, `connection-configure`, `converge`, `doctor`, `support-bundle`, `host-settings` and `server-forwarding` |
-| `confirmMaintenance` | Required. Must be `true` for every node operation and for host tasks that disconnect players, restart the panel or replace data |
-| `name`, `sshTarget`, `externalIP`, `peers` | Node operation parameters: the node name, a verified root SSH target, the node's fixed address, additional peer addresses |
-| `params` | The operation's own inputs, kept with the task, such as a bundle name, a domain or a mode |
-| `secrets` | Credentials the operation needs, such as bucket keys or an API token. They reach the host only, are never stored with the task and are never returned; a retry asks for them again |
+| `action` | The operation: `connection-configure` (access method), `domain-check`, `domain-set` (root domain), `storage-configure` (upload storage), `converge` (system server completion), `approve` and `fence` (approving and fencing worker nodes) |
+| `confirmMaintenance` | Must be `true` for operations that disconnect players, restart the panel or replace data |
+| `name` | The node name for node operations |
+| `params` | The operation's own inputs, kept with the task, such as a domain or a mode |
+| `secrets` | Credentials the operation needs, such as bucket keys or a Cloudflare Tunnel token. They are written only to the matching Secret, are never stored with the task and are never returned; a retry asks for them again |
 
-A task record carries `state` (`running`, `succeeded`, `failed`), `stage`, `error`, the most recent 64 KiB of `log`, the data the operation reports in `result`, and the file it produced in `artifact`. One task runs at a time: starting another while one runs returns `409`. When the host service is unavailable, the endpoints return `503`.
+A task record carries `state` (`running`, `succeeded`, `failed`), `stage`, `error`, the most recent 64 KiB of `log` and the data the operation reports in `result`. One task runs at a time: starting another while one runs returns `409 node_operation_busy`, and starting an operation this installation does not support returns `409 host_action_unsupported`. The interface definition's `POST /api/v1/platform/host/quiet`, `POST /api/v1/platform/host/ignore`, `POST /api/v1/platform/offsite/key` and `GET /api/v1/settings/node-control/tasks/{id}/artifact` are unavailable in a cluster install and return `503` or `404` respectively.

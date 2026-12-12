@@ -9,7 +9,7 @@ This page describes the image the Felis login space (the system server `login`) 
 
 ## Overview {#overview}
 
-The login space is the always-on authentication gate. Its image combines LOOHP/Limbo and the Felis login plugin (`felis-limbo`). When `[velocity] login_image` in `felis.toml` names the image, `felis setup` creates the login space as a system server: it always stays running (`DesiredState=Running`) and is exempt from idle stop and world cleanup. The installer builds the image and configures it.
+The login space is the always-on authentication gate. Its image combines LOOHP/Limbo and the Felis login plugin (`felis-limbo`). felis-api creates the login space as a system server when it starts: it always stays running (`DesiredState=Running`) and is exempt from idle stop and world cleanup. The Helm value `velocity.loginImage` names the image; when it is empty, the official image matching the Felis version is used.
 
 When the [player entry policy](/en/guide/players#entry-policy) requires a panel account link, every new connection reaches the login space first. It is also the only safe fallback: when a backend stops or is starting, players return to the login space, so authentication is never bypassed. The login plugin does two jobs: the readiness check and the in-game sign-in.
 
@@ -68,9 +68,9 @@ When the API configuration is missing, or neither `FELIS_PANEL_HOSTNAME` nor `FE
 
 In a Felis installation this configuration is wired in automatically; you do not set it by hand:
 
-- **Non-secret variables**: `felis setup` writes `FELIS_API_BASE_URL`, `FELIS_ROOT_DOMAIN`, `FELIS_PANEL_HOSTNAME` and `FELIS_LOBBY_SERVER` into the environment of the `login` system server. The internal API URL is derived from the control-plane namespace, `felis` by default; if the control-plane namespace is renamed, update that URL by hand.
-- **Service token**: the login space has its own `limbo` token (Secret `felis-limbo-token`), which can only mint link codes, read link status, check the blacklist and read the player entry policy. The installer copies the token into the `minecraft` namespace, and `felis setup` refreshes that copy from the control-plane namespace. The operator injects `FELIS_SERVICE_TOKEN` only into the login space's Pod, selected by the reserved name `login` together with the label `felis.lolicon.best/system-role=login`, so a user server cannot obtain the token by choosing a name. `sudo felis rotate-token -yes limbo` replaces the token and restarts the login space. Without the token, the plugin serves only the readiness check.
-- **Service address**: `FELIS_API_BASE_URL` points at the ClusterIP Service `felis-api-internal` (port `8081`) in the control-plane namespace. It is separate from the external NodePort Service `felis-api` (port `443`), so the internal face is never published on a node's external address.
+- **Non-secret variables**: felis-api writes `FELIS_API_BASE_URL`, `FELIS_ROOT_DOMAIN`, `FELIS_PANEL_HOSTNAME` and `FELIS_LOBBY_SERVER` into the environment of the `login` system server. The internal API URL is derived from the namespace felis-api runs in.
+- **Service token**: the login space has its own `limbo` token (Secret `felis-limbo-token`), which can only mint link codes, read link status, check the blacklist and read the player entry policy. The chart creates this Secret in both the `felis` and `minecraft` namespaces with the same value and keeps it on upgrade. The operator injects `FELIS_SERVICE_TOKEN` only into the login space's Pod, selected by the reserved name `login` together with the label `felis.lolicon.best/system-role=login`, so a user server cannot obtain the token by choosing a name. Without the token, the plugin serves only the readiness check.
+- **Service address**: `FELIS_API_BASE_URL` points at the ClusterIP Service `felis-api-internal` (port `8081`) in the control-plane namespace. It is separate from the external Service `felis-api` (port `443`), so the internal face is never published on a node's external address.
 - **Network policy**: `felis-server-egress` limits outbound traffic in the `minecraft` namespace to DNS and the internet, so game servers cannot reach the internal face by default. `felis-login-to-internal-api` opens only the path from the login space's Pod to felis-api port `8081`, with the same selection as the token injection.
 
 ## Customize in the panel {#customize}
@@ -96,11 +96,11 @@ To change the scene and other content:
 3. Add Limbo-compatible plugins if needed. Paper world ZIPs and Paper plugins do not work in Limbo.
 4. Start the login space.
 
-The page also provides runtime logs, backups and restore, and image and resource settings. Limbo does not support RCON commands, so the console shows logs only; change the configuration through the file manager. A custom image must keep the Felis login plugin and support the forwarding protocol the game proxy uses.
+The page also provides runtime logs, backups and restore, and image and resource settings. Each time felis-api starts, it moves the login space back to the image named by the Helm value `velocity.loginImage`; to keep a custom image, set that value, see [Building the image](#build). Limbo does not support RCON commands, so the console shows logs only; change the configuration through the file manager. A custom image must keep the Felis login plugin and support the forwarding protocol the game proxy uses.
 
 ## Build the image {#build}
 
-The installer builds the login space image automatically. LOOHP/Limbo has no official image and no release archive; its CI (`ci.loohpjames.com/job/Limbo`) publishes two files per build: the server jar `target/Limbo-<ver>.jar` and the default spawn schematic `spawn.schem`. The image is assembled from these two files, and Limbo writes a default `server.properties` on first run.
+The login space image is published with Felis on `ghcr.io`; build it yourself only to customize it. LOOHP/Limbo has no official image and no release archive; its CI (`ci.loohpjames.com/job/Limbo`) publishes two files per build: the server jar `target/Limbo-<ver>.jar` and the default spawn schematic `spawn.schem`. The image is assembled from these two files, and Limbo writes a default `server.properties` on first run.
 
 Build from the repository root with the versions in `deploy/game-stack.lock`:
 
@@ -119,20 +119,20 @@ docker build -f deploy/limbo/Dockerfile \
 | `LIMBO_SCHEM_URL`, `LIMBO_SCHEM_SHA256` | The default spawn schematic and its SHA-256; saved as `spawn.schem` and loaded as the spawn world |
 | `LIMBO_VERSION` | The Limbo Maven API version the plugin compiles against. It differs from the jar's CI-qualified file name: for example, `Limbo-2026.0.3-ALPHA-26.3.jar` corresponds to the Maven version `2026.0.3-ALPHA` |
 
-Push the image to the in-cluster registry and point the configuration at it. On the node itself, Docker treats `127.0.0.1` as an insecure registry by default:
+Push the image to a registry every node of the cluster can pull from, then reference it with the Helm value `velocity.loginImage`, as described in [Helm values](/en/reference/configuration#helm-values):
 
 ```bash
-docker tag  felis-limbo:demo 127.0.0.1:5000/felis/limbo:demo
-docker push 127.0.0.1:5000/felis/limbo:demo
+docker tag  felis-limbo:demo registry.example.com/felis/limbo:demo
+docker push registry.example.com/felis/limbo:demo
 ```
-
-Set `[velocity] login_image = "registry.felis.svc:5000/felis/limbo:demo"` in `felis.toml`, then run:
 
 ```bash
-sudo felis setup
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
+  --version <current chart version> -n felis --reuse-values \
+  --set velocity.loginImage=registry.example.com/felis/limbo:demo
 ```
 
-Keep the image in the registry so that kubelet can pull it again after an image garbage collection; an image only imported into containerd is lost once it is collected. The registry identifies a repository by the path after the host, so pushing from another machine through `kubectl -n felis port-forward svc/registry 5000:5000` has the same effect.
+After felis-api restarts, it moves the login space to the new image. Keep the image in a registry: kubelet has to pull it again after an image garbage collection, and an image only imported into containerd is lost once it is collected. Running the install command again returns this value to its default, so set it again afterwards.
 
 ## Runtime requirements {#runtime-requirements}
 

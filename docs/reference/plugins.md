@@ -5,11 +5,11 @@ description: Felis 的 Velocity、Limbo、Paper 插件与加载器模组：功�
 
 # 服务端插件 {#plugins}
 
-本页说明仓库 `plugins/` 目录中的 Java 插件与模组：各模块的功能、支持的 Minecraft 版本、身份信任模型、游戏代理的路由行为、大厅菜单，以及构建、依赖校验和手动部署方法。面向开发者和需要手动部署插件的运维人员。安装器会自动构建并部署游戏代理、登录空间和大厅所需的插件。
+本页说明仓库 `plugins/` 目录中的 Java 插件与模组：各模块的功能、支持的 Minecraft 版本、身份信任模型、游戏代理的路由行为、大厅菜单，以及构建、依赖校验和手动部署方法。面向开发者和需要手动部署插件的运维人员。游戏代理、登录空间和大厅所需的插件已打包进 Felis 发布的镜像。
 
 ## 概览 {#overview}
 
-| 模块 | 平台 | 编译依赖 | Jar | 由安装器构建 |
+| 模块 | 平台 | 编译依赖 | Jar | 打包进发布镜像 |
 | --- | --- | --- | --- | --- |
 | `velocity/` | Velocity 代理插件 | velocity-api 3.5.1（Java 21 字节码） | `felis-velocity-0.1.0.jar` | 是 |
 | `limbo/` | LOOHP/Limbo 插件（登录空间） | Limbo API 2026.0.3-ALPHA（Java 17 字节码） | `felis-limbo-0.1.0.jar` | 是 |
@@ -28,21 +28,21 @@ description: Felis 的 Velocity、Limbo、Paper 插件与加载器模组：功�
 
 账号绑定的游戏内一步由 `/link` 完成：已在线的玩家执行 `/link`，插件请求 felis-api 为该玩家已验证的 UUID 生成一次性绑定码并显示在聊天中；玩家随后在面板的「账户」页面输入绑定码，完成绑定。登录空间无需玩家输入命令，进入时即生成绑定码。绑定流程见[玩家接入](/guide/players#account-linking)。
 
-安装器使用的 Velocity、Limbo 和 Paper 版本与 `deploy/game-stack.lock` 中的固定版本一致：Velocity 对应 `VELOCITY_VERSION`，Limbo 对应 `LIMBO_VERSION`，Paper 对应 `PAPER_JAR_URL` 中的构建。编译依赖与锁文件不一致时，仓库的 Go 测试会失败，见[依赖校验](#dependency-verification)。
+发布镜像使用的 Velocity、Limbo 和 Paper 版本与 `deploy/game-stack.lock` 中的固定版本一致：Velocity 对应 `VELOCITY_VERSION`，Limbo 对应 `LIMBO_VERSION`，Paper 对应 `PAPER_JAR_URL` 中的构建。编译依赖与锁文件不一致时，仓库的 Go 测试会失败，见[依赖校验](#dependency-verification)。
 
 ::: warning 加载器模组仅用于独立服务器
-在 Felis 网络中，游戏代理的 `/link` 覆盖所有后端，并优先于后端自身的同名命令，因此用户的游戏服务器无需安装模组。模组只在服务器设置 `online-mode=true` 时响应 `/link`。安装器不会部署这些模组，需要按[构建](#building)中的命令自行编译并手动安装。
+在 Felis 网络中，游戏代理的 `/link` 覆盖所有后端，并优先于后端自身的同名命令，因此用户的游戏服务器无需安装模组。模组只在服务器设置 `online-mode=true` 时响应 `/link`。Felis 不部署这些模组，需要按[构建](#building)中的命令自行编译并手动安装。
 :::
 
 ::: danger 模组持有的令牌是真实凭据
-模组的令牌可以为任意 UUID 生成绑定码。能读取该服务器文件的人（服务器运维人员、服务器上的任意插件或模组、备份副本的持有人）都可以把尚未绑定的玩家账号绑定到自己的面板账户。只在信任其运维人员的服务器上安装模组，并使用 `limbo` 令牌：它只开放绑定码、绑定状态和黑名单接口。`velocity` 令牌还能批准管理员登录、为任意玩家唤醒或认领服务器，只应保留在代理主机上。令牌泄露时，执行 `sudo felis rotate-token -yes limbo` 替换：登录空间会重启并使用新值；模组的 `felis-link.properties` 需要手动更新，模组在下一次调用时读取新值，无需重启。
+模组的令牌可以为任意 UUID 生成绑定码。能读取该服务器文件的人（服务器运维人员、服务器上的任意插件或模组、备份副本的持有人）都可以把尚未绑定的玩家账号绑定到自己的面板账户。只在信任其运维人员的服务器上安装模组，并使用 `limbo` 令牌：它只开放绑定码、绑定状态和黑名单接口。`velocity` 令牌还能批准管理员登录、为任意玩家唤醒或认领服务器，只应保留在游戏代理中。集群安装目前没有替换令牌的命令，令牌可能泄露时，应立即从该服务器移除模组及其 `felis-link.properties`。
 :::
 
 ## Minecraft 版本 {#minecraft-versions}
 
 | 模块 | 运行位置 | Minecraft |
 | --- | --- | --- |
-| `velocity` | Felis 游戏代理（Velocity 3.5.1） | 代理接受的客户端版本：原生支持 26.3，较早的客户端通过安装器部署的 ViaVersion 组件接入 |
+| `velocity` | Felis 游戏代理（Velocity 3.5.1） | 代理接受的客户端版本：原生支持 26.3，较早的客户端通过代理镜像中的 ViaVersion 组件接入 |
 | `limbo` | Felis 登录空间（Limbo） | 仅 26.3；Limbo 只支持锁文件 `MC_VERSION` 指定的单一协议 |
 | `paper` | Felis 正式大厅（Paper 26.3） | 26.3，即锁文件的 `MC_VERSION` |
 | `fabric` | 独立 Fabric 服务器 | 1.20.1（`fabric.mod.json` 声明 `~1.20.1`） |
@@ -53,7 +53,7 @@ Felis 网络本身运行 Minecraft 26.3。加载器模组面向 1.20.x 模组生
 
 ## 身份信任 {#identity}
 
-只有经过游戏代理的路径能防止身份伪造。游戏代理以 `online-mode=true` 运行（由安装器写入），每次登录都经过 Mojang 或已配置认证源的验证，下游都使用这一已验证身份：
+只有经过游戏代理的路径能防止身份伪造。游戏代理以 `online-mode=true` 运行（由代理镜像的入口脚本写入），每次登录都经过 Mojang 或已配置认证源的验证，下游都使用这一已验证身份：
 
 - 代理自身的 `/link`、`/felis` 和 `/invite` 使用已验证连接的 UUID。
 - 大厅发出的 `felis:control` 消息按其实际到达的后端连接确定玩家身份，大厅填写的 `player` 字段被忽略，见[大厅菜单](#lobby-menu)。
@@ -95,7 +95,7 @@ sourceSets { main { java { srcDir '../shared/src/main/java' } } }
 | 功能 | 行为 |
 | --- | --- |
 | 后端注册表 | 每 15 秒请求 `GET /api/v1/servers`，同步 Velocity 的动态注册表，同时刷新玩家进入策略。请求失败时保留已有注册和上一次的策略，控制面短暂不可用不会注销正在运行的后端。API 返回后端 Service 可由主机路由的 ClusterIP，代理无需依赖集群 DNS。 |
-| 代理重启时 API 不可用 | 代理使用最近一次成功获取的服务器列表 `/opt/felis/velocity/plugins/felis-link/last-servers.json` 路由，直到刷新成功。 |
+| 代理重启时 API 不可用 | 代理使用最近一次成功获取的服务器列表 `plugins/felis-link/last-servers.json` 路由，直到刷新成功。在集群中，该文件位于游戏代理 Pod 的临时卷，容器重启后保留，Pod 重建后清空。 |
 | 进服 | 解析 `<子域名>.<root-domain>` 并记住目标。要求绑定面板账户时，新连接首先进入 `login`；登录空间请求放行后，代理重新确认绑定状态：记住的目标已就绪时直接进入，目标休眠时从大厅发起唤醒并加入等待队列。felis-api 重启期间，最近 10 分钟内确认过绑定的玩家仍可通过。 |
 | 等待队列 | 每 2 秒执行一轮，按不同目标服务器各查询一次状态。服务器正在启动，或处于 operator 重启退避期内的失败状态时，玩家继续等待，每分钟收到一次进度提示。完成传送、玩家离线、放弃启动、服务器被停止、连续 120 秒未收到 felis-api 响应，或达到一小时上限时，退出等待。 |
 | 唤醒检查 | 以玩家的 online-mode UUID 调用 `POST /api/v1/internal/servers/{name}/wake`。`403` 表示策略拒绝，告知玩家并结束；`429` 表示唤醒已在进行，继续等待。 |
@@ -157,14 +157,14 @@ Felis: last 10 min: felis-api calls=… (no answer=…, 4xx=…, 5xx=…, retrie
 
 | 模块 | Gradle | JDK | 原因 |
 | --- | --- | --- | --- |
-| `velocity` | 9.8.1 | 运行需要 21 或更高，生成 Java 21 字节码 | velocity-api 3.5.1 声明 `jvm.version = 21` |
-| `paper` | 9.8.1 | Java 25 工具链 | paper-api 26.3 以 Java 25 产物发布，模块声明 `JavaLanguageVersion.of(25)` 工具链 |
-| `limbo` | 9.8.1 | 运行需要 21 或更高，生成 Java 17 字节码 | 当前 LOOHP/Limbo 发布版的 class 文件版本为 65，编译用 JDK 必须为 21 或更高才能读取；`release 17` 字节码可在 Java 17 及以上的 Limbo 上运行 |
+| `velocity` | 9.9.3 | 运行需要 21 或更高，生成 Java 21 字节码 | velocity-api 3.5.1 声明 `jvm.version = 21` |
+| `paper` | 9.9.3 | Java 25 工具链 | paper-api 26.3 以 Java 25 产物发布，模块声明 `JavaLanguageVersion.of(25)` 工具链 |
+| `limbo` | 9.9.3 | 运行需要 21 或更高，生成 Java 17 字节码 | 当前 LOOHP/Limbo 发布版的 class 文件版本为 65，编译用 JDK 必须为 21 或更高才能读取；`release 17` 字节码可在 Java 17 及以上的 Limbo 上运行 |
 | `fabric` | 8.8 | 17 | loom 1.7.4 使用的 Gradle API 在 Gradle 9 中已移除 |
 | `forge` | 8.8 | 17 | ForgeGradle 6 只支持 Gradle 8 |
 | `neoforge` | 8.14 | 17 | NeoGradle 7.1.38 要求 Gradle API 8.14 或更高 |
 
-安装器使用的三个插件在所有构建路径中都使用 Gradle 9.8.1：本地与 CI 使用 wrapper，大厅与登录空间的 Dockerfile 以及安装器的 Velocity 构建使用按摘要固定的 `gradle:9.8.1-jdk25` 镜像。
+打包进发布镜像的三个插件在所有构建路径中都使用 Gradle 9.9.3：本地与 CI 使用 wrapper，游戏代理、登录空间与大厅的 Dockerfile 使用按摘要固定的 `gradle:9.9.3-jdk25` 镜像。
 
 在仓库根目录执行：
 
@@ -176,7 +176,7 @@ plugins/paper/gradlew    -p plugins/paper    build
 # Limbo 必须指定登录空间所用的 Limbo API 版本，即 deploy/game-stack.lock 中的 LIMBO_VERSION
 plugins/limbo/gradlew -p plugins/limbo build -PlimboVersion="$(sed -n 's/^LIMBO_VERSION=//p' deploy/game-stack.lock)"
 
-# Fabric、Forge、NeoForge（安装器不部署，需要使用这里生成的 jar）
+# Fabric、Forge、NeoForge（Felis 不部署，需要使用这里生成的 jar）
 plugins/fabric/gradlew   -p plugins/fabric   build
 plugins/forge/gradlew    -p plugins/forge    build
 plugins/neoforge/gradlew -p plugins/neoforge build
@@ -186,7 +186,7 @@ plugins/neoforge/gradlew -p plugins/neoforge build
 
 ## 依赖校验 {#dependency-verification}
 
-所有依赖都使用精确版本：paper-api 对应 `deploy/game-stack.lock` 安装的 Paper 构建（`paper-26.3-40.jar` 对应 `26.3.build.40-alpha`），Limbo 编译依赖锁文件的 `LIMBO_VERSION`，velocity-api 对应 `VELOCITY_VERSION`，ForgeGradle 固定为 `6.0.54`。安装器使用的三个模块还包含 `gradle/verification-metadata.xml`，记录构建解析的每个产物的 SHA-256，字节不一致时 Gradle 拒绝使用。其中 Limbo API 的条目就是登录空间实际运行的 jar，其 SHA-256 与锁文件的 `LIMBO_JAR_SHA256` 一致。
+所有依赖都使用精确版本：paper-api 对应 `deploy/game-stack.lock` 安装的 Paper 构建（`paper-26.3-40.jar` 对应 `26.3.build.40-alpha`），Limbo 编译依赖锁文件的 `LIMBO_VERSION`，velocity-api 对应 `VELOCITY_VERSION`，ForgeGradle 固定为 `6.0.54`。打包进发布镜像的三个模块还包含 `gradle/verification-metadata.xml`，记录构建解析的每个产物的 SHA-256，字节不一致时 Gradle 拒绝使用。其中 Limbo API 的条目就是登录空间实际运行的 jar，其 SHA-256 与锁文件的 `LIMBO_JAR_SHA256` 一致。
 
 使用 `deploy/update-game-stack-lock.sh` 更新 Paper、Limbo 或 Velocity 后，同步更新固定版本，重新生成校验文件，并检查差异：
 
@@ -209,16 +209,16 @@ plugins/neoforge/gradlew -p plugins/neoforge build
 
 ## 部署 {#deploying}
 
-安装器会自动部署 Velocity、Limbo 和 Paper 插件。以下步骤适用于手动部署，例如在独立服务器上安装加载器模组，或自行运行大厅：
+Velocity、Limbo 和 Paper 插件已包含在 Felis 的镜像中。以下步骤适用于手动部署，例如在独立服务器上安装加载器模组，或自行运行大厅：
 
 1. 把对应的 jar 放入服务器或代理的 `mods` 或 `plugins` 目录。
 2. 启动一次，生成 `config/felis-link.properties`（Velocity 为 `plugins/felis-link/felis-link.properties`）。
 3. 设置 `api-base-url` 和 `service-token`，或提供优先级更高的环境变量 `FELIS_API_BASE_URL` 和 `FELIS_SERVICE_TOKEN`。
 
-令牌是 felis-api 按调用方分配的内部令牌：游戏代理使用 `velocity` 令牌（Secret `felis/felis-service-token`），登录空间使用 `limbo` 令牌（`felis-limbo-token`），每个令牌只能访问自己的接口，用于其他调用方的接口时返回 `403 wrong_caller`。加载器模组只在开启 online-mode 的独立服务器上使用 `limbo` 令牌。令牌应作为机密保存，执行 `sudo felis rotate-token -yes <caller>` 可替换，见[命令行参考](/reference/cli#rotate-token)。
+令牌是 felis-api 按调用方分配的内部令牌：游戏代理使用 `velocity` 令牌（Secret `felis/felis-service-token`），登录空间使用 `limbo` 令牌（`felis-limbo-token`），每个令牌只能访问自己的接口，用于其他调用方的接口时返回 `403 wrong_caller`。加载器模组只在开启 online-mode 的独立服务器上使用 `limbo` 令牌。令牌应作为机密保存。
 
 从文件读取的令牌会随文件更新：代理或模组最多每秒重新读取一次文件，从下一次调用 felis-api 起使用新的 `service-token`，记录 `service-token reloaded from … (fingerprint …)`，已连接的玩家不受影响。来自环境变量 `FELIS_SERVICE_TOKEN` 的令牌在进程重启前保持不变。
 
-**Velocity**：还需在同一文件设置 `root-domain`（以及可选的 `lobby-server`），并确保 `velocity.toml` 中为 `online-mode=true`，才能启用路由。任一条件不满足时，代理仍提供 `/link`，但路由保持关闭，见 [Velocity 路由](#velocity-routing)。插件 ID 为 `felis-link`，因此配置目录为 `plugins/felis-link/`。安装器部署的代理配置位于 `/opt/felis/velocity/plugins/felis-link/felis-link.properties`。
+**Velocity**：还需在同一文件设置 `root-domain`（以及可选的 `lobby-server`），并确保 `velocity.toml` 中为 `online-mode=true`，才能启用路由。任一条件不满足时，代理仍提供 `/link`，但路由保持关闭，见 [Velocity 路由](#velocity-routing)。插件 ID 为 `felis-link`，因此配置目录为 `plugins/felis-link/`。集群中的游戏代理以环境变量接收这些设置，来源为 felis-api 维护的 ConfigMap `felis-velocity-link` 与 chart 的 Secret。
 
-**Paper 大厅**：无需设置令牌，也无需维护服务器列表。菜单显示代理实际路由的服务器，由代理通过 `felis:control` 发送；`plugins/FelisPaper/config.yml` 中的 `servers:` 列表会被忽略，插件在启动时给出提示。大厅必须与后端位于同一个 Velocity 代理之后，只通过代理访问控制面，因此不需要自己的 `api-base-url` 或 `service-token`。安装器把该插件打包进大厅镜像，见[大厅镜像](/reference/lobby)。
+**Paper 大厅**：无需设置令牌，也无需维护服务器列表。菜单显示代理实际路由的服务器，由代理通过 `felis:control` 发送；`plugins/FelisPaper/config.yml` 中的 `servers:` 列表会被忽略，插件在启动时给出提示。大厅必须与后端位于同一个 Velocity 代理之后，只通过代理访问控制面，因此不需要自己的 `api-base-url` 或 `service-token`。该插件已打包进大厅镜像，见[大厅镜像](/reference/lobby)。

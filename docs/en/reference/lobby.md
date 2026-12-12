@@ -9,7 +9,7 @@ This page describes the image the Felis lobby (the system server `lobby`) runs: 
 
 ## Overview {#overview}
 
-The lobby is the optional hub server. Its image combines Paper 26.3, the Felis lobby plugin (`felis-paper`) and LuckPerms. When `[velocity] lobby_image` in `felis.toml` names the image, `felis setup` creates the lobby as a system server exempt from idle stop and world cleanup: running (`DesiredState=Running`) when enabled at install time, or stopped (`DesiredState=Stopped`) when left off (`[velocity] lobby_enabled = false`), after which it can be enabled or disabled at any time under [Player entry policy](/en/guide/players#entry-policy). The installer prepares the image and configures it.
+The lobby is the optional hub server. Its image combines Paper 26.3, the Felis lobby plugin (`felis-paper`) and LuckPerms. felis-api creates the lobby as a system server when it starts, exempt from idle stop and world cleanup: running (`DesiredState=Running`) when the Minecraft EULA was accepted at install time (the install command's `--accept-eula`), otherwise stopped (`DesiredState=Stopped`), after which it can be enabled or disabled at any time under [Player entry policy](/en/guide/players#entry-policy). The Helm value `velocity.lobbyImage` names the image; when it is empty, the official image matching the Felis version is used.
 
 The lobby provides the `/menu` server menu; see [Lobby menu](/en/reference/plugins#lobby-menu) for its behaviour.
 
@@ -66,7 +66,7 @@ The **Content & maintenance** part provides:
 - **Console & runtime logs**: read the logs and run lobby commands, for example to set the spawn or manage players.
 - **Map backups & restore**: save a backup before changing the map, plugins or image, or restore an existing backup.
 - **Lobby builder access**: enter a Minecraft profile name and choose **Allow building** or **Deny building**. Changing builder access requires the lobby to be running.
-- **Manage images & versions**: change the lobby image and resource settings.
+- **Manage images & versions**: change the lobby image and resource settings. Each time felis-api starts, it moves the lobby back to the image named by the Helm value `velocity.lobbyImage`; to keep a custom image, set that value, see [Building the image](#build).
 
 ### Replace the map {#replace-map}
 
@@ -85,7 +85,7 @@ The authentication forwarding settings are maintained by the system: before each
 
 ## Build the image {#build}
 
-The installer builds the lobby image automatically. To build it yourself, run from the repository root with the Paper and LuckPerms versions in `deploy/game-stack.lock`:
+The lobby image is published with Felis on `ghcr.io`; build it yourself only to customize it. To build it, run from the repository root with the Paper and LuckPerms versions in `deploy/game-stack.lock`:
 
 ```bash
 . <(grep -E '^(PAPER|LUCKPERMS)_' deploy/game-stack.lock)
@@ -97,20 +97,20 @@ docker build -f deploy/lobby/Dockerfile \
 
 The Paper version must match the login space: Limbo speaks exactly one protocol per build, and a client has to pass both the login space and the lobby.
 
-Push the image to the in-cluster registry and point the configuration at it. On the node itself, Docker treats `127.0.0.1` as an insecure registry by default:
+Push the image to a registry every node of the cluster can pull from, then reference it with the Helm value `velocity.lobbyImage`, as described in [Helm values](/en/reference/configuration#helm-values):
 
 ```bash
-docker tag  felis-lobby:demo 127.0.0.1:5000/felis/lobby:demo
-docker push 127.0.0.1:5000/felis/lobby:demo
+docker tag  felis-lobby:demo registry.example.com/felis/lobby:demo
+docker push registry.example.com/felis/lobby:demo
 ```
-
-Set `[velocity] lobby_image = "registry.felis.svc:5000/felis/lobby:demo"` in `felis.toml`, then run:
 
 ```bash
-sudo felis setup
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
+  --version <current chart version> -n felis --reuse-values \
+  --set velocity.lobbyImage=registry.example.com/felis/lobby:demo
 ```
 
-The registry identifies a repository by the path after the host, so pushing from another machine through `kubectl -n felis port-forward svc/registry 5000:5000` has the same effect.
+After felis-api restarts, it moves the lobby to the new image. Running the install command again returns this value to its default, so set it again afterwards.
 
 ## Runtime requirements {#runtime-requirements}
 
