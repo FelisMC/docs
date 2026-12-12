@@ -1436,6 +1436,35 @@ SELECT pid, state, wait_event, query FROM pg_stat_activity;
 
 按表中的方法处理。如需撤销误操作或恢复受损数据，按[恢复数据库](/operations/backup#restore-database)恢复数据库备份包。
 
+### 异地同步停止 {#offsite-stopped}
+
+**原因**
+
+「维护与备份 → 异地副本」显示「需要处理」，或看门狗通知异地备份超过 12 小时没有成功同步。常见原因：
+
+| 卡片或日志中的提示 | 原因 | 解决 |
+| --- | --- | --- |
+| `cannot reach bucket … (endpoint unreachable or credentials rejected)` | 服务地址错误、主机无法访问存储服务，或访问密钥已失效。 | 选择「更换存储桶」修正服务地址或访问密钥，再选择「保存并检查」。 |
+| `bucket … does not exist; create it first` | 存储桶不存在。 | 在存储服务中创建该存储桶。 |
+| 「存储桶中的对象使用的加密密钥与本机不同」 | 本安装的加密密钥与加密桶中对象的密钥不同。 | 见[加密密钥](/operations/backup#offsite-key)。 |
+| 「本机处于待命状态」 | 本安装由该存储桶重建，尚未接管。 | 永久替代原主机时接管存储桶，见[写入主机与接管](/operations/backup#take-over)。 |
+| 「已接管此存储桶」 | 另一套安装接管了该存储桶。 | 对方是演练用的主机时，在本安装上再次接管。 |
+| 卡片显示「从未」，日志为空 | CronJob `felis-offsite` 被暂停，或以 `cronjobs.offsite.enabled=false` 安装。 | 恢复 CronJob，或以 `cronjobs.offsite.enabled=true` 升级。 |
+
+**排查**
+
+在主控主机上查看最近的同步 Job 与日志：
+
+```bash
+sudo k3s kubectl -n felis get cronjob felis-offsite
+sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=offsite
+sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=offsite --tail=100
+```
+
+**解决**
+
+按表中的方法处理后，在「异地副本」卡片中选择「立即同步」。同步成功后卡片显示「同步正常」，看门狗告警随之解除。
+
 ## 邮件与告警 {#mail-alerts}
 
 ### 邮件无法送达 {#mail-problems}
@@ -1595,6 +1624,8 @@ felis-api 每 15 秒检查一次计划任务，按顺序执行任务的各个步
 | 下载被拒绝或中断：`export_busy`、`export_expired`、`export_unavailable` | [备份或世界下载失败](#download-failures) |
 | 数据库备份「已过期」或「从未备份」；预升级备份失败导致升级停止 | [数据库备份过期](#database-backup-overdue) |
 | felis-postgres 未就绪；`database schema is newer than this felis build`；数据库 Secret 丢失 | [数据库不可用](#database-unavailable) |
+| 「异地副本」显示「需要处理」；异地备份长时间未同步；密钥不一致；本机待命或已被接管 | [异地同步停止](#offsite-stopped) |
+| 主机损坏后在新主机上恢复 | [从异地副本重建](/operations/backup#rebuild) |
 | 升级出现问题 | [回滚](/operations/upgrade#rollback) |
 | `mail_unavailable`、`mail_rate_limited`、`smtp_tls`；告警无人接收 | [邮件无法送达](#mail-problems) |
 | 看门狗告警邮件；心跳 | [看门狗](/operations/monitoring#watchdog)、[心跳](/operations/monitoring#heartbeat) |

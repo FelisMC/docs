@@ -5,7 +5,7 @@ description: How Felis backs up worlds and the control-plane database, and resto
 
 # Backup and restore {#backup}
 
-This page is for the Owner and the host operator. It covers world backups and their retention, restoring worlds, world cleanup and control-plane database bundles. Server owners manage the backups of their own servers as described in [Managing servers](/en/guide/servers#server-backups).
+This page is for the Owner and the host operator. It covers world backups and their retention, restoring worlds, world cleanup, control-plane database bundles, the off-site copy and rebuilding a host. Server owners manage the backups of their own servers as described in [Managing servers](/en/guide/servers#server-backups).
 
 ## Overview {#overview}
 
@@ -16,13 +16,14 @@ Felis protects two kinds of data, each in its own way:
 | Worlds (each server's whole data volume) | world backups: manual backups, live backups, daily restore points, cleanup archives | the volume `felis-backups` in the `minecraft` namespace, written by the archive service `felis-archive` |
 | Control-plane database (accounts, passkeys, server ownership, quotas, audit log, the archive index) | database bundles: daily and before every upgrade | the volume `felis-backups` in the `felis` namespace |
 
-Both volumes are under `/var/lib/rancher/k3s/storage/`, on the same disk as the worlds and the database themselves, so losing that disk loses both. Copy the backups off the host regularly; see [Copying off the host](#copy-off-host).
+Both volumes are under `/var/lib/rancher/k3s/storage/`, on the same disk as the worlds and the database themselves, so losing that disk loses both. Configure the [off-site copy](#offsite), which encrypts the backups every hour and copies them to a separate bucket; after a host is lost, a new host can be [rebuilt from the off-site copy](#rebuild).
 
 World backups are managed on the server pages and under **Maintenance & Backups → Backups**. Every panel task requires a fresh sign-in proof and is recorded in the audit log; see [Operations run from the panel](/en/operations/#panel-host-operations).
 
 ### Production checklist {#checklist}
 
-- Copy the database bundles and the backups of important worlds off the host every week ([Copying off the host](#copy-off-host)).
+- Configure the [off-site copy](#offsite) and keep its encryption key somewhere other than the host.
+- Every week, confirm that **Maintenance & Backups → Off-site copy** shows **Copying normally**.
 - Configure the mail relay and verify the Owner's email address, so the watchdog can report a stale database backup or a failed world cleanup ([Alert mail](/en/operations/monitoring#alerts)).
 - Restore a world backup once on a test server to confirm the procedure works.
 
@@ -307,7 +308,7 @@ sudo ls -l "$dir"
 sudo sh -c "cd '$dir' && sha256sum -c felis-db-*.tar.sha256"
 ```
 
-Then copy the `.tar` and `.sha256` files to another machine with `scp` or `rsync`. World backups can be downloaded one by one on the server pages.
+Then copy the `.tar` and `.sha256` files to another machine with `scp` or `rsync`. World backups can be downloaded one by one on the server pages. The [off-site copy](#offsite) copies them automatically and continuously.
 
 ## Restoring the database {#restore-database}
 
@@ -338,3 +339,109 @@ sudo k3s kubectl -n felis scale deploy/felis-api deploy/felis-operator --replica
 ```
 
 The Job's ServiceAccount can only change the replica counts of felis-api and felis-operator and write the panel's task records; the admission policy `felis-api-jobs-felis` lets felis-api create only the database Jobs above, with fixed arguments.
+
+## Off-site copy {#offsite}
+
+The off-site copy encrypts the following data and copies it to an S3-compatible bucket:
+
+| Data | Location in the bucket |
+| --- | --- |
+| World archives (manual backups, live backups, daily restore points, cleanup archives) | `worlds/` |
+| Control-plane database bundles, and the **Off-site copy snapshot** taken before each copy | `db/` |
+| The user images that servers use | `registry/` |
+| Submission uploads (when the local uploads volume is used) | `uploads/` |
+
+The CronJob `felis-offsite` in the `felis` namespace performs the copy. By default it runs at minute 17 of every hour and exits at once while no bucket is configured. The Helm value `cronjobs.offsite.schedule` sets the schedule; with `cronjobs.offsite.enabled=false`, the panel offers neither the off-site copy nor the rebuild.
+
+Each copy first takes a database snapshot labelled `offsite`, then uploads the backups that are new on this host. World archives deleted or expired on this host are deleted from the bucket by the next copy; the bucket keeps the configured number of database bundles and deletes the oldest first.
+
+### Configuring the bucket {#offsite-configure}
+
+1. In the storage service, create a dedicated bucket and an access key that can reach only that bucket.
+2. Open **Maintenance & Backups → Off-site copy** and choose **Configure** (**Change bucket** once a bucket is configured).
+3. Fill in the fields:
+
+   | Field | Description |
+   | --- | --- |
+   | Endpoint | The address of the storage service, for example `https://s3.example.com`. |
+   | Bucket | The bucket created in step 1. |
+   | Region | Required by some storage services. |
+   | Key prefix | Optional. When several installations share a bucket, each uses its own prefix. |
+   | Access key ID, Secret access key | The access key created in step 1. Leave both empty to keep the current credentials. |
+   | Database backups kept in the bucket | 30 by default. |
+   | Encryption key (optional) | Leave empty to generate a new key. When rebuilding or replacing a host, enter the original host's key; see [Encryption key](#offsite-key). |
+
+4. Choose **Save and check** and confirm your sign-in. The settings are written to `[offsite]` in `felis.toml`, and the access key and the encryption key to the Secret `felis-offsite`. The Job `felis-offsite-check-key-<task ID>` then confirms that the bucket is reachable and that the encryption key matches the objects already in it.
+
+The task is recorded in the audit log as `platform.host.offsite-configure`. Once the bucket is configured, **Copy now** starts a copy at once instead of waiting for the next hour.
+
+### Copy status {#offsite-status}
+
+The **Off-site copy** card shows **Copying normally**, **Needs attention** or **Not configured**, with the times of the last successful copy and the last attempt; after a failure it shows the last error. The copy record and this installation's writer ID are kept in the ConfigMap `felis-offsite-status`.
+
+When no copy has succeeded for more than 12 hours, the watchdog notifies the Owner. See [The off-site copy has stopped](/en/operations/troubleshooting#offsite-stopped).
+
+**List bucket contents** writes to the task log the database bundles in the bucket, the number and total size of the world archives, and the versions of the user image index.
+
+### Encryption key {#offsite-key}
+
+Every object in the bucket is encrypted with this installation's encryption key, and the storage service holds only ciphertext. Without the key none of the copies can be read, so right after the first configuration choose **Show key** or **Copy key** under **Encryption key** on the card and keep the key somewhere other than the host. Every read of the key is recorded in the audit log as `platform.host.offsite-key`.
+
+The bucket records the identifier of the key its objects are sealed with (the object `felis-key-id`). When this installation's key differs, the copy neither writes nor deletes any object, the card reports that the bucket's objects are sealed with a different key, and the watchdog notifies the Owner. Resolve it in either way:
+
+- Choose **Change bucket**, enter the original key under **Encryption key**, leave the access keys empty, and choose **Save and check**.
+- Point the off-site copy at an empty bucket, or at an unused key prefix.
+
+Once this installation has completed a copy with its current key, **Save and check** refuses a different key, so that the copies already in the bucket stay readable. **Check key** confirms at any time that this installation's key can read the objects in the bucket.
+
+### Writer host and take-over {#take-over}
+
+Only one installation writes a bucket at a time; the object `felis-writer` in the bucket records the current writer's ID and host name. An installation [rebuilt](#rebuild) from the bucket stands by: it can read the copies, but it neither writes nor deletes any object, so a rehearsal host cannot prune the production backups.
+
+Once the new installation permanently replaces the original host, choose **Take over the bucket** on the **Off-site copy** card and confirm your sign-in. This installation becomes the writer and starts a copy at once; at its next copy the original host reports that the bucket has been taken over and copies nothing from then on.
+
+If a rehearsal host took the bucket over by mistake, choose **Take over the bucket** again on the original host to take it back. The take-over is recorded in the audit log as `platform.host.offsite-take-over`.
+
+### Turning off the off-site copy {#offsite-disable}
+
+**Turn off** removes `[offsite]` from `felis.toml`, and the hourly copy stops. The copies already in the bucket stay as they are, and the encryption key remains in the Secret `felis-offsite`, so those copies can still be read later.
+
+## Rebuilding from the off-site copy {#rebuild}
+
+After the original host is damaged or lost, a new host can restore the database, user images, submission uploads, servers and worlds from the off-site copy.
+
+::: warning
+The rebuild replaces the new installation's database with the one in the off-site copy. The accounts created on the new installation are replaced with it; after the rebuild, sign in with an account of the original installation.
+:::
+
+### Rebuild steps {#rebuild-steps}
+
+1. Install Felis on the new host as described in [Install](/en/guide/deployment#install) and complete the [Web setup](/en/guide/deployment#setup-wizard).
+2. Under **Maintenance & Backups → Off-site copy**, configure the original installation's bucket, key prefix and access key, and enter the original installation's key under **Encryption key**.
+3. On the **Rebuild from the off-site copy** card, set the options as needed:
+
+   | Option | Description |
+   | --- | --- |
+   | Database backup (optional) | Leave empty to use the newest database bundle in the bucket. **List bucket contents** shows the available bundles. |
+   | Take over the bucket afterwards | Turn it on when the new installation permanently replaces the original host; turn it off for a rehearsal, so the original host keeps writing the bucket. |
+   | Overwrite existing servers | Required when this installation already holds servers; their data is replaced. |
+
+4. Choose **Start rebuild**, enter `REBUILD` to confirm, and confirm your sign-in.
+
+The panel starts the Job `felis-offsite-rebuild-<task ID>`, which runs as the ServiceAccount `felis-offsite-restore` and in turn:
+
+1. Fetches the database bundle from the bucket.
+2. Pushes the user images back into the registry and, when the local uploads volume is used, puts the submission uploads back on it.
+3. Scales felis-api and felis-operator to 0, replaces the database with the bundle, and scales them back to 1 replica; felis-api brings the database schema up to the current version as it starts and creates the login space and the lobby.
+4. Recreates the user servers recorded in the bundle, all stopped.
+5. Fetches the world archives and restores each server to its newest backup.
+6. With **Take over the bucket afterwards** on, makes this installation the bucket's writer.
+
+The panel is unavailable while the database is restored. Reopen the page and sign in with an account of the original installation; the task then shows the outcome and the Job's log. The rebuild keeps its progress on the volume `felis-backups`: when the task fails, fix the cause shown in the log and choose **Start rebuild** again, and the steps already done are skipped. Servers whose worlds could not be restored are listed in the task log and are retried by the next rebuild.
+
+### Checks after a rebuild {#rebuild-checks}
+
+- **Domain**: the new installation answers at its own address. To keep the original domain, point it at the new host and change it as described in [Changing the root domain](/en/operations/access#change-domain). Once the address changes, passkeys registered on the old address stop working; users sign in with an email code and add a new passkey.
+- **Cloudflare Tunnel**: if the original host served the panel through a tunnel, reconnect it as described in [Connecting the tunnel from the panel](/en/operations/access#cloudflare-panel).
+- **Bucket take-over**: if **Take over the bucket afterwards** was off and the new installation permanently replaces the original host, choose **Take over the bucket** on the **Off-site copy** card; see [Writer host and take-over](#take-over).
+- **Starting servers**: the servers come back stopped; start them once their worlds are confirmed complete.

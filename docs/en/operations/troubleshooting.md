@@ -1723,6 +1723,35 @@ SELECT pid, state, wait_event, query FROM pg_stat_activity;
 
 Apply the fix in the table. To undo a mistaken change or recover damaged data, restore a database bundle as described in [Restoring the database](/en/operations/backup#restore-database).
 
+### The off-site copy has stopped {#offsite-stopped}
+
+**Cause**
+
+**Maintenance & Backups → Off-site copy** shows **Needs attention**, or the watchdog reports that no off-site copy has succeeded for more than 12 hours. Common causes:
+
+| Message on the card or in the log | Cause | Resolution |
+| --- | --- | --- |
+| `cannot reach bucket … (endpoint unreachable or credentials rejected)` | The endpoint is wrong, the host cannot reach the storage service, or the access key is no longer valid. | Choose **Change bucket**, correct the endpoint or the access key, and choose **Save and check**. |
+| `bucket … does not exist; create it first` | The bucket does not exist. | Create the bucket in the storage service. |
+| The bucket's objects are sealed with a different key | This installation's encryption key differs from the key the bucket's objects are sealed with. | See [Encryption key](/en/operations/backup#offsite-key). |
+| This host stands by | This installation was rebuilt from the bucket and has not taken it over. | Take the bucket over once this host permanently replaces the original; see [Writer host and take-over](/en/operations/backup#take-over). |
+| Another host has taken this bucket over | Another installation took the bucket over. | If that installation is a rehearsal host, take the bucket over again on this one. |
+| The card shows **Never** and there is no log | The CronJob `felis-offsite` is suspended, or the installation runs with `cronjobs.offsite.enabled=false`. | Resume the CronJob, or upgrade with `cronjobs.offsite.enabled=true`. |
+
+**Diagnosis**
+
+On the controller host, look at the recent copy pods and their logs:
+
+```bash
+sudo k3s kubectl -n felis get cronjob felis-offsite
+sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=offsite
+sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=offsite --tail=100
+```
+
+**Resolution**
+
+After applying the fix in the table, choose **Copy now** on the **Off-site copy** card. Once a copy succeeds, the card shows **Copying normally** and the watchdog alarm clears.
+
 ## Mail and alerts {#mail-alerts}
 
 ### Mail is not delivered {#mail-problems}
@@ -1882,6 +1911,8 @@ Act on the detail in the table. Timing rules that explain unexpected run times:
 | Download refused or cut off: `export_busy`, `export_expired`, `export_unavailable` | [A backup or world download fails](#download-failures) |
 | Database backup **Overdue** or **Never backed up**; a failed pre-upgrade backup stopped an upgrade | [The database backup is overdue](#database-backup-overdue) |
 | felis-postgres not ready; `database schema is newer than this felis build`; a database Secret is gone | [The database is unavailable](#database-unavailable) |
+| **Off-site copy** shows **Needs attention**; no off-site copy for hours; key mismatch; this host stands by or was taken over | [The off-site copy has stopped](#offsite-stopped) |
+| Recovering on a new host after the host is lost | [Rebuilding from the off-site copy](/en/operations/backup#rebuild) |
 | An upgrade went wrong | [Rollback](/en/operations/upgrade#rollback) |
 | `mail_unavailable`, `mail_rate_limited`, `smtp_tls`; alerts reach no one | [Mail is not delivered](#mail-problems) |
 | Alert mail from the watchdog; heartbeat | [Watchdog](/en/operations/monitoring#watchdog), [Heartbeat](/en/operations/monitoring#heartbeat) |
