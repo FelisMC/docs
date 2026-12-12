@@ -28,12 +28,12 @@ Felis 支持三种访问方式：
 | --- | --- | --- | --- |
 | 直接访问 | 面板的自签证书，浏览器首次访问时警告 | 记录两个域名并重启 felis-api | TCP 连接的对端地址 |
 | 自有反向代理 | 由 Caddy、nginx、Traefik 等反向代理终止 | 记录两个域名，将 `client_ip_header` 设为 `X-Forwarded-For`，并重启 felis-api | `X-Forwarded-For` 中从右往左第一个不属于受信任代理的地址 |
-| Cloudflare Tunnel | 由 Cloudflare 边缘终止 | 创建名为 `felis` 的隧道并配置域名路由，为管理控制台启用 Cloudflare Access，写入 `/etc/felis/cloudflared.yml`，安装 `cloudflared-felis.service`，确认连接器工作后对公网关闭面板端口 | `CF-Connecting-IP` |
+| Cloudflare Tunnel | 由 Cloudflare 边缘终止 | 在面板中设置时，在集群中部署隧道连接器 `felis-cloudflared`，连接器就绪后关闭面板端口；通过 `felis setup` 设置时，另外创建隧道、域名路由和管理控制台的 Access 应用，连接器以主机服务 `cloudflared-felis.service` 运行，详见 [Cloudflare Tunnel 与 Access](#cloudflare) | `CF-Connecting-IP` |
 
 访客地址用于登录接口的按客户端限流。安装时，`felis setup` 的访问方式步骤（「How should people reach the panel?」）选择其中一种；按 Esc 跳过即为直接访问。之后可在面板或 `felis setup` 中随时更改。
 
 ::: info 说明
-直接访问和自有反向代理仅以所有者的登录（Passkey 或邮件验证码）保护管理控制台。Cloudflare Tunnel 在此之前再增加一层 Cloudflare Access 身份检查。无论使用哪种方式，felis-api 都要求自己的登录会话，账号和角色始终以 Felis 数据库为准。
+直接访问和自有反向代理仅以所有者的登录（Passkey 或邮件验证码）保护管理控制台。Cloudflare Access 可在此之前再增加一层身份检查：`felis setup` 会为管理控制台创建 Access 应用；在面板中设置 Cloudflare Tunnel 时，Felis 只建立隧道，Access 应用须在 Cloudflare 中自行添加，见[为管理控制台添加 Access](#cloudflare-access)。无论使用哪种方式，felis-api 都要求自己的登录会话，账号和角色始终以 Felis 数据库为准。
 :::
 
 ### 面板链接 {#panel-links}
@@ -50,15 +50,13 @@ Felis 发给玩家和服务器所有者的面板链接随访问方式变化：
 1. 打开「平台设置 → 访问与安全」，找到「访问方式与域名」卡片。
 2. 在「访问方式」中选择「直接访问」「自有反向代理」或「Cloudflare Tunnel」。
 3. 填写「面板域名」和「管理控制台域名」。管理控制台域名不在面板域名之下时，字段下方说明原因，「应用访问方式」不可用。
-4. 选择 Cloudflare Tunnel 时，另外填写：
-   - 「允许登录的身份」：邮箱地址，或以 `@` 开头的邮箱域名。
-   - 「Cloudflare 账户 ID」。
-   - 「Cloudflare API 令牌」：须具备编辑 Access 应用与 DNS 的权限，仅用于本次变更，不会保存。
+4. 选择 Cloudflare Tunnel 时，先按[在面板中接入隧道](#cloudflare-panel)在 Cloudflare 中创建隧道，再填写：
+   - 「Cloudflare Tunnel Token」：隧道的连接令牌。每次应用 Cloudflare Tunnel 访问方式都须重新填写。
+   - 「Access 应用 AUD 标签」与「Access 团队域名」：可选，两项同时填写或同时留空，见[为管理控制台添加 Access](#cloudflare-access)。
 5. 选择「应用访问方式」，确认对话框，并完成身份验证。
-6. 主机尚未在 Cloudflare 账户中授权时，任务停在「等待 Cloudflare 授权」阶段。选择「打开 Cloudflare 授权页」完成授权，任务随后自动继续。
 
 ::: warning 注意
-更改访问方式会重启面板，访问地址可能随之变化。Passkey 与面板域名绑定，更改域名后用户需用邮件验证码登录并重新注册 Passkey。从 Cloudflare Tunnel 切换到直接访问或自有反向代理时，主机停止并禁用隧道连接器 `cloudflared-felis.service`，并重新开放面板端口。
+更改访问方式会重启面板，访问地址可能随之变化。Passkey 与面板域名绑定，更改域名后用户需用邮件验证码登录并重新注册 Passkey。从 Cloudflare Tunnel 切换到直接访问或自有反向代理时，Felis 删除集群中的隧道连接器及其令牌，停止并删除 `felis setup` 安装的主机连接器 `cloudflared-felis.service`，并重新开放面板端口。
 :::
 
 ### 自有反向代理 {#reverse-proxy}
@@ -91,11 +89,36 @@ console.example.com {
 
 ### Cloudflare Tunnel 与 Access {#cloudflare}
 
-Cloudflare Tunnel 方式由主机主动连接 Cloudflare，不需要对公网开放面板端口：
+Cloudflare Tunnel 方式由连接器主动连接 Cloudflare，不需要对公网开放面板端口。所有请求都经由连接器到达，因此 felis-api 信任 `CF-Connecting-IP` 中的访客地址，并仍要求自己的登录。两种设置途径的范围不同：
 
-- 主机创建隧道，为面板域名和管理控制台域名配置路由，并为管理控制台创建 Access 应用，只允许「允许登录的身份」中的邮箱或邮箱域名通过。
-- felis-api 仍要求自己的登录，且所有请求都经由 cloudflared 到达，因此 felis-api 信任 `CF-Connecting-IP` 中的访客地址。
-- 在「访问方式与域名」卡片中同时填写「Access 应用 AUD 标签」与「Access 团队域名」后，felis-api 还会校验管理控制台请求携带的 Access 令牌，拒绝未经该 Access 应用放行的请求。AUD 标签可在 Cloudflare Zero Trust 的应用概览页复制，团队域名形如 `your-team.cloudflareaccess.com`。应用前须确认该 Access 应用已覆盖管理控制台域名，否则管理员无法进入管理控制台。两项均留空时，Access 只在 Cloudflare 边缘执行。
+| 设置途径 | 隧道与域名路由 | 管理控制台的 Access 应用 | 连接器 |
+| --- | --- | --- | --- |
+| 面板（「访问方式与域名」卡片、首次设置向导） | 运维人员在 Cloudflare 中创建 | 运维人员在 Cloudflare 中创建 | 集群中的 `felis-cloudflared` |
+| `felis setup` | Felis 创建 | Felis 创建，只放行「Admit」中填写的邮箱或邮箱域名 | 主机服务 `cloudflared-felis.service` |
+
+#### 在面板中接入隧道 {#cloudflare-panel}
+
+1. 在 Cloudflare Zero Trust → Networks → Tunnels 中创建远程管理的隧道。
+2. 为面板域名和管理控制台域名各添加一条 Public Hostname，服务地址填 `https://felis-api.felis.svc.cluster.local:443`，并在 TLS 设置中开启 No TLS Verify。
+3. 复制隧道的 Tunnel Token，在「访问方式与域名」卡片中填写并应用。
+
+Felis 将令牌存入集群 Secret `felis-cloudflared`，在集群中部署连接器 `felis-cloudflared`，等待其连接 Cloudflare（最长 120 秒），随后将 felis-api 的 Service 改为仅集群内可访问，关闭面板端口。连接器未能就绪时，任务以 `felis-cloudflared did not become ready (NodePort kept open to prevent lockout)` 失败，面板端口保持开放。
+
+隧道失效、无法通过域名打开面板时，在主机上执行 `sudo felis setup`，在访问方式中选择「Local only」：Felis 删除集群中的连接器并重新开放面板端口。
+
+#### 为管理控制台添加 Access {#cloudflare-access}
+
+在面板中设置 Cloudflare Tunnel 时，Felis 只建立隧道，不创建 Access 应用。此时能打开管理控制台域名的人都能看到管理控制台登录页，「访问方式与域名」卡片显示「管理控制台未校验 Cloudflare Access」。建议在 Cloudflare 中为管理控制台域名添加 Access 应用，使请求在到达 Felis 之前先通过身份检查：
+
+1. 在 Cloudflare Zero Trust → Access → Applications 中添加 Self-hosted 应用，应用域名填写管理控制台域名。
+2. 为该应用添加 Allow 策略，只放行管理员的邮箱地址或邮箱域名。
+3. 在应用概览页复制 AUD 标签，连同团队域名（形如 `your-team.cloudflareaccess.com`）填入「Access 应用 AUD 标签」与「Access 团队域名」，再填写 Tunnel Token 并重新应用访问方式。
+
+填写这两项后，felis-api 还会校验管理控制台请求携带的 Access 令牌，拒绝未经该 Access 应用放行的请求。应用前须确认该 Access 应用已覆盖管理控制台域名，否则管理员无法进入管理控制台。两项均留空时，Access 只在 Cloudflare 边缘执行。
+
+#### 使用 `felis setup` {#cloudflare-setup}
+
+- `felis setup` 在主机上登录 Cloudflare，创建名为 `felis` 的隧道，为两个域名配置路由，为管理控制台创建 Access 应用，写入 `/etc/felis/cloudflared.yml` 并安装 `cloudflared-felis.service`。
 - 连接器确认工作后，Felis 在 nftables 表 `felis_edge` 中将面板端口限制为仅回环地址可访问。连接器未确认工作时不会关闭端口，任务报告 `edge origin NOT fenced: ...`，面板端口保持可访问；隧道恢复后重新应用即可。
 - 失败后重试是安全的：重试会复用已创建的隧道、DNS 记录和 Access 应用，不会重复创建。
 

@@ -28,12 +28,12 @@ Felis supports three access methods:
 | --- | --- | --- | --- |
 | Direct access | The panel's self-signed certificate; browsers warn on the first visit | Records both hostnames and restarts felis-api | The TCP peer |
 | Own reverse proxy | Terminated by your reverse proxy, such as Caddy, nginx or Traefik | Records both hostnames, sets `client_ip_header` to `X-Forwarded-For`, and restarts felis-api | The first `X-Forwarded-For` entry, read from the right, that is not a trusted proxy |
-| Cloudflare Tunnel | Terminated at Cloudflare's edge | Creates a tunnel named `felis` and routes the hostnames, puts Cloudflare Access in front of the operator console, writes `/etc/felis/cloudflared.yml`, installs `cloudflared-felis.service`, and closes the panel port to the public once the connector is confirmed serving | `CF-Connecting-IP` |
+| Cloudflare Tunnel | Terminated at Cloudflare's edge | Set up in the panel, it deploys the tunnel connector `felis-cloudflared` in the cluster and closes the panel port once the connector is ready; set up through `felis setup`, it also creates the tunnel, the hostname routes and an Access application for the operator console, and runs the connector as the host service `cloudflared-felis.service`. See [Cloudflare Tunnel and Access](#cloudflare) | `CF-Connecting-IP` |
 
 The visitor address keys the per-client rate limit on the sign-in endpoints. During installation, the access step of `felis setup` ("How should people reach the panel?") picks one of the methods; skipping it with Esc chooses direct access. You can change the method later in the panel or in `felis setup`.
 
 ::: info
-Direct access and your own reverse proxy protect the operator console with the Owner's sign-in alone (a passkey or an email code). Cloudflare Tunnel adds a Cloudflare Access identity check in front of it. Whichever method you use, felis-api requires its own sign-in session, and accounts and roles always come from the Felis database.
+Direct access and your own reverse proxy protect the operator console with the Owner's sign-in alone (a passkey or an email code). Cloudflare Access can add an identity check in front of it: `felis setup` creates an Access application for the operator console, while Cloudflare Tunnel set up in the panel only establishes the tunnel, and you add the Access application in Cloudflare yourself; see [Adding Access to the operator console](#cloudflare-access). Whichever method you use, felis-api requires its own sign-in session, and accounts and roles always come from the Felis database.
 :::
 
 ### Panel links {#panel-links}
@@ -50,15 +50,13 @@ This applies to the login space's login book and chat hints, the link `/link` gi
 1. Open **Platform settings → Access and security** and find the **Access and domain** card.
 2. Under **Access method**, select **Direct access**, **Own reverse proxy** or **Cloudflare Tunnel**.
 3. Enter the **Panel hostname** and the **Admin console hostname**. When the admin console hostname is not under the panel hostname, the field explains why and **Apply access method** stays unavailable.
-4. For Cloudflare Tunnel, also enter:
-   - **Who may sign in**: an email address, or `@` followed by an email domain.
-   - **Cloudflare account ID**.
-   - **Cloudflare API token**: it needs permission to edit Access applications and DNS. It is used for this change only and is not stored.
+4. For Cloudflare Tunnel, first create the tunnel in Cloudflare as described in [Connecting the tunnel from the panel](#cloudflare-panel), then enter:
+   - **Cloudflare Tunnel token**: the tunnel's connector token. Enter it again each time you apply the Cloudflare Tunnel method.
+   - **Access application audience (AUD) tag** and **Access team domain**: optional; fill in both or leave both empty. See [Adding Access to the operator console](#cloudflare-access).
 5. Select **Apply access method**, confirm the dialog, and confirm your identity.
-6. If the host is not yet authorized in your Cloudflare account, the task waits at the **Awaiting Cloudflare authorization** stage. Select **Open Cloudflare authorization** and authorize the host; the task then continues on its own.
 
 ::: warning
-Changing the access method restarts the panel, and the panel may become reachable at a different address. Passkeys are bound to the panel hostname: after a hostname change, users sign in with an email code and register their passkeys again. Switching from Cloudflare Tunnel to direct access or your own reverse proxy stops and disables the tunnel connector `cloudflared-felis.service` and reopens the panel port.
+Changing the access method restarts the panel, and the panel may become reachable at a different address. Passkeys are bound to the panel hostname: after a hostname change, users sign in with an email code and register their passkeys again. Switching from Cloudflare Tunnel to direct access or your own reverse proxy deletes the in-cluster tunnel connector and its token, stops and removes the host connector `cloudflared-felis.service` that `felis setup` installs, and reopens the panel port.
 :::
 
 ### Own reverse proxy {#reverse-proxy}
@@ -91,11 +89,36 @@ console.example.com {
 
 ### Cloudflare Tunnel and Access {#cloudflare}
 
-With Cloudflare Tunnel the host connects out to Cloudflare, and the panel port does not need to be open to the public:
+With Cloudflare Tunnel the connector connects out to Cloudflare, and the panel port does not need to be open to the public. Every request arrives through the connector, so felis-api trusts the visitor address in `CF-Connecting-IP`, and it still requires its own sign-in. The two ways of setting it up differ in scope:
 
-- The host creates the tunnel, routes the panel and operator console hostnames, and creates an Access application for the operator console that admits only the email address or email domain given in **Who may sign in**.
-- felis-api still requires its own sign-in, and since every request arrives through cloudflared, felis-api trusts the visitor address in `CF-Connecting-IP`.
-- Once both **Access application audience (AUD) tag** and **Access team domain** are filled in on the **Access and domain** card, felis-api also verifies the Access token on operator console requests and rejects any request that the Access application did not admit. Copy the AUD tag from the application overview in Cloudflare Zero Trust; the team domain takes the form `your-team.cloudflareaccess.com`. Before applying, confirm that the Access application covers the operator console hostname, or Admins cannot reach the operator console. With both fields empty, Access is enforced at Cloudflare's edge only.
+| Set up through | Tunnel and hostname routes | Access application for the operator console | Connector |
+| --- | --- | --- | --- |
+| The panel (the **Access and domain** card, the first-run setup wizard) | You create them in Cloudflare | You create it in Cloudflare | `felis-cloudflared` in the cluster |
+| `felis setup` | Felis creates them | Felis creates it, admitting only the email address or email domain given in **Admit** | The host service `cloudflared-felis.service` |
+
+#### Connecting the tunnel from the panel {#cloudflare-panel}
+
+1. In Cloudflare Zero Trust → Networks → Tunnels, create a remotely managed tunnel.
+2. Add one Public Hostname for the panel hostname and one for the operator console hostname. Set the service to `https://felis-api.felis.svc.cluster.local:443` and turn on No TLS Verify in the TLS settings.
+3. Copy the tunnel's token, enter it on the **Access and domain** card, and apply.
+
+Felis stores the token in the cluster Secret `felis-cloudflared`, deploys the connector `felis-cloudflared` in the cluster, and waits up to 120 seconds for it to connect to Cloudflare. It then makes the felis-api Service reachable only inside the cluster, closing the panel port. When the connector does not become ready, the task fails with `felis-cloudflared did not become ready (NodePort kept open to prevent lockout)` and the panel port stays open.
+
+If the tunnel fails and the panel cannot be opened through its hostname, run `sudo felis setup` on the host and choose **Local only** as the access method: Felis deletes the in-cluster connector and reopens the panel port.
+
+#### Adding Access to the operator console {#cloudflare-access}
+
+When Cloudflare Tunnel is set up in the panel, Felis only establishes the tunnel and creates no Access application. Anyone who can open the operator console hostname then sees the operator console sign-in page, and the **Access and domain** card shows **The admin console does not check Cloudflare Access**. Add an Access application for the operator console hostname in Cloudflare, so that requests pass an identity check before they reach Felis:
+
+1. In Cloudflare Zero Trust → Access → Applications, add a Self-hosted application whose domain is the operator console hostname.
+2. Give the application an Allow policy that admits only the Admins' email addresses or email domain.
+3. Copy the AUD tag from the application overview. Enter it and the team domain (of the form `your-team.cloudflareaccess.com`) under **Access application audience (AUD) tag** and **Access team domain**, enter the tunnel token, and apply the access method again.
+
+With both fields filled in, felis-api also verifies the Access token on operator console requests and rejects any request that the Access application did not admit. Before applying, confirm that the Access application covers the operator console hostname, or Admins cannot reach the operator console. With both fields empty, Access is enforced at Cloudflare's edge only.
+
+#### Using `felis setup` {#cloudflare-setup}
+
+- `felis setup` signs the host in to Cloudflare, creates a tunnel named `felis`, routes both hostnames, creates an Access application for the operator console, writes `/etc/felis/cloudflared.yml` and installs `cloudflared-felis.service`.
 - Once the connector is confirmed serving, Felis restricts the panel port to loopback in the nftables table `felis_edge`. When the connector cannot be confirmed, the port is left open and the task reports `edge origin NOT fenced: ...`; apply the method again once the tunnel is healthy.
 - Retrying after a failure is safe: a retry reuses the tunnel, DNS records and Access application created so far instead of making duplicates.
 

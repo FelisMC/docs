@@ -97,7 +97,7 @@ The Owner can run the host operations of day-to-day running on the operator cons
 - The host service accepts a fixed list of operations and validates every parameter. It offers no general command execution.
 - An operation that interrupts players or the panel asks for confirmation. Restoring a database bundle asks for the bundle's name; rebuilding from the off-site copy asks for the word `REBUILD`.
 - Every task and every download requires a fresh identity confirmation (a passkey or an email code, valid for 5 minutes) and is recorded in the audit log under `platform.host.*`; node operations are recorded under `platform.node.*`.
-- Keys and tokens entered in the panel (bucket keys, the off-site encryption key, the Cloudflare API token) are passed to the executor only. They never appear in the task record, the task log or an API response.
+- Keys and tokens entered in the panel (bucket keys, the off-site encryption key, the Cloudflare Tunnel token) are passed to the executor only. They never appear in the task record, the task log or an API response.
 - The stage, log and result of each task stay readable in the panel; the records are kept in `/var/lib/felis/node-control`. Losing the panel connection does not stop a task. Each operation has its own time limit, from 1 minute (starting the off-site copy) to 12 hours (the host rebuild).
 - While a database restore, a host rebuild, a credential rotation or a domain change runs, the API refuses to start, maintain or migrate servers, as it does during node operations.
 
