@@ -55,6 +55,9 @@ description: 在 Linux 主机上安装 Felis，完成网页初始化并创建首
 | `--dev`、`--version vX.Y.Z` | 最新稳定版本 | 发布通道，见[发布通道](#channels)。也可通过环境变量 `FELIS_CHANNEL` 指定，取值为 `dev` 或版本标签。 |
 | `--worker` | 无 | 在工作节点上安装软件，见[分布式部署](/guide/distributed)。 |
 | `--cli-sha256 <校验和>` | 无 | 与 `--worker` 和 `--version` 一同使用，按控制节点给出的校验和验证 `felis` 命令。 |
+| `--ha` | 无 | 以主控高可用方式全新安装第一台控制节点，见[主控高可用](/guide/distributed#controller-ha)。 |
+| `--join-controller --server <地址> --token-file <文件>` | 无 | 将本机作为又一台控制节点加入高可用集群，见[安装控制节点](/guide/distributed#controller-ha-install)。 |
+| `--peer <地址>` | 无 | 与 `--join-controller` 或 `--worker` 一同使用，可重复。在本机的 firewalld 中放行该控制节点。 |
 | `FELIS_NAMESPACE` | `felis` | 控制面所在的命名空间。 |
 | `INSTALL_K3S_VERSION` | 安装器内置的版本 | 安装的 k3s 版本。更改时须同时以 `FELIS_K3S_INSTALL_SHA256` 提供对应 k3s 安装脚本的校验和。 |
 | `HELM_VERSION` | 安装器内置的版本 | 安装的 Helm 版本。更改时须同时以 `FELIS_HELM_SHA256` 提供对应压缩包的校验和。 |

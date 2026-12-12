@@ -8,7 +8,7 @@ description: 将工作节点接入 Felis 集群，支持停服迁移与故障切
 本页说明如何将单节点的 Felis 扩展为由控制节点与工作节点组成的多机部署，以及停服迁移与故障切换的使用方法。本页面向熟悉 Linux、k3s 与网络配置的运维人员。
 
 ::: warning 实验性功能
-多机部署与故障切换均为实验性功能，尚未完成多机上线验收。启用前请在隔离的测试环境中完成[上线验收](#acceptance)，并做好数据库备份。
+多机部署、故障切换与主控高可用均为实验性功能，尚未完成多机上线验收。启用前请在隔离的测试环境中完成[上线验收](#acceptance)，并做好数据库备份。
 :::
 
 ## 概述 {#overview}
@@ -18,7 +18,7 @@ description: 将工作节点接入 Felis 集群，支持停服迁移与故障切
 - 已停止的服务器可以迁移到其他节点，见[停服迁移](#migrate-server)。
 - 工作节点失联时，其上的世界可按最新的完好备份在其他节点上恢复，由所有者手动发起或自动执行，见[故障切换](#failover)。
 
-控制节点是控制面与公网入口的单点：控制节点失联即控制面整体不可用。
+只有一台控制节点时，它是控制面与公网入口的单点：控制节点失联即控制面整体不可用。需要消除这一单点时，以[主控高可用](#controller-ha)方式全新安装三台或更多控制节点。
 
 ### 架构 {#architecture}
 
@@ -157,6 +157,80 @@ sudo felis node revoke-peer <工作节点地址>
 
 故障切换期间已移走的服务器保持在新节点上。旧世界卷不会被自动清理。
 
+## 主控高可用 {#controller-ha}
+
+主控高可用由三台或更多控制节点共同承担控制面，任一控制节点失联后，控制面在其余控制节点上继续运行：
+
+- k3s 使用内嵌 etcd，集群状态在各控制节点之间复制。etcd 需要过半数控制节点在线，因此三台控制节点可以容忍一台失联。
+- 控制面的数据卷（数据库、镜像仓库、备份、上传内容、下载缓存与世界归档）以及登录空间与正式大厅的世界保存在 Longhorn 卷上，每个卷在三台控制节点上各保留一份副本。
+- 控制节点失联 30 秒后，其上的控制面 Pod 在其他控制节点上重新启动并挂载卷的副本。数据库与挂载数据卷的组件始终运行在同一台控制节点上，因为一个副本卷同一时间只挂载到一个节点。
+- 每台控制节点都运行游戏代理并开放游戏端口 25565；使用 Cloudflare Tunnel 接入时运行两个连接器。玩家域名解析到哪些控制节点由管理员决定，例如为域名配置多条 A 记录或使用外部负载均衡。
+- 工作节点上服务器的世界仍保存在所在节点的本地存储上，按[故障切换](#failover)转移。
+
+主控高可用只能在全新安装时开启。已有的单控制节点安装不能原地转换：先配置[异地副本](/operations/backup#offsite)，再以本节方式安装新的控制节点，并[从异地副本重建](/operations/backup#rebuild)。在已有安装上使用 `--ha` 时，安装器拒绝执行。
+
+### 环境要求 {#controller-ha-requirements}
+
+- 至少三台控制节点，CPU 架构相同，使用固定地址，彼此之间网络延迟低。
+- 控制节点之间开放 6443/tcp（k3s API）、2379-2380/tcp（etcd）、10250/tcp（kubelet）与 8472/udp（VXLAN），只对其他控制节点开放。
+- 每台控制节点的磁盘能容纳全部控制面数据卷的一份副本。按默认容量合计约 90 GiB，Longhorn 另外保留磁盘容量的 30%。
+- 安装器在每台控制节点上安装 iSCSI 启动器（open-iscsi 或 iscsi-initiator-utils）与 Longhorn。Longhorn 的组件只运行在控制节点上，不设为默认存储类，工作节点上的卷继续使用 k3s 的 local-path。
+
+### 安装控制节点 {#controller-ha-install}
+
+1. 在第一台控制节点上执行安装命令，并加上 `--ha`：
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --ha
+   ```
+
+   安装器以内嵌 etcd 启动 k3s，安装 Longhorn，并以多机模式部署 Felis，数据卷使用 Longhorn 存储类 `felis-replicated`。安装完成后按[网页初始化](/guide/deployment#setup-wizard)完成初始化。
+
+2. 通过可信的 SSH 或 SCP，将第一台控制节点上的 k3s 服务器令牌 `/var/lib/rancher/k3s/server/token` 复制到新控制节点上仅 root 可读的文件，例如 `/root/server.token`。服务器令牌授予集群的完全控制权，且不会过期，与工作节点的接入令牌不同。
+
+3. 启用 firewalld 时，在每台已有的控制节点上放行新控制节点的地址：
+
+   ```bash
+   sudo felis node allow-controller <新控制节点地址>
+   ```
+
+4. 在新控制节点上执行安装命令。每台已有的控制节点各写一个 `--peer`，安装器据此在新控制节点的 firewalld 中放行它们；未启用 firewalld 时可省略：
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- \
+     --join-controller --server https://<已有控制节点地址>:6443 --token-file /root/server.token \
+     --peer <已有控制节点地址>
+   ```
+
+   新控制节点带隔离污点注册。安装器在其加入后为其加上控制节点标签与 Longhorn 磁盘标签、解除隔离，并在 firewalld 中放行集群中其他节点的地址。令牌保存在 `/etc/rancher/k3s/felis-server-token` 中，此后可以删除 `/root/server.token`。
+
+5. 重复第 2 至 4 步，直到集群中至少有三台控制节点。
+
+此后在任一控制节点上执行不带参数的安装命令即可升级，安装器检测到内嵌 etcd 后保持高可用设置。
+
+### 在高可用集群中接入工作节点 {#controller-ha-workers}
+
+步骤与[接入工作节点](#add-workers)相同，另有以下两点：
+
+- 在每台控制节点上执行 `sudo felis node allow-peer <工作节点地址>`。
+- 启用 firewalld 时，在工作节点上安装软件时为每台控制节点加一个 `--peer`，使工作节点向所有控制节点开放 8472/udp：
+
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- \
+    --worker --peer <控制节点 1 地址> --peer <控制节点 2 地址> --peer <控制节点 3 地址>
+  ```
+
+### 移除控制节点 {#controller-ha-remove}
+
+永久移除一台控制节点时，先在该节点上停止 k3s，再在其余任一控制节点上删除其节点对象，k3s 随之将其移出 etcd；然后在其余每台控制节点上收回放行：
+
+```bash
+sudo k3s kubectl delete node <节点名称>
+sudo felis node revoke-controller <该控制节点地址>
+```
+
+移除后集群中的控制节点不应少于三台。
+
 ## 隔离与网络要求 {#isolation}
 
 游戏进程以非 root 身份运行，禁止提权，丢弃全部 capabilities，不挂载服务账户令牌，也不使用宿主机命名空间。维护任务只挂载一个世界卷：传输任务只能访问归档服务与 DNS，文件与导出任务另外只能访问 API 的传输接口。归档服务没有数据库配置与 Kubernetes 身份；只有完整的归档原子写入后，控制面才记录成功。
@@ -164,7 +238,7 @@ sudo felis node revoke-peer <工作节点地址>
 网络配置要求：
 
 - 安装器把控制节点与各节点的全部地址写入游戏服务器的出站拒绝列表。加入新节点后，在控制节点上重新运行安装命令，使拒绝列表包含新节点的地址。
-- 6443/tcp 与 8472/udp 只对已知节点开放，使用 `felis node allow-peer` 与 `felis node revoke-peer` 维护。
+- 6443/tcp 与 8472/udp 只对已知节点开放，使用 `felis node allow-peer` 与 `felis node revoke-peer` 维护。主控高可用下，2379-2380/tcp 与 10250/tcp 只对其他控制节点开放，使用 `felis node allow-controller` 与 `felis node revoke-controller` 维护。
 - 节点地址、防火墙或 CNI 配置变更后，先停止服务器并重新批准节点，再运行不可信代码。
 
 相关上游文档：[k3s 跨公网组网](https://docs.k3s.io/networking/distributed-multicloud)、[限时接入令牌](https://docs.k3s.io/cli/token)、[NetworkPolicy 的节点边界](https://kubernetes.io/docs/concepts/services-networking/network-policies/)。
@@ -181,3 +255,4 @@ sudo felis node revoke-peer <工作节点地址>
 - 过期、重放、跨服务器与错误操作的归档令牌均被拒绝。
 - 故障切换：关闭 B 后按面板计划恢复到 C，确认隔离生效、丢失的进度与计划一致、恢复后的自动启动状态正确；B 重新上线后旧 Pod 已停止，重新批准前不承载世界；自动故障切换只在单个节点失联时触发。
 - 世界副本：运行中的服务器按设定间隔生成副本，玩家只感知到存档暂停，副本数量与保留期符合设定。
+- 主控高可用：在三台控制节点上关闭运行数据库的那一台，确认约一分钟内控制面在其他控制节点上恢复，面板、玩家入口与登录空间可用，数据没有丢失；该节点恢复上线后，Longhorn 卷的副本重新同步。

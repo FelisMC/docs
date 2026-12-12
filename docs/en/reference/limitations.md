@@ -25,9 +25,10 @@ Felis provides development snapshots only; no public release assets are publishe
 
 ## Multi-node and high availability {#multi-node}
 
-Multi-node deployment and failover are experimental and have not completed acceptance on multiple real machines. Use them on test hosts only. The specific limits are:
+Multi-node deployment, failover and controller high availability are experimental and have not completed acceptance on multiple real machines. Use them on test hosts only. The specific limits are:
 
-- A cluster install has a single controller and no controller high availability. The controller is a single point of failure for the control plane and the public entry: control operations pause while the controller restarts, and the worlds on the controller cannot be failed over.
+- With a single controller, the controller is a single point of failure for the control plane and the public entry: control operations pause while the controller restarts, and the worlds on the controller cannot be failed over. [Controller high availability](/en/guide/distributed#controller-ha) can only be turned on in a fresh installation; an existing installation is rebuilt from its off-site copy.
+- With controller high availability, each controller's disk holds a replica of every control-plane volume, about 90 GiB at the default sizes.
 - After a failover, the original world volume stays on the lost node's disk and is not cleaned up automatically.
 - The installer does not upgrade k3s on worker nodes.
 

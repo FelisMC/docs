@@ -55,6 +55,9 @@ The install command can be run again. A rerun converges the cluster on the targe
 | `--dev`, `--version vX.Y.Z` | Newest stable release | The release channel; see [Release channels](#channels). The environment variable `FELIS_CHANNEL` sets it too, as `dev` or a release tag. |
 | `--worker` | None | Installs the software of a worker node; see [Distributed deployment](/en/guide/distributed). |
 | `--cli-sha256 <checksum>` | None | Used with `--worker` and `--version`; verifies the `felis` command against the checksum the controller printed. |
+| `--ha` | None | Installs the first controller of a fresh installation with controller high availability; see [Controller high availability](/en/guide/distributed#controller-ha). |
+| `--join-controller --server <address> --token-file <file>` | None | Joins this host to a highly available cluster as another controller; see [Installing the controllers](/en/guide/distributed#controller-ha-install). |
+| `--peer <address>` | None | Used with `--join-controller` or `--worker`, and repeatable. Allows that controller in this host's firewalld. |
 | `FELIS_NAMESPACE` | `felis` | The namespace of the control plane. |
 | `INSTALL_K3S_VERSION` | Built into the installer | The k3s version to install. When you change it, also give the checksum of that version's k3s install script in `FELIS_K3S_INSTALL_SHA256`. |
 | `HELM_VERSION` | Built into the installer | The Helm version to install. When you change it, also give the checksum of that archive in `FELIS_HELM_SHA256`. |

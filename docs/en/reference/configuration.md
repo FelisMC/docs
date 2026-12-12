@@ -18,7 +18,7 @@ Felis configuration has four layers:
 
 ## Installer options {#installer-variables}
 
-The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the release channel, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, and the multi-node values once the cluster has a worker node.
+The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the release channel, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, and the multi-node values once the cluster has a worker node or highly available controllers.
 
 ## Helm values {#helm-values}
 
@@ -46,6 +46,8 @@ The flags and environment variables of the install command are listed under [Ins
 | `networkPolicies.registryNodeCIDRs` | Empty | Node addresses that may pull images from the in-cluster image registry. The installer fills them in once the cluster has a worker node. |
 | `distributed.enabled` | `false` | Turns on multi-node mode, which needs `backups.enabled`. The installer turns it on once the cluster has a worker node; see [Adding worker nodes](/en/guide/distributed#add-workers). |
 | `distributed.controllerNode` | Empty | The name of the controller node. When empty, the node the control-plane Pods run on is used. |
+| `controllerHA.enabled` | `false` | Turns on controller high availability; requires `distributed.enabled` and works only in a fresh installation. The installer turns it on for controllers installed with `--ha`; see [Controller high availability](/en/guide/distributed#controller-ha). |
+| `controllerHA.storageClassName` | `felis-replicated` | The name of the replicated storage class the chart creates on Longhorn, used by the control-plane volumes and the worlds of the login space and the lobby. |
 | `controlPlane.requireControlPlaneNode` | `true` | Pins the control-plane workloads to the controller node. |
 
 To change a value, look up the current chart version first, then change only the values you need with `--reset-then-reuse-values`:
