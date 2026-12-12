@@ -1661,7 +1661,7 @@ A download runs a `felis-export` Job that streams the archive through felis-api 
 | `409 not_stopped`, `409 no_world_volume` | A world export needs a stopped server with a world volume. |
 | `409 backup_corrupt` | The archive no longer matches its recorded checksum. The download is cut off short. |
 | `felis-api answered 410 Gone: this export has expired …` | The download was not opened within 90 seconds of being ready (the tab was closed, or the browser blocked the download). |
-| `felis-api answered 410 Gone: the download ended before the archive did …` | The browser cancelled or lost the connection. |
+| `felis-api answered 410 Gone: the download ended before the archive did …` | The browser cancelled, lost the connection, or took the data too slowly: a single write waited more than 2 minutes, or the total time spent waiting on the browser exceeded 1 minute plus the time the bytes sent so far take at 64 KiB/s. Time spent waiting on the archive source does not count. |
 | `felis-api answered 404 Not Found: no such export` | felis-api restarted since the export began, or the ticket had run out. |
 
 **Diagnosis**

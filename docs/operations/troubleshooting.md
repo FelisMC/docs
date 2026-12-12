@@ -1381,7 +1381,7 @@ felis reaper: evaluated=12 reaped=1 released=0 deleted=0 awaiting_offsite=0 awai
 | `409 not_stopped`、`409 no_world_volume` | 导出世界需要服务器已停止且存在世界卷。 |
 | `409 backup_corrupt` | 归档与记录的校验和不一致，下载会提前中断。 |
 | `felis-api answered 410 Gone: this export has expired …` | 下载就绪后 90 秒内没有被打开（标签页已关闭，或浏览器阻止了下载）。 |
-| `felis-api answered 410 Gone: the download ended before the archive did …` | 浏览器取消了下载或连接中断。 |
+| `felis-api answered 410 Gone: the download ended before the archive did …` | 浏览器取消了下载、连接中断，或浏览器接收过慢：单次写入等待超过 2 分钟，或等待浏览器的累计时间超过 1 分钟加上按 64 KiB/s 传完已发送数据所需的时间。等待归档来源的时间不计入。 |
 | `felis-api answered 404 Not Found: no such export` | 导出开始后 felis-api 已重启，或下载凭证已失效。 |
 
 **排查**
