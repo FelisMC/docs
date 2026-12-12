@@ -20,7 +20,7 @@ What you can do depends on your account role and on who owns the server. In the 
 | Stop, restart, force stop, console, player management, files, scheduled tasks, backups and restore | Server owner, Admin |
 | Give up a server | Server owner, Admin |
 | Delete a server | Admin |
-| Forwarding mode, emergency stop | Owner |
+| Emergency stop | Owner |
 
 Admins see every server on the platform on the **Servers** page, with its owner, online players and autostart policy. Users see the servers they own and the servers they can claim. For the roles, see [Roles](/en/guide/administration#roles).
 
@@ -488,7 +488,7 @@ Manual actions:
 - **Restore this backup**: stops the server (with a 30-second notice to online players) and overwrites the current world with the chosen backup. Tick **Take a safety snapshot of the current world first (recommended)**: the restore starts only once the snapshot succeeds, and nothing is restored if it fails. To undo a restore, restore the **Pre-restore snapshot**; the last 3 pre-restore snapshots are kept.
 - **Download backup**: downloads a `.tar.gz`, checked during transfer against the sha256 recorded at backup time.
 - **Export world**: stop the server first. The current world is packaged as a `.tar.gz` and downloaded automatically; keep the page open, as the server cannot start until the download ends.
-- **Delete backup**: the backup leaves the list at once and can no longer be restored. Its archive is removed at the next reclaim run, and its off-site copy at the next sync.
+- **Delete backup**: the backup leaves the list at once and can no longer be restored. Its archive is removed at the next reclaim run.
 
 A backup that fails read-back verification is marked **Corrupt** and cannot be restored intact. **Recent operations** lists backup, restore and export tasks with the reason for any failure. When the backup store is full, manual backups by server owners are refused.
 
@@ -500,22 +500,27 @@ For retention, live backups and restore points in detail, see [World backups](/e
 
 ## Forwarding mode {#forwarding-mode}
 
-The forwarding mode decides how the game proxy passes the player's identity to a server. The Owner sets it under **Forwarding mode** in the **Network** section of the server's **Settings** tab; the login space and the lobby do not offer it.
+The forwarding mode decides how the game proxy passes the player's identity to a server. The login space and the lobby always use modern forwarding.
 
 | Mode | Use |
 | --- | --- |
 | Modern forwarding | The default. Servers on 1.13 or newer use modern forwarding, signed with the proxy's secret. |
 | Legacy forwarding (BungeeCord) | Older backends behind ViaVersion. |
 
-1. On the server's **Settings** tab, select **Change forwarding** in the **Forwarding mode** row.
-2. Tick or clear **Use legacy forwarding** and select **Save**.
-3. Verify your identity. The proxy applies the change at its next server-list refresh, within 15 seconds.
+The panel does not offer this setting. An operator sets the label `felis.lolicon.best/forwarding` on the server's MinecraftServer resource on the controller host:
+
+```bash
+# Switch to legacy forwarding
+sudo k3s kubectl -n minecraft label minecraftserver <server-name> felis.lolicon.best/forwarding=legacy --overwrite
+# Return to modern forwarding
+sudo k3s kubectl -n minecraft label minecraftserver <server-name> felis.lolicon.best/forwarding-
+```
+
+The game proxy applies the new forwarding mode at its next server-list refresh, within about 15 seconds.
 
 ::: warning
 A legacy-forwarded server trusts any identity that reaches its port. Felis lets only the proxy reach game servers; do not expose the server's port in any other way.
 :::
-
-The change runs through the host node operations service and is recorded in the audit log. The servers named in `FELIS_LEGACY_FORWARDING_SERVERS` at install time (default `legacy18`) always use legacy forwarding.
 
 ## Giving up and deleting servers {#retire}
 

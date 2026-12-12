@@ -183,7 +183,7 @@ When you run a single server, players can go straight to it:
 
 A running main server then accepts authenticated players directly, without the login space or the lobby. Game identity verification and the global blacklist still apply; the setting does not enable offline mode or change authentication sources.
 
-The proxy reads a saved policy within 15 seconds and applies it to new connections; players already online keep the policy they connected with. Turning off **Use lobby server** and saving stops the lobby automatically; an unused login space can be stopped under **Login & lobby**. Running `felis setup` again preserves the desired state of the system servers. The API and the game plugins must be on the same version to use this feature.
+The proxy reads a saved policy within 15 seconds and applies it to new connections; players already online keep the policy they connected with. Turning off **Use lobby server** and saving stops the lobby automatically; an unused login space can be stopped under **Login & lobby**. Upgrading or restarting felis-api updates only the images of the system servers and leaves their desired state unchanged. The API and the game plugins must be on the same version to use this feature.
 
 The **Startup and wake policy** card on the same tab sets the running server limit and the wake cooldown. See [Startup and wake policy](/en/guide/administration#wake-policy).
 

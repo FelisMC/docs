@@ -1,11 +1,11 @@
 ---
 title: Server software
-description: Choosing Paper, Purpur, Fabric, Quilt, Forge, NeoForge, vanilla or a custom jar as a server's core, with versions, Java, identity forwarding, the download cache and version changes.
+description: Choosing Paper, Purpur, Fabric, Quilt, Forge, NeoForge, vanilla or a custom jar as a server's core, with versions, Java, identity forwarding, file downloads and version changes.
 ---
 
 # Server software {#software}
 
-This page describes the server software a server can run: the available cores and versions, the Java runtime, player identity forwarding, how files are downloaded and cached, and how to change versions or use a custom jar. It is for server owners and administrators.
+This page describes the server software a server can run: the available cores and versions, the Java runtime, player identity forwarding, how files are downloaded, and how to change versions or use a custom jar. It is for server owners and administrators.
 
 ## How it works {#how-it-works}
 
@@ -65,13 +65,9 @@ The forwarding components the platform installs live in the `mods` directory wit
 Forge 1.13 to 1.20.1 modded clients switching servers inside the proxy need the proxy-side Ambassador plugin, which the Felis proxy does not install. Players joining a running server directly through its subdomain are not affected; after a server wakes from sleep, modded clients may need to reconnect.
 :::
 
-## Downloads and caching {#downloads}
+## Downloads {#downloads}
 
-Files a server installs are fetched through the in-cluster download cache. The cache keeps each file by its hash, so a version is downloaded from its official source once, and other servers using it read it from the cache.
-
-- The cache downloads only from the official download sites (Mojang, PaperMC, PurpurMC, FabricMC, QuiltMC, MinecraftForge, NeoForged, Modrinth and Maven Central), and keeps only content matching the requested hash.
-- When the cache is unavailable, a server downloads from the official source directly, checking the same hashes.
-- The cache lives on the `felis-artifacts` volume in the control namespace, which requests 10Gi by default; beyond 90% of it the least recently used files are deleted, see [Volume sizes](/en/operations/storage#volume-sizes).
+A server installing its server software downloads the files it needs directly from the official download sites (Mojang, PaperMC, PurpurMC, FabricMC, QuiltMC, MinecraftForge, NeoForged, Modrinth and Maven Central) and checks the hash of every file. Each server downloads on its own, so game servers need access to the public internet; see [Network isolation](/en/reference/architecture#network-isolation).
 
 Versions 1.7 to 1.18 are affected by Log4Shell (CVE-2021-44228). Vanilla, Fabric and Quilt servers start the way Mojang's advisory describes: 1.17 and 1.18 add `-Dlog4j2.formatMsgNoLookups=true`, and 1.12 to 1.16.5 and 1.7 to 1.11.2 use the logging configuration Mojang published. The latest Paper, Purpur and Forge builds are fixed; use the recommended build.
 

@@ -24,11 +24,11 @@ features:
     link: /guide/servers#power
     linkText: 启动与休眠
   - title: Web 控制面板
-    details: 在浏览器中管理控制台、白名单、封禁、LuckPerms 权限、文件与计划任务；所有者在面板中完成平台设置与主机运维。
+    details: 在浏览器中管理控制台、白名单、封禁、LuckPerms 权限、文件与计划任务；所有者在面板中完成平台设置与日常运维。
     link: /guide/servers
     linkText: 管理服务器
   - title: 备份与恢复
-    details: 手动备份、不停服备份与每日恢复点，支持下载与导出世界；控制面数据库每日备份，可选异地副本与整机重建。
+    details: 手动备份、不停服备份与每日恢复点，支持下载与导出世界；控制面数据库每日备份。
     link: /operations/backup#world-backups
     linkText: 备份与恢复
   - title: 玩家接入
@@ -40,9 +40,9 @@ features:
     link: /guide/administration#roles
     linkText: 平台管理
   - title: 多机部署（实验性）
-    details: 主控节点统一调度多台工作节点，支持停服迁移、故障切换与主控高可用。
+    details: 控制节点统一调度多台工作节点，支持停服迁移与故障切换。
     link: /guide/distributed#overview
-    linkText: 多机部署与高可用
+    linkText: 多机部署
 ---
 
 ## 概览 {#overview}

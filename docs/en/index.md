@@ -24,11 +24,11 @@ features:
     link: /en/guide/servers#power
     linkText: Start and sleep
   - title: Web panel
-    details: Manage the console, whitelist, bans, LuckPerms permissions, files and scheduled tasks in the browser; the Owner handles platform settings and host operations in the panel.
+    details: Manage the console, whitelist, bans, LuckPerms permissions, files and scheduled tasks in the browser; the Owner handles platform settings and day-to-day operations in the panel.
     link: /en/guide/servers
     linkText: Managing servers
   - title: Backup and restore
-    details: Manual backups, live backups and daily restore points, with backup downloads and world exports; the control-plane database is backed up daily, with an optional off-site copy and whole-host rebuild.
+    details: Manual backups, live backups and daily restore points, with backup downloads and world exports; the control-plane database is backed up daily.
     link: /en/operations/backup#world-backups
     linkText: Backup and restore
   - title: Player access
@@ -40,9 +40,9 @@ features:
     link: /en/guide/administration#roles
     linkText: Platform administration
   - title: Multi-node (experimental)
-    details: A controller node directs several worker nodes, with stopped-server migration, failover and controller high availability.
+    details: A controller node directs several worker nodes, with stopped-server migration and failover.
     link: /en/guide/distributed#overview
-    linkText: Multi-node and high availability
+    linkText: Multi-node deployment
 ---
 
 ## Overview {#overview}

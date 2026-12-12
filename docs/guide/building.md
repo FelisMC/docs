@@ -39,7 +39,7 @@ go build -o felis ./cmd/felis
 go build -trimpath -ldflags "-s -w -X main.version=v0.0.0-dev" -o felis ./cmd/felis
 ```
 
-安装器写入的版本号格式为：发布版使用标签（如 `v1.2.3`）；`dev` 通道使用 `<最新标签>+g<短提交号>`；指定 `FELIS_REF` 时使用 `v0.0.0+g<短提交号>`。
+发布的镜像中，版本号为：发布版使用标签（如 `v1.2.3`）；`main` 分支的构建使用 `dev-<8 位提交号>`。
 
 **交叉编译**：发布构建是静态链接、不依赖 CGO 的 Linux 二进制。在其他平台上为 Linux 构建：
 
@@ -47,7 +47,7 @@ go build -trimpath -ldflags "-s -w -X main.version=v0.0.0-dev" -o felis ./cmd/fe
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o felis-linux-arm64 ./cmd/felis
 ```
 
-**包含面板的完整二进制**：构建控制面镜像（见[镜像](#images)），再把二进制复制出来。从源码安装时，安装器也以这种方式取得主机上的 `felis`：
+**包含面板的完整二进制**：构建控制面镜像（见[镜像](#images)），再把二进制复制出来：
 
 ```bash
 docker build --build-arg FELIS_VERSION=v0.0.0-dev -t felis:custom .
@@ -96,13 +96,13 @@ docker build -f deploy/paper/Dockerfile \
   -t felis-paper:demo .
 ```
 
-**发布资产**：`deploy/build-release-artifacts.sh` 构建一个发布版安装所需的全部文件，包括各架构的 `felis` 二进制（含面板）、控制面镜像包、游戏镜像包（登录空间、大厅、Paper）、基础镜像包（镜像仓库与 PostgreSQL）、镜像清单、`felis-velocity.jar` 和 `SHA256SUMS`：
+**发布资产**：`deploy/build-release-artifacts.sh` 构建发布版附带的文件：各架构的 `felis` 二进制（含面板）、`felis-velocity.jar`、`THIRD_PARTY_NOTICES.md`、GPL 组件的源码包 `felis-gpl-sources.tar.gz` 和 `SHA256SUMS`。输出目录须为空：
 
 ```bash
 deploy/build-release-artifacts.sh v0.0.0-dev /tmp/felis-assets
 ```
 
-默认构建 `amd64` 和 `arm64`，可用 `FELIS_RELEASE_ARCHES` 指定架构。该脚本需要支持 buildx 的 Docker，构建非本机架构时还需要 binfmt 与 QEMU；不需要 Go。生成的目录可通过 `FELIS_ARTIFACT_DIR` 安装，见[从预下载资产安装](/guide/deployment#offline-install)。
+默认构建 `amd64` 和 `arm64`，可用 `FELIS_RELEASE_ARCHES` 指定架构，其中须包含构建机自身的架构。该脚本需要支持 buildx 的 Docker，构建非本机架构时还需要 binfmt 与 QEMU；不需要 Go。控制面与游戏镜像以及 Helm chart 由 GitHub Actions 构建并发布到 `ghcr.io`。
 
 插件的构建方法见[服务端插件](/reference/plugins#building)。
 
@@ -132,14 +132,14 @@ FELIS_TEST_PG_EXEC='docker exec -i <container>' FELIS_TEST_PG_URL='…' \
   go test -tags pgint ./internal/pgint/
 ```
 
-**Shell 脚本**：
+**Shell 脚本**：检查语法，并使用 shellcheck 0.11.0 检查警告：
 
 ```bash
-sh deploy/bootstrap_test.sh
-sh deploy/uninstall_test.sh
-bash deploy/e2e_release_test.sh
-bash deploy/e2e_upstream_test.sh
+for f in $(git ls-files '*.sh'); do bash -n "$f"; done
+shellcheck -S warning $(git ls-files '*.sh')
 ```
+
+端到端测试在 GitHub Actions 的 `e2e` 工作流中运行：在全新的 k3s 上部署 Helm chart，检查玩家进服、服务器的创建与删除和准入策略，以及 Felis-nano 的 Compose 部署。它需要可以安装 k3s 的全新主机，不适合在开发机上运行。
 
 **告警规则**：使用 Prometheus 的 `promtool`：
 

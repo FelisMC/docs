@@ -5,7 +5,7 @@ description: Login control for a Velocity network you run yourself, with multipl
 
 # Felis-nano {#nano}
 
-Felis-nano is the minimal form of Felis and handles login control only. The operator keeps managing the servers, the routing and the proxy configuration; Felis-nano provides login through multiple authentication sources, the account system and the management panel. It suits an existing Velocity network that adopts Felis's authentication sources and account management without moving its servers.
+Felis-nano is the minimal form of Felis and handles login control only. The operator keeps managing the servers, the routing and the proxy configuration; Felis-nano provides login through multiple authentication sources, the account system and the management panel. It suits an existing Velocity network that adopts Felis's authentication sources and account management without moving its servers. Felis-nano is deployed with Docker Compose and needs no k3s.
 
 ## Scope {#scope}
 
@@ -20,65 +20,116 @@ Felis-nano does not include server management, the lobby and login space, backup
 
 ## Components {#components}
 
-| Component | Description |
+The deployment file is [`deploy/nano/docker-compose.yml`](https://github.com/FelisMC/Felis/blob/main/deploy/nano/docker-compose.yml) in the repository, with three services:
+
+| Service | Description |
 | --- | --- |
-| `felis-nano.service` | Runs as the system user `felis-nano`. The internal port (default `127.0.0.1:8081`, HTTP) serves the `hasJoined` endpoint and the proxy plugin's API; the panel port (default `8443`, HTTPS) serves the panel. |
-| PostgreSQL | PostgreSQL 13 or later on the host. The database and the role are both `felis` and accept local connections only. |
-| Proxy plugin | `felis-velocity.jar` on the operator's Velocity, running with `mode=nano`. |
+| `postgres` | PostgreSQL 18. The database and the role are both `felis`; the data is kept in the Docker volume `felis-nano-pg` and is reachable only inside the Compose network. |
+| `migrate` | Runs the database migrations at every start, then exits. |
+| `felis-nano` | Starts once the migrations succeed. The internal port 8081 (HTTP) serves the `hasJoined` endpoint and the proxy plugin's API and is bound to `127.0.0.1` on the host; the panel port 8443 (HTTPS) serves the panel. |
+
+The container runs as UID 65532 and mounts `felis.toml` and the `certs/` directory from the deployment directory. The operator's Velocity also needs the proxy plugin `felis-velocity.jar`, running with `mode=nano`.
 
 ## Requirements {#requirements}
 
-- A Linux host with systemd, on the distributions the full installation supports; see [Requirements](/en/guide/requirements). Felis-nano has no memory minimum.
-- Where the distribution ships a PostgreSQL older than 13 (for example Ubuntu 20.04), install 13 or later from the PostgreSQL project's repository first. On RHEL-family distributions the installer enables the newest PostgreSQL module stream.
+- A Linux host with Docker Engine and Compose v2, on x86_64 or aarch64. Felis-nano has no memory minimum.
 - The Velocity proxy runs with `online-mode` enabled.
 - The proxy's host can reach Felis-nano's internal port.
+- A TLS certificate covering the panel hostnames `console.<root domain>` and `op.console.<root domain>`. Without a trusted certificate, a self-signed one can be used at first; see [Owner setup](#owner).
 
 ## Installation {#install}
 
-Run the installer (development channel):
+1. Create the deployment directory and download the deployment file:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/bootstrap.sh | sudo FELIS_VERSION_BOOTSTRAP=dev FELIS_INSTALL_MODE=nano bash
-```
+   ```bash
+   sudo mkdir -p /opt/felis-nano/certs && cd /opt/felis-nano
+   sudo curl -fsSLO https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/nano/docker-compose.yml
+   ```
 
-The installer performs these steps:
+2. Create `.env` in the deployment directory with the following variables. Compose reads the file at start; its mode should be `0600`:
 
-1. Installs PostgreSQL and creates the database and the role.
-2. Writes `/etc/felis/felis.toml` and generates a self-signed certificate for the panel.
-3. Runs the database migrations.
-4. Prepares the proxy plugin and its settings in `/etc/felis/nano-proxy/`. The development channel builds the Felis binary and the plugin on the host; Docker is installed and started for the build and stopped afterwards, and the build uses about 1 GiB of additional memory.
-5. Installs and starts `felis-nano.service` and opens the panel port.
-6. Creates the Owner account and prints a one-time setup link.
+   ```bash
+   FELIS_TAG=latest
+   FELIS_DB_PASSWORD=<random string>
+   FELIS_SERVICE_TOKEN=<random string>
+   FELIS_FACTOR_KEY=<random string of at least 32 characters>
+   ```
 
-The installer can be run again. A rerun keeps the generated secrets (`/etc/felis/nano.env`), the root domain and the port settings.
+   Random strings can be generated with `openssl rand -hex 32`. See [Deployment variables](#variables) for what each variable means.
 
-### Installer variables {#variables}
+3. Create `felis.toml`. The password in the database URL is the same as `FELIS_DB_PASSWORD`, and the hostname is `postgres`:
 
-| Variable | Default | Description |
+   ```toml
+   [server]
+   root_domain = "mc.example.com"
+
+   [database]
+   url = "postgres://felis:<FELIS_DB_PASSWORD>@postgres:5432/felis?sslmode=disable"
+   ```
+
+   See [Configuration file](#configuration) for the other optional sections.
+
+4. Put the panel certificate and private key in `certs/tls.crt` and `certs/tls.key`. The certificate must cover `console.<root domain>` and `op.console.<root domain>`.
+
+5. Give the files holding secrets to the container user:
+
+   ```bash
+   sudo chown 65532:65532 felis.toml certs/tls.key
+   sudo chmod 600 felis.toml certs/tls.key .env
+   ```
+
+6. Start the services:
+
+   ```bash
+   sudo docker compose up -d
+   ```
+
+   `felis-nano` starts once `migrate` has finished the migrations. Check the state with `sudo docker compose ps -a` and `sudo docker compose logs felis-nano`.
+
+7. Get the Owner's setup link; see [Owner setup](#owner).
+
+### Deployment variables {#variables}
+
+| Variable | Description |
+| --- | --- |
+| `FELIS_TAG` | Tag of the image `ghcr.io/felismc/felis`. `latest` is the newest release and `dev` the development channel. Production deployments should pin a specific version tag or digest. |
+| `FELIS_DB_PASSWORD` | Password of the `felis` role in PostgreSQL, also written into the database URL in `felis.toml`. |
+| `FELIS_SERVICE_TOKEN` | Token the proxy plugin uses for the internal API; the same as `service-token` in the plugin settings. When unset, calls from commands such as `/link` and `/felis web` are refused. |
+| `FELIS_FACTOR_KEY` | Key that encrypts account verification factors, at least 32 characters. Do not change it once set. |
+
+### Ports {#ports}
+
+| Port | Default binding | Purpose |
 | --- | --- | --- |
-| `FELIS_INSTALL_MODE` | Interactive prompt | Set to `nano`. |
-| `FELIS_ROOT_DOMAIN` | `<host address>.nip.io`, or `<public address>.nip.io` on a cloud host ([Public address](/en/guide/requirements#public-address)) | Root domain. The player panel is `console.<root domain>` and the operator console `op.console.<root domain>`. |
-| `FELIS_NANO_LISTEN` | `127.0.0.1:8081` | Listen address of the internal port. Set a private-network address when the proxy runs on another host. |
-| `FELIS_NANO_PROXY_CIDR` | — | The proxy allowed to reach the internal port, as an address with a prefix length (for example `10.0.0.7/32`). |
-| `FELIS_NANO_PANEL_PORT` | `8443` | HTTPS port of the panel. |
-| `FELIS_NANO_PUBLIC_PORT` | The panel port | Port in the panel's public address. Set `443` when a reverse proxy serves the panel on port 443. |
+| 8081/tcp | `127.0.0.1` | The `hasJoined` endpoint and the proxy plugin's API (HTTP) |
+| 8443/tcp | All addresses | The panel (HTTPS) |
 
 ::: warning
-The `hasJoined` endpoint takes no token. Open the internal port to the proxy alone: when it listens on a non-loopback address, also set `FELIS_NANO_PROXY_CIDR`, and the host firewall opens the port to that source only.
+The `hasJoined` endpoint takes no token, so open the internal port to the proxy alone. When the proxy runs on another host, change `127.0.0.1:8081:8081` in `docker-compose.yml` to the host's private address, for example `10.0.0.5:8081:8081`, and allow only the proxy's address to reach that port in the firewall.
 :::
 
 ## Connecting the proxy {#proxy}
 
-1. Copy `/etc/felis/nano-proxy/felis-velocity.jar` into Velocity's `plugins/` directory.
-2. Copy `/etc/felis/nano-proxy/felis-link.properties` to `plugins/felis-link/felis-link.properties`. The file holds the service token; make it readable by the proxy's user only.
+1. Download `felis-velocity.jar` of the same version as the image from [GitHub Releases](https://github.com/FelisMC/Felis/releases) and copy it into Velocity's `plugins/` directory.
+2. Create `plugins/felis-link/felis-link.properties` with mode `0600`, readable by the proxy's user only:
+
+   ```properties
+   mode=nano
+   api-base-url=http://127.0.0.1:8081
+   service-token=<FELIS_SERVICE_TOKEN>
+   panel-hostname=console.mc.example.com
+   admin-hostname=op.console.mc.example.com
+   panel-port=8443
+   ```
+
 3. Add this JVM option to the proxy's start command, between `java` and `-jar`:
 
    ```text
    -Dmojang.sessionserver=http://127.0.0.1:8081/session/minecraft/hasJoined
    ```
 
-   When the internal port is on another host, use the address of `FELIS_NANO_LISTEN`.
-4. Make sure `velocity.toml` has `online-mode = true`, then restart the proxy.
+   When the internal port is on another host, replace both addresses with the private address of the Felis-nano host.
+4. Make sure `velocity.toml` has `online-mode = true`, then restart the proxy. The line `Felis-nano: sign-in only` in the proxy's log shows that the plugin runs in Felis-nano mode.
 
 Plugin settings:
 
@@ -86,30 +137,31 @@ Plugin settings:
 | --- | --- |
 | `mode` | Always `nano`. The plugin registers the login commands only; servers and routing follow the proxy's own configuration. |
 | `api-base-url` | Address of Felis-nano's internal port. |
-| `service-token` | Token the plugin uses for the internal API; matches `FELIS_SERVICE_TOKEN` in `/etc/felis/nano.env`. |
-| `panel-hostname`, `admin-hostname` | Panel addresses shown in in-game messages, with the port unless it is 443. |
+| `service-token` | The same as `FELIS_SERVICE_TOKEN`. |
+| `panel-hostname`, `admin-hostname` | Panel hostnames shown in in-game messages. |
+| `panel-port` | Public port of the panel. Set `443` when a reverse proxy serves the panel on port 443. |
 
 Players of a third-party authentication source start their client through [authlib-injector](https://github.com/yushijinhun/authlib-injector), pointed at that source's site. Authentication sources are added on the panel's **Authentication sources** page; see [Authentication sources](/en/guide/players#auth-sources).
 
 ## Owner setup {#owner}
 
-The installer ends with a setup link that is valid for 30 minutes. When `/etc/felis/felis.toml` has an `[smtp]` section, the setup page sends a code to the email address the Owner enters, and verifying it completes setup; a passkey can be added later on the **Account** page. Without mail delivery, the setup page records an email address and then creates a passkey. Browsers create passkeys only under a trusted certificate, so use one of the following:
-
-- Add an `[smtp]` section to `/etc/felis/felis.toml`, run `sudo systemctl restart felis-nano`, then open the setup page again and complete setup with an email code.
-- Write a trusted certificate and key to `/etc/felis/panel-tls.crt` and `/etc/felis/panel-tls.key`, then run `sudo systemctl restart felis-nano`. The certificate must cover both panel hostnames.
-- Serve the panel through a reverse proxy on port 443; see [Reverse proxy](#reverse-proxy).
-
-When the link has expired, run the following command for a new one. Append `-public-port <port>` when the public port is not 8443:
+Run the following command for the setup link, which is valid for 30 minutes. Append `-public-port <port>` when the panel's public port is not 8443:
 
 ```bash
-sudo felis nano setup
+sudo docker compose exec -u 0 felis-nano felis nano setup
 ```
 
 Once the Owner has completed setup, the command prints only the sign-in address.
 
+When `felis.toml` has an `[smtp]` section, the setup page sends a code to the email address the Owner enters, and verifying it completes setup; a passkey can be added later on the **Account** page. Without mail delivery, the setup page records an email address and then creates a passkey. Browsers create passkeys only under a trusted certificate, so with a self-signed certificate use one of the following:
+
+- Add an `[smtp]` section to `felis.toml`, run `sudo docker compose restart felis-nano`, then open the setup page again and complete setup with an email code.
+- Replace the certificate in `certs/` with a trusted one, then run `sudo docker compose restart felis-nano`.
+- Serve the panel through a reverse proxy on port 443; see [Reverse proxy](#reverse-proxy).
+
 ## Reverse proxy {#reverse-proxy}
 
-1. Configure the reverse proxy with the upstream `https://127.0.0.1:8443`. That port uses a self-signed certificate, so the reverse proxy skips upstream TLS verification; it also forwards the original `Host` header. A Caddy example:
+1. Configure the reverse proxy with the upstream `https://127.0.0.1:8443`. With a self-signed certificate, the reverse proxy skips upstream TLS verification; it also forwards the original `Host` header. A Caddy example:
 
    ```text
    op.console.mc.example.com, console.mc.example.com {
@@ -120,38 +172,62 @@ Once the Owner has completed setup, the command prints only the sign-in address.
    }
    ```
 
-2. Add to `/etc/felis/felis.toml`:
+2. Add the following to `felis.toml`. Requests from the reverse proxy reach the container through the Docker bridge, so `trusted_proxies` must include the Docker bridge's range:
 
    ```toml
    [auth]
    client_ip_header = "X-Forwarded-For"
+   trusted_proxies = ["172.16.0.0/12"]
    ```
 
-3. Run the installer again with `FELIS_NANO_PUBLIC_PORT=443`. The installer updates the addresses in panel links and the setup link, regenerates `/etc/felis/nano-proxy/felis-link.properties`, and closes the panel port in the host firewall so that only the reverse proxy on this host reaches it.
-4. Copy the new `felis-link.properties` to the proxy, then restart the proxy.
-
-When the reverse proxy runs on another host, allow that host to reach the panel port in the firewall.
+3. In `docker-compose.yml`, append `"--public-port"` and `"443"` to the end of the `command` of `felis-nano`, and change the port mapping `8443:8443` to `127.0.0.1:8443:8443` so that only the reverse proxy on this host reaches the panel port.
+4. Run `sudo docker compose up -d` to apply the changes.
+5. Change `panel-port` in the proxy plugin's settings to `443`, then restart the proxy.
 
 ## Configuration file {#configuration}
 
-`/etc/felis/felis.toml` has mode `0640` and group `felis-nano`. After editing it, run `sudo systemctl restart felis-nano`.
+`felis.toml` is mounted read-only into the container. After editing it, run `sudo docker compose restart felis-nano`.
 
 | Section | Description |
 | --- | --- |
-| `[server]` | `root_domain`: the root domain. |
-| `[database]` | `url`: the PostgreSQL connection URL, written by the installer. |
-| `[auth]` | Optional. `panel_hostname`, `admin_hostname` and `client_ip_header`, as on the full platform; see the [Configuration reference](/en/reference/configuration). |
+| `[server]` | `root_domain`: the root domain. The player panel is `console.<root domain>` and the operator console `op.console.<root domain>`. |
+| `[database]` | `url`: the PostgreSQL connection URL. |
+| `[auth]` | Optional. `panel_hostname`, `admin_hostname`, `client_ip_header` and `trusted_proxies`, as on the full platform; see the [Configuration reference](/en/reference/configuration#auth). |
 | `[smtp]` | Optional. Mail delivery can also be configured in the panel under **Platform settings → Mail delivery**. |
 | `[[auth_source]]` | Optional. The initial list of authentication sources; once the Owner saves a list in the panel, the panel's list applies. |
 
 ## Upgrading {#upgrade}
 
-Run the installer again to upgrade Felis-nano. The installer runs the database migrations before starting the new version, and backs up the database first when migrations are pending. `felis update` does not apply to Felis-nano.
+1. Back up the database:
 
-Earlier versions of Felis-nano used no database and read only the `[[auth_source]]` entries in `felis.toml`. On such a host, a rerun of the installer keeps the existing authentication sources and adds the `[server]` and `[database]` sections. The sources' `tag` values stay the same, and so do the players' UUIDs.
+   ```bash
+   sudo docker compose exec -T postgres pg_dump -U felis -Fc felis > felis-nano-$(date +%F).dump
+   ```
+
+2. Change `FELIS_TAG` in `.env` to the new version, then pull the images and start again:
+
+   ```bash
+   sudo docker compose pull
+   sudo docker compose up -d
+   ```
+
+   `migrate` runs the database migrations before the new version starts.
+3. Replace `felis-velocity.jar` on the proxy with the plugin of the same version, then restart the proxy.
+
+To restore the database from a backup:
+
+```bash
+sudo docker compose stop felis-nano
+sudo docker compose exec -T postgres pg_restore -U felis -d felis --clean --if-exists < felis-nano-<date>.dump
+sudo docker compose start felis-nano
+```
 
 ## Uninstalling {#uninstall}
 
-Felis-nano uses the same uninstall script as the full platform; see [Uninstall and reinstall](/en/operations/uninstall). By default `/etc/felis` and the database are kept; `--purge` also drops the database and the role.
+Run the following command in the deployment directory to stop and remove the containers; the database volume is kept:
 
-Uninstall Felis-nano before installing the full platform on the same host; the installer stops when it finds Felis-nano.
+```bash
+sudo docker compose down
+```
+
+With `-v`, the database volume `felis-nano-pg` is removed as well, together with every account and setting. Remove `.env`, `felis.toml` and the certificates in the deployment directory by hand.

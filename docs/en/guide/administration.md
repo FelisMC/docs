@@ -30,7 +30,7 @@ A staff account that has a passkey must sign in with it. A staff account without
 
 An operator sign-in request works like this: on the operator console, select **Operator sign-in**, enter your email address and select **Request operator sign-in**. A code is emailed to you, and an online Admin or Owner with a linked game identity must approve the request in game with `/felis web op approve <code>`. Once it is approved, enter the code from the email to sign in.
 
-Operator sessions end after 30 minutes of inactivity. Sensitive operations (for example saving platform settings, running host tasks or downloading a support bundle) require identity verification with a registered passkey or a verified email address; a verification stays valid for 5 minutes, and an operator account that signs in again counts as verified for 5 minutes. Without a mail relay, no code can be sent. See [Mail delivery](#mail-relay).
+Operator sessions end after 30 minutes of inactivity. Sensitive operations (for example saving platform settings or running platform tasks) require identity verification with a registered passkey or a verified email address; a verification stays valid for 5 minutes, and an operator account that signs in again counts as verified for 5 minutes. Without a mail relay, no code can be sent. See [Mail delivery](#mail-relay).
 
 ## Platform resources on the dashboard {#dashboard-overview}
 
@@ -180,8 +180,8 @@ Under **Platform → Platform settings**, the Owner manages platform-wide settin
 | --- | --- |
 | Player entry | Player entry policy (see [Player entry policy](/en/guide/players#entry-policy)), Startup and wake policy, Default interface language |
 | Notifications and retention | Mail delivery, Monitoring heartbeat, Backup and audit retention |
-| Access and security | Access and domain, Upload storage, Credential rotation, API keys, Game proxy, System server completion |
-| Distributed | Distributed deployment, Node operations, Execution nodes, Failover (see [Multi-node and high availability](/en/guide/distributed#overview)) |
+| Access and security | Access and domain, Upload storage, API keys, System server completion |
+| Distributed | Execution nodes, Failover (see [Multi-node deployment](/en/guide/distributed#node-operations)) |
 | Branding | Panel name, Logo, Sign-in background image, Sign-in notice, Show “Powered by Felis” (see [Branding](#branding)) |
 
 Saving a setting (except the default interface language) requires identity verification and is made against the current revision; if someone changed the same setting in the meantime, the save is refused and you reload before editing again. Settings saved in the panel take precedence over the install-time settings. See [Panel settings precedence](/en/reference/configuration#panel-settings-precedence).
@@ -213,13 +213,13 @@ Mail delivery sends sign-in codes, identity confirmations, alerts and [server ev
 | Hourly mail cap | `0` uses the default cap of 120 messages per hour. Keep it at or below your provider's limit. |
 | Require an encrypted connection | When on, mail is refused if the server does not offer STARTTLS. Turn it off only for a server reached over a trusted internal network. |
 
-**Check and save** first sends a self-test message to the sender address and saves only once it is delivered. **Send test message** checks the configuration at any time. The saved settings override those written by `felis setup` at install time and apply at once to the API, the watchdog, idle cleanup and break-glass sign-in, without a restart. **Revert to install-time settings** returns to the installation configuration; if none was configured then, sign-in codes cannot be mailed. For mail problems, see [Mail relay](/en/operations/monitoring#mail-relay).
+**Check and save** first sends a self-test message to the sender address and saves only once it is delivered. **Send test message** checks the configuration at any time. The saved settings override `[smtp]` in `felis.toml` and apply at once to the API, the watchdog, idle cleanup and break-glass sign-in, without a restart. **Revert to install-time settings** returns to the installation configuration; if none was configured then, sign-in codes cannot be mailed. For mail problems, see [Mail relay](/en/operations/monitoring#mail-relay).
 
 ### Monitoring heartbeat {#heartbeat}
 
-Under **Notifications and retention → Monitoring heartbeat**, enter the heartbeat URL of an external monitoring service such as Healthchecks.io. The watchdog runs every two minutes and pings the URL on every run; when the pings stop, for example because the host is down or the watchdog itself failed, the service alerts you.
+Under **Notifications and retention → Monitoring heartbeat**, enter the heartbeat URL of an external monitoring service such as Healthchecks.io. The watchdog runs every 5 minutes and pings the URL on every run; when the pings stop, for example because the host is down or the watchdog itself failed, the service alerts you.
 
-The URL must start with `http://` or `https://`. Its path is the check's key, so only the scheme and host are shown once saved. A URL set in the panel takes precedence over the one the installer wrote on the host. After **Remove heartbeat URL**, the watchdog stops pinging it and the monitoring service alerts on the missing pings; pause the check at the service as well. See [External heartbeat](/en/operations/monitoring#heartbeat).
+The URL must start with `http://` or `https://`. Its path is the check's key, so only the scheme and host are shown once saved. After **Remove heartbeat URL**, the watchdog stops pinging it and the monitoring service alerts on the missing pings; pause the check at the service as well. See [External heartbeat](/en/operations/monitoring#heartbeat).
 
 ### Backup and audit retention {#retention}
 
@@ -241,17 +241,15 @@ After **Save retention settings**, felis-api applies the new values at once, and
 
 ### Access and security {#access-security}
 
-The operations on the **Access and security** tab, apart from **API keys**, are run as root by the node operations service on the host. One task runs at a time, and each requires identity verification and is recorded in the audit log:
+The operations on the **Access and security** tab, apart from **API keys**, run as platform tasks in felis-api. One task runs at a time, and each requires identity verification and is recorded in the audit log:
 
 | Card | Purpose | Details |
 | --- | --- | --- |
 | Access and domain | Switch between direct access, your own reverse proxy and Cloudflare Tunnel; check and change the root domain | [Access methods](/en/operations/access#access-methods), [Changing the root domain](/en/operations/access#change-domain) |
 | Upload storage | Change where submission uploads are stored | [Upload storage](/en/operations/storage#upload-storage) |
-| Credential rotation | Replace a generated credential and restart what uses it | [Rotating credentials](/en/operations/access#rotate-credentials) |
-| Game proxy | Set Velocity's memory ceiling, 256M to 64G; the default 1G suits about 100 concurrent players. Applying it restarts the proxy and disconnects every player | [Sizing](/en/guide/requirements#sizing) |
-| System server completion | Add settings that newer releases introduced to servers created earlier, optionally enabling RCON on older user servers | [felis converge](/en/reference/cli#converge) |
+| System server completion | Restore the login space and the lobby, give user servers without an idle setting the default idle stop, and optionally enable RCON on user servers that lack it | [Platform tasks](/en/reference/architecture#platform-tasks) |
 
-For the task rules and the full list of operations, see [Running the host from the panel](/en/operations/#panel-host-operations).
+For the task rules and the full list of operations, see [Operations run from the panel](/en/operations/#panel-host-operations). The game proxy's memory ceiling is set with the Helm value `velocity.xmx`; see [Proxy memory](/en/guide/requirements#proxy-heap).
 
 ### API keys {#api-keys}
 
@@ -285,7 +283,7 @@ Felis records administrative and sensitive actions in the audit log. Each record
 - Servers: creation (`server.create`), assignment (`server.assign`), backups (`backup.create`, `backup.scheduled`), backup deletion (`backup.delete`), backup downloads and world exports (`backup.export`, `world.export`).
 - Files: `file.write`, `file.mkdir`, `file.delete`, `file.rename`, `file.upload`, `file.unzip`, `file.download`.
 - Scheduled tasks: `schedule.create`, `schedule.update`, `schedule.delete`, `schedule.run_now`, and `schedule.run` after every finished run.
-- Platform: changes to platform settings (`platform.*`, such as `platform.entry_policy` and `platform.archive_policy`), host tasks (`platform.host.*`) and node operations (`platform.node.*`).
+- Platform: changes to platform settings (`platform.*`, such as `platform.entry_policy` and `platform.archive_policy`), platform tasks (`platform.host.*`) and node operations (`platform.node.*`).
 - Sign-in: every refused sign-in is recorded as `auth.<door>.failed`, with the cause in the payload's `reason`; throttled requests are recorded as `auth.rate_limited`. These records carry the account ID, client address and user agent.
 
 ### Browsing in the panel {#audit-browse}
@@ -315,10 +313,10 @@ Audit records are kept for 365 days by default; set the period under [Backup and
 On the host, the command line exports them as well:
 
 ```bash
-sudo felis db audit-export -since 2026-01-01 -until 2026-07-01 -out /root/felis-audit-2026h1.jsonl
+sudo felis db audit-export -since 2026-01-01 -until 2026-07-01 > felis-audit-2026h1.jsonl
 ```
 
-`-since` and `-until` take a day (UTC midnight) or an RFC 3339 instant; the window includes the start and excludes the end, with one record per line, oldest first. The file named by `-out` is created with mode 0600, and an existing file is never overwritten; without `-out`, the records go to standard output. To look at the latest audit records:
+`-since` and `-until` take a day (UTC midnight) or an RFC 3339 instant; the window includes the start and excludes the end, with one record per line, oldest first. The records go to standard output; redirect them to save a file on the host. To look at the latest audit records:
 
 ```bash
 sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U postgres felis -c \

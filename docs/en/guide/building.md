@@ -39,7 +39,7 @@ A plain `go build` embeds only a placeholder page: opening the panel shows only 
 go build -trimpath -ldflags "-s -w -X main.version=v0.0.0-dev" -o felis ./cmd/felis
 ```
 
-The installer stamps versions in this format: release builds use the tag (such as `v1.2.3`); the `dev` channel uses `<latest-tag>+g<short-sha>`; a build pinned with `FELIS_REF` uses `v0.0.0+g<short-sha>`.
+In the published images, release builds use the tag (such as `v1.2.3`), and builds of the `main` branch use `dev-<8-character commit>`.
 
 **Cross-compiling**: release builds are statically linked Linux binaries without CGO. To build for Linux on another platform:
 
@@ -47,7 +47,7 @@ The installer stamps versions in this format: release builds use the tag (such a
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o felis-linux-arm64 ./cmd/felis
 ```
 
-**A complete binary with the panel**: build the control-plane image (see [Images](#images)) and copy the binary out of it. When installing from source, the installer obtains the host's `felis` the same way:
+**A complete binary with the panel**: build the control-plane image (see [Images](#images)) and copy the binary out of it:
 
 ```bash
 docker build --build-arg FELIS_VERSION=v0.0.0-dev -t felis:custom .
@@ -96,13 +96,13 @@ docker build -f deploy/paper/Dockerfile \
   -t felis-paper:demo .
 ```
 
-**Release assets**: `deploy/build-release-artifacts.sh` builds every file a release installation needs: the `felis` binary for each architecture (panel included), the control-plane image archive, the game image archive (login space, lobby, Paper), the base image archive (the registry and PostgreSQL), the image listing, `felis-velocity.jar` and `SHA256SUMS`:
+**Release assets**: `deploy/build-release-artifacts.sh` builds the files attached to a release: the `felis` binary for each architecture (panel included), `felis-velocity.jar`, `THIRD_PARTY_NOTICES.md`, the source archive of the GPL components `felis-gpl-sources.tar.gz` and `SHA256SUMS`. The output directory must be empty:
 
 ```bash
 deploy/build-release-artifacts.sh v0.0.0-dev /tmp/felis-assets
 ```
 
-It builds `amd64` and `arm64` by default; `FELIS_RELEASE_ARCHES` selects the architectures. The script needs Docker with buildx, and binfmt with QEMU for architectures other than the build machine's; it does not need Go. The resulting directory can be installed with `FELIS_ARTIFACT_DIR`; see [Installing from pre-downloaded assets](/en/guide/deployment#offline-install).
+It builds `amd64` and `arm64` by default; `FELIS_RELEASE_ARCHES` selects the architectures and must include the build machine's own. The script needs Docker with buildx, and binfmt with QEMU for architectures other than the build machine's; it does not need Go. GitHub Actions builds the control-plane and game images and the Helm chart and publishes them to `ghcr.io`.
 
 See [Server plugins](/en/reference/plugins#building) for building the plugins.
 
@@ -132,14 +132,14 @@ FELIS_TEST_PG_EXEC='docker exec -i <container>' FELIS_TEST_PG_URL='…' \
   go test -tags pgint ./internal/pgint/
 ```
 
-**Shell scripts**:
+**Shell scripts**: check the syntax, and check for warnings with shellcheck 0.11.0:
 
 ```bash
-sh deploy/bootstrap_test.sh
-sh deploy/uninstall_test.sh
-bash deploy/e2e_release_test.sh
-bash deploy/e2e_upstream_test.sh
+for f in $(git ls-files '*.sh'); do bash -n "$f"; done
+shellcheck -S warning $(git ls-files '*.sh')
 ```
+
+The end-to-end tests run in the `e2e` workflow on GitHub Actions: they deploy the Helm chart on a fresh k3s and check players joining, creating and deleting servers, the admission policies, and the Compose deployment of Felis-nano. They need a fresh host that can install k3s and are not meant for a development machine.
 
 **Alert rules**: with Prometheus's `promtool`:
 

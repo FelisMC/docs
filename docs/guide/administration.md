@@ -30,7 +30,7 @@ Felis 有三种角色：
 
 管理员登录请求的流程：在运维控制台选择「管理员登录」，填写邮箱后选择「发起管理员登录」；验证码发送到邮箱，同时须由一位在线且已关联游戏身份的管理员或所有者在游戏中执行 `/felis web op approve <代码>` 批准，批准后输入邮件中的验证码完成登录。
 
-运维账户的会话连续 30 分钟无操作后自动退出。敏感操作（如保存平台设置、执行主机任务、下载诊断包）要求重新验证身份：使用已注册的通行密钥或已验证邮箱完成验证，验证结果 5 分钟内有效；运维账户重新登录后的 5 分钟内同样视为已验证。邮件服务未配置时无法发送验证码，见[邮件服务](#mail-relay)。
+运维账户的会话连续 30 分钟无操作后自动退出。敏感操作（如保存平台设置、执行平台任务）要求重新验证身份：使用已注册的通行密钥或已验证邮箱完成验证，验证结果 5 分钟内有效；运维账户重新登录后的 5 分钟内同样视为已验证。邮件服务未配置时无法发送验证码，见[邮件服务](#mail-relay)。
 
 ## 首页平台数据 {#dashboard-overview}
 
@@ -180,8 +180,8 @@ Felis 有三种角色：
 | --- | --- |
 | 玩家进入 | 玩家进入策略（见[玩家进入策略](/guide/players#entry-policy)）、启动与唤醒策略、默认界面语言 |
 | 通知与保留 | 邮件服务、监控心跳、备份与审计保留 |
-| 访问与安全 | 访问方式与域名、上传存储、凭据轮换、API 密钥、游戏代理、系统服务器补全 |
-| 分布式 | 多节点分布式部署、节点操作、执行节点、故障切换（见[多机部署与高可用](/guide/distributed#overview)） |
+| 访问与安全 | 访问方式与域名、上传存储、API 密钥、系统服务器补全 |
+| 分布式 | 执行节点、故障切换（见[多机部署](/guide/distributed#node-operations)） |
 | 品牌 | 面板名称、Logo、登录页背景图、登录页公告、署名（见[品牌](#branding)） |
 
 保存设置（默认界面语言除外）须完成身份验证，并基于当前版本保存；他人在此期间修改了同一设置时，保存被拒绝，须重新读取后再编辑。面板中保存的设置优先于安装时的设置，优先级说明见[面板设置的优先级](/reference/configuration#panel-settings-precedence)。
@@ -213,13 +213,13 @@ Felis 有三种角色：
 | 每小时发信上限 | `0` 使用默认上限，每小时 120 封。应不高于邮件服务商的限额。 |
 | 要求加密连接 | 开启后，服务器不支持 STARTTLS 时拒绝发信。仅在通过可信内网连接邮件服务器时关闭。 |
 
-选择「检查并保存」时，系统先向发件地址发送一封自检邮件，投递成功后才保存。「发送测试邮件」可随时验证配置。保存的设置覆盖安装时通过 `felis setup` 写入的设置，立即对 API、看门狗、闲置清理与应急登录生效，无需重启。选择「恢复为安装时的设置」可改回安装配置；安装时未配置邮件服务时，将无法发送邮件验证码。邮件问题的排查见[邮件中继](/operations/monitoring#mail-relay)。
+选择「检查并保存」时，系统先向发件地址发送一封自检邮件，投递成功后才保存。「发送测试邮件」可随时验证配置。保存的设置覆盖 `felis.toml` 中的 `[smtp]`，立即对 API、看门狗、闲置清理与应急登录生效，无需重启。选择「恢复为安装时的设置」可改回安装配置；安装时未配置邮件服务时，将无法发送邮件验证码。邮件问题的排查见[邮件中继](/operations/monitoring#mail-relay)。
 
 ### 监控心跳 {#heartbeat}
 
-在「通知与保留 → 监控心跳」中填写外部监控服务（如 Healthchecks.io）提供的心跳地址。看门狗每两分钟运行一次，每次运行都访问该地址；访问停止时，例如主机宕机或看门狗本身失败，监控服务发出通知。
+在「通知与保留 → 监控心跳」中填写外部监控服务（如 Healthchecks.io）提供的心跳地址。看门狗每 5 分钟运行一次，每次运行都访问该地址；访问停止时，例如主机宕机或看门狗本身失败，监控服务发出通知。
 
-地址须以 `http://` 或 `https://` 开头。地址中的路径即检查的密钥，保存后只显示协议与主机名。面板中的地址优先于安装时写入主机的地址。选择「移除心跳地址」后，看门狗不再访问该地址，监控服务会因心跳停止而告警，请同时在监控服务中停用该检查。详见[外部心跳](/operations/monitoring#heartbeat)。
+地址须以 `http://` 或 `https://` 开头。地址中的路径即检查的密钥，保存后只显示协议与主机名。选择「移除心跳地址」后，看门狗不再访问该地址，监控服务会因心跳停止而告警，请同时在监控服务中停用该检查。详见[外部心跳](/operations/monitoring#heartbeat)。
 
 ### 备份与审计保留 {#retention}
 
@@ -241,17 +241,15 @@ Felis 有三种角色：
 
 ### 访问与安全 {#access-security}
 
-「访问与安全」标签页中除「API 密钥」以外的操作由主机上的节点操作服务以 root 身份执行，同一时刻只运行一项任务，每项操作都须完成身份验证并记入审计日志：
+「访问与安全」标签页中除「API 密钥」以外的操作作为平台任务由 felis-api 执行，同一时刻只运行一项任务，每项操作都须完成身份验证并记入审计日志：
 
 | 卡片 | 作用 | 说明 |
 | --- | --- | --- |
 | 访问方式与域名 | 切换直接访问、自有反向代理或 Cloudflare Tunnel，检查与更换根域名 | [访问方式](/operations/access#access-methods)、[更换根域名](/operations/access#change-domain) |
 | 上传存储 | 切换投稿上传内容的存储位置 | [上传存储](/operations/storage#upload-storage) |
-| 凭据轮换 | 替换系统生成的凭据并重启使用它的组件 | [凭据轮换](/operations/access#rotate-credentials) |
-| 游戏代理 | 设置 Velocity 的内存上限，取值 256M 至 64G，默认 1G 适合约 100 名同时在线玩家；应用后代理重启，所有玩家断开 | [资源规划](/guide/requirements#sizing) |
-| 系统服务器补全 | 为早期创建的服务器补全新版本引入的设置，可选为旧用户服务器启用 RCON | [felis converge](/reference/cli#converge) |
+| 系统服务器补全 | 补齐登录空间与正式大厅，为没有空闲设置的用户服务器设置默认的空闲停止，可选为未启用 RCON 的用户服务器启用 RCON | [平台任务](/reference/architecture#platform-tasks) |
 
-主机任务的执行规则与完整操作清单见[在面板中运维主机](/operations/#panel-host-operations)。
+平台任务的执行规则与完整操作清单见[在面板中执行的操作](/operations/#panel-host-operations)。游戏代理的内存上限由 Helm 参数 `velocity.xmx` 设置，见[游戏代理内存](/guide/requirements#proxy-heap)。
 
 ### API 密钥 {#api-keys}
 
@@ -285,7 +283,7 @@ Felis 将管理操作与敏感操作记入审计日志，每条记录包含时�
 - 服务器：创建（`server.create`）、分配（`server.assign`）、备份（`backup.create`、`backup.scheduled`）、删除备份（`backup.delete`）、下载备份与导出世界（`backup.export`、`world.export`）。
 - 文件：`file.write`、`file.mkdir`、`file.delete`、`file.rename`、`file.upload`、`file.unzip`、`file.download`。
 - 计划任务：`schedule.create`、`schedule.update`、`schedule.delete`、`schedule.run_now`，以及每次执行完成后的 `schedule.run`。
-- 平台：平台设置的修改（`platform.*`，如 `platform.entry_policy`、`platform.archive_policy`）、主机任务（`platform.host.*`）与节点操作（`platform.node.*`）。
+- 平台：平台设置的修改（`platform.*`，如 `platform.entry_policy`、`platform.archive_policy`）、平台任务（`platform.host.*`）与节点操作（`platform.node.*`）。
 - 登录：每次被拒绝的登录记为 `auth.<入口>.failed`，载荷中的 `reason` 说明原因；被限流的请求记为 `auth.rate_limited`。这些记录包含账户 ID、客户端地址与 User-Agent。
 
 ### 在面板中浏览 {#audit-browse}
@@ -315,10 +313,10 @@ Felis 将管理操作与敏感操作记入审计日志，每条记录包含时�
 在主机上也可以使用命令行导出：
 
 ```bash
-sudo felis db audit-export -since 2026-01-01 -until 2026-07-01 -out /root/felis-audit-2026h1.jsonl
+sudo felis db audit-export -since 2026-01-01 -until 2026-07-01 > felis-audit-2026h1.jsonl
 ```
 
-`-since` 与 `-until` 接受日期（UTC 零点）或 RFC 3339 时间，导出区间包含起点、不含终点，每行一条记录，按时间从旧到新排列。`-out` 指定的文件以 0600 权限创建，已存在的文件不会被覆盖；省略 `-out` 时输出到标准输出。查看最近的审计记录：
+`-since` 与 `-until` 接受日期（UTC 零点）或 RFC 3339 时间，导出区间包含起点、不含终点，每行一条记录，按时间从旧到新排列。记录输出到标准输出，以重定向保存到主机上的文件。查看最近的审计记录：
 
 ```bash
 sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U postgres felis -c \

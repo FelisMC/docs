@@ -28,7 +28,7 @@ An argument to the install command selects the source:
 | --- | --- |
 | None (default) | The newest stable release. The installer downloads the Helm chart published for that release and installs it after checking that the chart names that release and pins its images by digest. |
 | `--version vX.Y.Z` | The given release, for example an earlier one. |
-| `--dev` | The development snapshot: the `dev` image and chart built from the `main` branch. |
+| `--dev` | The development snapshot: the chart published by the latest build of the `main` branch, with the images it pins by digest. |
 
 ::: info
 Only development snapshots exist at present, so pass `--dev` explicitly.

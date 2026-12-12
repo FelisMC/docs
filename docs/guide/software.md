@@ -1,11 +1,11 @@
 ---
 title: 服务端软件
-description: 选择 Paper、Purpur、Fabric、Quilt、Forge、NeoForge、原版或自定义 jar 作为服务器核心，以及版本、Java、身份转发、下载缓存与更换版本的说明。
+description: 选择 Paper、Purpur、Fabric、Quilt、Forge、NeoForge、原版或自定义 jar 作为服务器核心，以及版本、Java、身份转发、文件下载与更换版本的说明。
 ---
 
 # 服务端软件 {#software}
 
-本页说明服务器可运行的服务端软件：可选的核心与版本、Java 运行时、玩家身份转发、文件的下载与缓存，以及更换版本和使用自定义 jar 的方法。本页面向服务器所有者与管理员。
+本页说明服务器可运行的服务端软件：可选的核心与版本、Java 运行时、玩家身份转发、文件的下载，以及更换版本和使用自定义 jar 的方法。本页面向服务器所有者与管理员。
 
 ## 工作方式 {#how-it-works}
 
@@ -65,13 +65,9 @@ description: 选择 Paper、Purpur、Fabric、Quilt、Forge、NeoForge、原版�
 Forge 1.13 至 1.20.1 的模组客户端在代理中切换服务器时，需要代理侧的 Ambassador 插件，Felis 的代理未安装该插件。玩家直接通过子域名进入正在运行的服务器不受影响；服务器从休眠中唤醒后，模组客户端可能需要重新连接。
 :::
 
-## 下载与缓存 {#downloads}
+## 下载 {#downloads}
 
-服务器安装时下载的文件经集群内的下载缓存取得。缓存按哈希值保存每个文件，同一版本只从官方来源下载一次，其他服务器再使用时直接从缓存读取。
-
-- 缓存只从官方下载站下载：Mojang、PaperMC、PurpurMC、FabricMC、QuiltMC、MinecraftForge、NeoForged、Modrinth 与 Maven Central，并且只保存与请求的哈希值一致的内容。
-- 服务器在下载缓存不可用时直接从官方来源下载，同样校验哈希值。
-- 缓存位于控制命名空间的 `felis-artifacts` 卷，默认申请 10Gi，超出 90% 后删除最久未使用的文件，见[卷容量](/operations/storage#volume-sizes)。
+服务器安装服务端软件时，直接从官方下载站下载所需的文件：Mojang、PaperMC、PurpurMC、FabricMC、QuiltMC、MinecraftForge、NeoForged、Modrinth 与 Maven Central，并校验每个文件的哈希值。每台服务器各自下载，因此游戏服务器须能访问公网，见[网络隔离](/reference/architecture#network-isolation)。
 
 1.7 至 1.18 版本受 Log4Shell（CVE-2021-44228）影响。原版、Fabric 与 Quilt 服务器按 Mojang 公告的方式启动：1.17 与 1.18 加入 `-Dlog4j2.formatMsgNoLookups=true`，1.12 至 1.16.5 与 1.7 至 1.11.2 使用 Mojang 发布的日志配置文件。Paper、Purpur 与 Forge 的最新构建已修复该漏洞，请使用推荐构建。
 
