@@ -229,13 +229,15 @@ that the key holds a value:
 sudo k3s kubectl -n minecraft get secret <secret> -o jsonpath='{.data.<key>}' | base64 -d | wc -c
 ```
 
-For `RconNotReachable`, the message is the connection error:
+For `RconNotReachable`, the message names the kind of failure:
 
-- `rcon: authentication failed`: the password in the Secret differs from the server's
+- `RCON authentication failed`: the password in the Secret differs from the server's
   `rcon.password`. Make the two match.
-- `connection refused` or `i/o timeout`: the server has not opened its RCON port yet, RCON is
-  disabled in `server.properties`, or the image listens on a port other than 25575, the only
-  port `spec.rcon.port` accepts.
+- `RCON connection refused` or `RCON connection timed out`: the server has not opened its RCON
+  port yet, RCON is disabled in `server.properties`, or the image listens on a port other than
+  25575, the only port `spec.rcon.port` accepts.
+- `RCON probe failed; the operator log has the error`: any other error. The `RCON probe failed`
+  entry in the operator log gives the exact error.
 
 Each RCON check has a fixed 5-second timeout. The time limit for the whole start is a
 separate setting (see [A server shows Failed to start](#server-failed)).

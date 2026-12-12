@@ -167,10 +167,11 @@ sudo felis start
 sudo k3s kubectl -n minecraft get secret <secret> -o jsonpath='{.data.<key>}' | base64 -d | wc -c
 ```
 
-原因为 `RconNotReachable` 时，消息为连接错误：
+原因为 `RconNotReachable` 时，消息说明失败类型：
 
-- `rcon: authentication failed`：Secret 中的密码与服务器的 `rcon.password` 不一致，请使两者一致。
-- `connection refused` 或 `i/o timeout`：服务器尚未开放 RCON 端口、`server.properties` 中未启用 RCON，或镜像监听的端口不是 25575（`spec.rcon.port` 只接受该端口）。
+- `RCON authentication failed`：Secret 中的密码与服务器的 `rcon.password` 不一致，请使两者一致。
+- `RCON connection refused` 或 `RCON connection timed out`：服务器尚未开放 RCON 端口、`server.properties` 中未启用 RCON，或镜像监听的端口不是 25575（`spec.rcon.port` 只接受该端口）。
+- `RCON probe failed; the operator log has the error`：其他错误。operator 日志中的 `RCON probe failed` 记录给出具体错误。
 
 每次 RCON 检查的超时固定为 5 秒。整个启动过程的时限是另一项设置（见[服务器显示「启动失败」](#server-failed)）。
 
