@@ -106,11 +106,11 @@ docker push registry.example.com/felis/lobby:demo
 
 ```bash
 sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
-  --version <当前 chart 版本> -n felis --reuse-values \
+  --version <当前 chart 版本> -n felis --reset-then-reuse-values \
   --set velocity.lobbyImage=registry.example.com/felis/lobby:demo
 ```
 
-felis-api 重启后把大厅切换到新镜像。重新运行安装命令会把该参数恢复为默认值，之后须再次设置。
+felis-api 重启后把大厅切换到新镜像。该参数在重新运行安装命令和升级后继续生效。
 
 ## 运行要求 {#runtime-requirements}
 

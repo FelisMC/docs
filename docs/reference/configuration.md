@@ -18,7 +18,7 @@ Felis 的配置分为四层：
 
 ## 安装选项 {#installer-variables}
 
-安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install` 部署 chart，只传入发布通道、镜像标签、游戏服务器的出站拒绝列表，以及带 `--accept-eula` 时的 `velocity.lobbyEula=true`。
+安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入发布通道、游戏服务器的出站拒绝列表，以及带 `--accept-eula` 时的 `velocity.lobbyEula=true`。
 
 ## Helm 参数 {#helm-values}
 
@@ -32,9 +32,10 @@ Felis 的配置分为四层：
 | `registry.storageSize` | `20Gi` | 镜像仓库卷申请的容量。 |
 | `uploads.enabled`、`uploads.storageSize` | `true`、`5Gi` | 是否创建上传卷，以及其申请的容量。 |
 | `backups.enabled`、`backups.storageSize` | `true`、`20Gi` | 是否创建备份卷。数据库备份卷与世界归档卷各申请该容量。 |
+| `artifacts.enabled`、`artifacts.storageGi` | `true`、`10` | 是否部署服务端软件下载缓存 `felis-artifacts`，以及其卷申请的容量（GiB）。缓存占用达到容量的 90% 时淘汰最久未用的文件；缓存不可用时，服务器直接从上游下载。 |
 | `velocity.enabled` | `true` | 是否部署游戏代理、登录空间与正式大厅。 |
 | `velocity.gamePort` | `25565` | 游戏代理在节点上监听的端口。 |
-| `velocity.image`、`velocity.loginImage`、`velocity.lobbyImage` | 空 | 游戏代理、登录空间与正式大厅的镜像。留空时使用与 Felis 版本对应的官方镜像。felis-api 启动时把登录空间与正式大厅切换到此处的镜像。 |
+| `velocity.image`、`velocity.loginImage`、`velocity.lobbyImage` | 空 | 游戏代理、登录空间与正式大厅的镜像。留空时使用与 Felis 版本对应的官方镜像。felis-api 启动时把仍使用 Felis 镜像的登录空间与正式大厅切换到此处的镜像；在面板中改用其他镜像的保持该镜像。 |
 | `velocity.xmx` | `512M` | 游戏代理的堆内存上限，见[游戏代理内存](/guide/requirements#proxy-heap)。 |
 | `velocity.lobbyEula` | `false` | 同意 Minecraft EULA 并在安装时启动正式大厅，等同于安装命令的 `--accept-eula`。 |
 | `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper` 的开关与 cron 表达式。 |
@@ -43,21 +44,19 @@ Felis 的配置分为四层：
 | `networkPolicies.packageSourceCIDRs` | 空 | 构建 Pod 可以访问的外部软件源网段。为空时构建 Pod 无法访问外网。 |
 | `controlPlane.requireControlPlaneNode` | `true` | 将控制面工作负载固定到控制节点上。 |
 
-修改参数时，先查看当前的 chart 版本，再以 `--reuse-values` 只修改所需的参数：
+修改参数时，先查看当前的 chart 版本，再以 `--reset-then-reuse-values` 只修改所需的参数：
 
 ```bash
 sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm list -n felis
 sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
-  --version <CHART 列中 felis- 之后的版本> -n felis --reuse-values --set velocity.xmx=1G
+  --version <CHART 列中 felis- 之后的版本> -n felis --reset-then-reuse-values --set velocity.xmx=1G
 ```
 
-::: warning 注意
-重新运行安装命令时，安装器只传入上文列出的参数，其余 Helm 参数恢复为默认值。重新运行安装命令或升级后，须再次执行上述 `helm upgrade` 命令。
-:::
+修改后的参数在重新运行安装命令和升级后继续生效。
 
 ## felis.toml {#felis-toml}
 
-平台配置是一个 TOML 文件，保存在命名空间 `felis` 的 Secret `felis-config` 中（键 `felis.toml`），由 felis-api、operator 与各定时任务挂载读取。首次安装时，chart 根据 Helm 参数生成该文件；之后由面板维护，升级时 chart 沿用其内容。
+平台配置是一个 TOML 文件，保存在命名空间 `felis` 的 Secret `felis-config` 中（键 `felis.toml`），由 felis-api、operator 与各定时任务挂载读取。首次安装时，chart 根据 Helm 参数生成该文件；之后由面板维护，升级与回滚都不改变其内容。
 
 命名空间 `minecraft` 中另有一份副本，供该命名空间中的备份、恢复、导出任务与 reaper 读取。该副本以权限收窄的数据库角色 `felis_jobs` 连接数据库，此角色只能访问这些任务用到的表，读不到账户凭据与会话。chart 与 felis-api 在每次写入配置时同步更新该副本。
 
@@ -198,7 +197,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `[velocity]` | `game_port` | Helm 参数 `velocity.gamePort`。 |
 | `[velocity]` | `lobby_enabled` | 安装时同意 EULA 则为 `true`，否则为 `false`：此时正式大厅创建为停止状态，可在面板中启用。 |
 | `[velocity]` | `login_image`、`lobby_image` | chart 生成的文件不含这两项；登录空间与正式大厅的镜像由 Helm 参数 `velocity.loginImage`、`velocity.lobbyImage` 决定。 |
-| `[velocity]` | `game_version` | 可选。登录空间与大厅镜像对应的 Minecraft Java 版版本，面板据此显示玩家所需的客户端版本；chart 不写入该项，此时面板显示为未知。 |
+| `[velocity]` | `game_version` | 可选。登录空间与大厅镜像对应的 Minecraft Java 版版本，面板据此显示玩家所需的客户端版本。未设置时使用当前 Felis 版本的登录空间与大厅镜像所对应的版本。 |
 
 ## Secret 与数据卷 {#secrets-and-data}
 

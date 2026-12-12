@@ -128,11 +128,11 @@ docker push registry.example.com/felis/limbo:demo
 
 ```bash
 sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
-  --version <当前 chart 版本> -n felis --reuse-values \
+  --version <当前 chart 版本> -n felis --reset-then-reuse-values \
   --set velocity.loginImage=registry.example.com/felis/limbo:demo
 ```
 
-felis-api 重启后把登录空间切换到新镜像。镜像应存放在镜像仓库中：kubelet 在镜像垃圾回收后需要重新拉取，只导入 containerd 的镜像被回收后无法恢复。重新运行安装命令会把该参数恢复为默认值，之后须再次设置。
+felis-api 重启后把登录空间切换到新镜像。镜像应存放在镜像仓库中：kubelet 在镜像垃圾回收后需要重新拉取，只导入 containerd 的镜像被回收后无法恢复。该参数在重新运行安装命令和升级后继续生效。
 
 ## 运行要求 {#runtime-requirements}
 

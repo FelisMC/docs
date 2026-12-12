@@ -14,9 +14,8 @@ Felis 只提供开发快照，没有公开发布的 Release 资产。开发快�
 ## 安装与升级 {#installation}
 
 - **不支持离线安装。** 安装过程需要通过 HTTPS 访问 GitHub、Helm 下载站、`ghcr.io` 与 `docker.io`，或配置 `https_proxy`。见[离线环境](/guide/deployment#offline-install)与[网络要求](/guide/requirements#network)。
-- **重新运行安装命令会重置自定义 Helm 参数。** 安装器只传入其自身的参数，其余 Helm 参数恢复为默认值，升级后须重新设置，见[Helm 参数](/reference/configuration#helm-values)。
 - **不提供跨 PostgreSQL 大版本的数据迁移。** chart 更换 PostgreSQL 大版本后，felis-postgres 无法读取旧版本的数据，只能回滚到上一个修订。见[PostgreSQL 大版本](/operations/upgrade#postgresql-major)。
-- **重新安装不接管卸载时保留的数据卷。** 卸载后重新安装得到一套全新的安装，见[卸载与重装](/operations/uninstall#reinstall)。
+- **卸载 k3s 后，重新安装不使用移出的卷目录。** 默认卸载保留 k3s 与数据，重新安装即恢复原有安装；卸载 k3s 后重新安装得到一套全新的安装，见[卸载与重装](/operations/uninstall#reinstall)。
 
 ## 控制面 {#control-plane}
 

@@ -128,11 +128,11 @@ docker push registry.example.com/felis/limbo:demo
 
 ```bash
 sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
-  --version <current chart version> -n felis --reuse-values \
+  --version <current chart version> -n felis --reset-then-reuse-values \
   --set velocity.loginImage=registry.example.com/felis/limbo:demo
 ```
 
-After felis-api restarts, it moves the login space to the new image. Keep the image in a registry: kubelet has to pull it again after an image garbage collection, and an image only imported into containerd is lost once it is collected. Running the install command again returns this value to its default, so set it again afterwards.
+After felis-api restarts, it moves the login space to the new image. Keep the image in a registry: kubelet has to pull it again after an image garbage collection, and an image only imported into containerd is lost once it is collected. The value stays in effect when the install command runs again and after upgrades.
 
 ## Runtime requirements {#runtime-requirements}
 

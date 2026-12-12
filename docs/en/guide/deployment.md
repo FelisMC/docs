@@ -46,7 +46,7 @@ Only development snapshots exist at present, so pass `--dev` explicitly.
 3. Wait for the installation to finish. The installer installs k3s, configures the firewall, installs Helm, deploys Felis with Helm and waits for felis-api to become ready.
 4. The installer ends by printing a one-time setup link. Open it in a browser and complete the [web setup](#setup-wizard).
 
-The install command can be run again. A rerun converges the cluster on the target version with `helm upgrade --install`, keeping the generated secrets and data volumes; settings saved in the web setup and the panel are unaffected. For upgrades, see [Upgrade](/en/operations/upgrade#update).
+The install command can be run again. A rerun converges the cluster on the target version with `helm upgrade --install`, keeping the generated secrets, the data volumes and the Helm values set earlier; settings saved in the web setup and the panel are unaffected. For upgrades, see [Upgrade](/en/operations/upgrade#update).
 
 ### Install options {#installer-variables}
 

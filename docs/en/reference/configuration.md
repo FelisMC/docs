@@ -18,7 +18,7 @@ Felis configuration has four layers:
 
 ## Installer options {#installer-variables}
 
-The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install` and passes only the release channel, the image tag, the game servers' egress deny list, and `velocity.lobbyEula=true` with `--accept-eula`.
+The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the release channel, the game servers' egress deny list, and `velocity.lobbyEula=true` with `--accept-eula`.
 
 ## Helm values {#helm-values}
 
@@ -32,9 +32,10 @@ The flags and environment variables of the install command are listed under [Ins
 | `registry.storageSize` | `20Gi` | The size the image registry volume requests. |
 | `uploads.enabled`, `uploads.storageSize` | `true`, `5Gi` | Whether to create the upload volume, and the size it requests. |
 | `backups.enabled`, `backups.storageSize` | `true`, `20Gi` | Whether to create the backup volumes. The database backup volume and the world archive volume each request this size. |
+| `artifacts.enabled`, `artifacts.storageGi` | `true`, `10` | Whether to deploy the server software download cache `felis-artifacts`, and the size its volume requests (GiB). Once the cache fills 90% of that size, it evicts the least recently used files; when the cache is unavailable, servers download from upstream directly. |
 | `velocity.enabled` | `true` | Whether to deploy the game proxy, the login space and the lobby. |
 | `velocity.gamePort` | `25565` | The port the game proxy listens on at the node. |
-| `velocity.image`, `velocity.loginImage`, `velocity.lobbyImage` | Empty | The images of the game proxy, the login space and the lobby. When empty, the official images matching the Felis version are used. When felis-api starts, it moves the login space and the lobby to the images set here. |
+| `velocity.image`, `velocity.loginImage`, `velocity.lobbyImage` | Empty | The images of the game proxy, the login space and the lobby. When empty, the official images matching the Felis version are used. When felis-api starts, it moves the login space and the lobby to the images set here while they still run a Felis image; one switched to another image in the panel keeps that image. |
 | `velocity.xmx` | `512M` | The game proxy's heap ceiling; see [Proxy memory](/en/guide/requirements#proxy-heap). |
 | `velocity.lobbyEula` | `false` | Accepts the Minecraft EULA and starts the lobby at install time, the same as the install command's `--accept-eula`. |
 | `cronjobs.<task>.enabled`, `cronjobs.<task>.schedule` | See [Scheduled tasks](/en/operations/#scheduled-tasks) | The switch and cron expression of the scheduled tasks `dbBackup`, `watchdog`, `updateCheck`, `buildTools` and `reaper`. |
@@ -43,21 +44,19 @@ The flags and environment variables of the install command are listed under [Ins
 | `networkPolicies.packageSourceCIDRs` | Empty | External package source ranges build Pods may reach. When empty, build Pods cannot reach the internet. |
 | `controlPlane.requireControlPlaneNode` | `true` | Pins the control-plane workloads to the controller node. |
 
-To change a value, look up the current chart version first, then change only the values you need with `--reuse-values`:
+To change a value, look up the current chart version first, then change only the values you need with `--reset-then-reuse-values`:
 
 ```bash
 sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm list -n felis
 sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
-  --version <the version after felis- in the CHART column> -n felis --reuse-values --set velocity.xmx=1G
+  --version <the version after felis- in the CHART column> -n felis --reset-then-reuse-values --set velocity.xmx=1G
 ```
 
-::: warning
-When the install command runs again, the installer passes only the values listed above, and every other Helm value returns to its default. After running the install command again or upgrading, run the `helm upgrade` command above again.
-:::
+Changed values stay in effect when the install command runs again and after upgrades.
 
 ## felis.toml {#felis-toml}
 
-The platform configuration is a TOML file kept in the Secret `felis-config` in the `felis` namespace (key `felis.toml`), mounted and read by felis-api, the operator and the scheduled tasks. At first install, the chart generates the file from the Helm values; after that the panel maintains it, and upgrades keep its contents.
+The platform configuration is a TOML file kept in the Secret `felis-config` in the `felis` namespace (key `felis.toml`), mounted and read by felis-api, the operator and the scheduled tasks. At first install, the chart generates the file from the Helm values; after that the panel maintains it, and neither upgrades nor rollbacks change its contents.
 
 The `minecraft` namespace holds another copy, read by the backup, restore and export jobs and the reaper in that namespace. This copy connects to the database as the narrowed role `felis_jobs`, which can reach only the tables those jobs use and cannot read account credentials or sessions. The chart and felis-api update this copy whenever they write the configuration.
 
@@ -198,7 +197,7 @@ The chart writes the following keys at first install, or the matching panel oper
 | `[velocity]` | `game_port` | The Helm value `velocity.gamePort`. |
 | `[velocity]` | `lobby_enabled` | `true` when the EULA was accepted at install time, otherwise `false`: the lobby is then created stopped and can be enabled in the panel. |
 | `[velocity]` | `login_image`, `lobby_image` | The file the chart generates does not contain them; the Helm values `velocity.loginImage` and `velocity.lobbyImage` decide the images of the login space and the lobby. |
-| `[velocity]` | `game_version` | Optional. The Minecraft Java Edition version the login space and lobby images were built for, from which the panel shows the client version players need; the chart does not write it, and the panel then shows it as unknown. |
+| `[velocity]` | `game_version` | Optional. The Minecraft Java Edition version the login space and lobby images were built for, from which the panel shows the client version players need. When unset, the version of the current Felis release's login space and lobby images is used. |
 
 ## Secrets and volumes {#secrets-and-data}
 

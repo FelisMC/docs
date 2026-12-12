@@ -46,7 +46,7 @@ description: 在 Linux 主机上安装 Felis，完成网页初始化并创建首
 3. 等待安装完成。安装器依次安装 k3s、配置防火墙、安装 Helm、以 Helm 部署 Felis，并等待 felis-api 就绪。
 4. 安装器最后输出一次性设置链接。在浏览器中打开该链接，完成[网页初始化](#setup-wizard)。
 
-安装命令可以重复执行。重复执行以 `helm upgrade --install` 将集群收敛到目标版本，已生成的密钥与数据卷继续沿用；网页初始化与面板中保存的设置不受影响。升级流程见[升级](/operations/upgrade#update)。
+安装命令可以重复执行。重复执行以 `helm upgrade --install` 将集群收敛到目标版本，已生成的密钥、数据卷与此前设置的 Helm 参数继续沿用；网页初始化与面板中保存的设置不受影响。升级流程见[升级](/operations/upgrade#update)。
 
 ### 安装选项 {#installer-variables}
 

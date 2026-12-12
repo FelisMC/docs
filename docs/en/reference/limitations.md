@@ -14,9 +14,8 @@ Felis provides development snapshots only; no public release assets are publishe
 ## Installation and upgrades {#installation}
 
 - **Offline installation is not supported.** Installation needs HTTPS access to GitHub, the Helm download site, `ghcr.io` and `docker.io`, or `https_proxy`. See [Offline environments](/en/guide/deployment#offline-install) and [Network requirements](/en/guide/requirements#network).
-- **Running the install command again resets custom Helm values.** The installer passes only its own values and the rest return to their defaults, so they must be set again after an upgrade; see [Helm values](/en/reference/configuration#helm-values).
 - **No data migration across PostgreSQL major versions.** After the chart moves PostgreSQL to a new major version, felis-postgres cannot read the old version's data, and the only way back is a rollback to the previous revision. See [PostgreSQL major versions](/en/operations/upgrade#postgresql-major).
-- **A reinstall does not take over the volumes kept at uninstall.** Reinstalling after an uninstall gives a fresh installation; see [Uninstalling and reinstalling](/en/operations/uninstall#reinstall).
+- **After k3s is removed, a reinstall leaves the moved volume directories unused.** The default uninstall keeps k3s and the data, so a reinstall brings the installation back; after k3s is removed, a reinstall gives a fresh installation; see [Uninstall and reinstall](/en/operations/uninstall#reinstall).
 
 ## Control plane {#control-plane}
 
