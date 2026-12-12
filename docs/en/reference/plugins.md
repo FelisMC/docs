@@ -203,7 +203,7 @@ After `deploy/update-game-stack-lock.sh` moves Paper, Limbo or Velocity, update 
    unset GRADLE_USER_HOME
    ```
 
-3. Run `go test .` in the repository root. It fails until the pins, the verification files and the lock agree.
+3. Run `bash plugins/test.sh`. Gradle's dependency verification fails the build when the verification files disagree with the downloaded dependencies.
 
 The loader mods also pin exact plugin and dependency versions and their wrappers' SHA-256, but carry no verification file: loom, ForgeGradle and NeoGradle fetch and remap Minecraft through their own downloaders, checked against the hashes in Mojang's manifest.
 

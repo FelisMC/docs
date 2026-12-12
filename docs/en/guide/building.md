@@ -145,16 +145,14 @@ The end-to-end tests run in the `e2e` workflow on GitHub Actions: they deploy th
 
 ```bash
 promtool check rules deploy/alerts/felis-alerts.yaml
-promtool test rules deploy/alerts/felis-alerts_test.yml
 ```
 
 **Panel**: run in `panel/`.
 
 ```bash
-npm test                # component and unit tests (Vitest)
+npm test                # unit tests for reading and writing configuration files (Vitest)
 npm run typecheck       # TypeScript type check
 npm run lint            # ESLint, no warnings allowed
-npm run test:e2e        # browser tests against the mock API (Playwright, using the installed Chrome)
 ```
 
 **Plugins**:

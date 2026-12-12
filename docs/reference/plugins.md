@@ -203,7 +203,7 @@ plugins/neoforge/gradlew -p plugins/neoforge build
    unset GRADLE_USER_HOME
    ```
 
-3. 在仓库根目录执行 `go test .`。固定版本、校验文件和锁文件一致之前，测试会失败。
+3. 执行 `bash plugins/test.sh`。校验文件与实际下载的依赖不一致时，Gradle 的依赖校验会使构建失败。
 
 加载器模组同样固定插件版本、依赖版本和 wrapper 的 SHA-256，但不包含校验文件：loom、ForgeGradle 和 NeoGradle 通过各自的下载器获取并映射 Minecraft，并对照 Mojang 清单中的哈希检查。
 

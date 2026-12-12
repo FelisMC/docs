@@ -145,16 +145,14 @@ shellcheck -S warning $(git ls-files '*.sh')
 
 ```bash
 promtool check rules deploy/alerts/felis-alerts.yaml
-promtool test rules deploy/alerts/felis-alerts_test.yml
 ```
 
 **面板**：在 `panel/` 目录执行。
 
 ```bash
-npm test                # 组件与单元测试（Vitest）
+npm test                # 配置文件读写的单元测试（Vitest）
 npm run typecheck       # TypeScript 类型检查
 npm run lint            # ESLint，不允许警告
-npm run test:e2e        # 基于模拟 API 的浏览器测试（Playwright，使用本机安装的 Chrome）
 ```
 
 **插件**：

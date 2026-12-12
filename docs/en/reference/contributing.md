@@ -134,11 +134,21 @@ Continuous integration (`.github/workflows/ci.yml`) runs these checks on pull re
 | Go vulnerability check | `go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...` |
 | PostgreSQL integration tests | `go test -race -tags pgint -count=1 ./internal/pgint/`, against PostgreSQL 13 and 18 |
 | Shell scripts | Syntax check with the interpreter each script's shebang names; shellcheck 0.11.0 (`-S warning`) |
-| Alert rules | `promtool check rules` and `promtool test rules` |
-| Panel | `npm test`, `npm run typecheck`, `npm run lint`, `npm run test:e2e` |
+| Alert rules | `promtool check rules` |
+| Panel | `npm test`, `npm run typecheck`, `npm run lint` |
 | API types | After `npm run gen:api`, `panel/src/lib/openapi.gen.ts` must show no difference |
 | Plugins | `bash plugins/test.sh` (JDK 25) |
 | Loader mods | `bash plugins/test-mods.sh` (JDK 17) |
+
+New tests cover only the following:
+
+- Paths that delete or overwrite user data: reaping, backups, restores, archives and file editing.
+- Data that an upgrade of a released version must keep, such as database migrations.
+- Permissions and access control: a request that must be refused, a credential that must be revoked.
+- Behavior that only a real dependency shows: PostgreSQL, Kubernetes admission policies, Velocity, and the Helm and Compose deployments.
+- Concurrency faults that only appear at run time.
+
+Before committing a test, break the logic it guards and confirm that the test fails. Expected values come from the requirement, the reported failure, or a source independent of the code under test, such as a protocol or schema. Other changes are verified by the static checks above and by the deployment tests.
 
 See [Running the tests](/en/guide/building#tests) for how to run each suite. Also note:
 

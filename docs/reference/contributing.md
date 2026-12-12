@@ -134,11 +134,21 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.s
 | Go 漏洞检查 | `go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...` |
 | PostgreSQL 集成测试 | `go test -race -tags pgint -count=1 ./internal/pgint/`，针对 PostgreSQL 13 和 18 |
 | Shell 脚本 | 按各脚本的 shebang 检查语法；shellcheck 0.11.0（`-S warning`） |
-| 告警规则 | `promtool check rules` 与 `promtool test rules` |
-| 面板 | `npm test`、`npm run typecheck`、`npm run lint`、`npm run test:e2e` |
+| 告警规则 | `promtool check rules` |
+| 面板 | `npm test`、`npm run typecheck`、`npm run lint` |
 | API 类型 | `npm run gen:api` 后 `panel/src/lib/openapi.gen.ts` 不得有差异 |
 | 插件 | `bash plugins/test.sh`（JDK 25） |
 | 加载器模组 | `bash plugins/test-mods.sh`（JDK 17） |
+
+新增测试只针对以下情况：
+
+- 删除或覆盖用户数据的路径：回收、备份、恢复、归档与文件编辑。
+- 已发布版本升级时必须保留的数据，例如数据库迁移。
+- 权限与访问控制：必须被拒绝的请求、必须被吊销的凭据。
+- 只有真实依赖才能体现的行为：PostgreSQL、Kubernetes 准入策略、Velocity，以及 Helm 与 Compose 部署。
+- 只在运行时出现的并发问题。
+
+提交测试之前，先把它守护的逻辑改坏，确认测试会失败。期望值取自需求、已报告的故障，或协议、schema 等独立于被测代码的来源。其余改动由上表的静态检查和部署测试验证。
 
 各项测试的运行方法见[运行测试](/guide/building#tests)。另外注意：
 
