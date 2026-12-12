@@ -29,6 +29,7 @@ Felis 的配置分为四层：
 | `access.panelNodePort` | `30443` | 面板和 API 的 HTTPS NodePort。 |
 | `storageClassName` | 空 | 持久卷使用的 StorageClass，留空时使用集群默认值（k3s 为 `local-path`）。 |
 | `postgres.storageSize` | `10Gi` | 数据库卷申请的容量。 |
+| `postgres.upgradeFrom` | PostgreSQL 17 的镜像 | 各个较早大版本的镜像，按大版本号索引。数据库迁移到新大版本前，以对应镜像导出数据，见[PostgreSQL 大版本](/operations/upgrade#postgresql-major)。 |
 | `registry.storageSize` | `20Gi` | 镜像仓库卷申请的容量。 |
 | `uploads.enabled`、`uploads.storageSize` | `true`、`5Gi` | 是否创建上传卷，以及其申请的容量。 |
 | `backups.enabled`、`backups.storageSize` | `true`、`20Gi` | 是否创建备份卷。数据库备份卷与世界归档卷各申请该容量。 |

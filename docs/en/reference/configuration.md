@@ -29,6 +29,7 @@ The flags and environment variables of the install command are listed under [Ins
 | `access.panelNodePort` | `30443` | The HTTPS NodePort of the panel and the API. |
 | `storageClassName` | Empty | The StorageClass of the persistent volumes; empty uses the cluster default (`local-path` on k3s). |
 | `postgres.storageSize` | `10Gi` | The size the database volume requests. |
+| `postgres.upgradeFrom` | A PostgreSQL 17 image | An image of each older major version, keyed by major version. Before the database moves to a new major version, the matching image dumps the data; see [PostgreSQL major versions](/en/operations/upgrade#postgresql-major). |
 | `registry.storageSize` | `20Gi` | The size the image registry volume requests. |
 | `uploads.enabled`, `uploads.storageSize` | `true`, `5Gi` | Whether to create the upload volume, and the size it requests. |
 | `backups.enabled`, `backups.storageSize` | `true`, `20Gi` | Whether to create the backup volumes. The database backup volume and the world archive volume each request this size. |

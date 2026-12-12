@@ -26,7 +26,8 @@ How an upgrade handles each component:
 | --- | --- |
 | felis-api, felis-operator, the game proxy, the login space, the lobby, PostgreSQL, the image registry, cloudflared | Use the images the target chart pins by digest. For a change of PostgreSQL major version, see [PostgreSQL major versions](#postgresql-major). |
 | The Java runtimes servers use, kaniko and Trivy | Copied into the in-cluster registry daily by the CronJob `felis-build-tools`; the installer also runs it once before it finishes. |
-| k3s, Helm | An installed version stays as it is. Helm must be 3.14 or newer; with an older one, the installer stops and asks for an upgrade. To upgrade k3s, see the [k3s documentation](https://docs.k3s.io/upgrades/manual). |
+| k3s | Updated to the version the installer pins, at most one minor version at a time; see [Updating k3s](#k3s). |
+| Helm | An installed version stays as it is. Helm must be 3.14 or newer; with an older one, the installer stops and asks for an upgrade. |
 
 ## Upgrading Felis {#update}
 
@@ -51,15 +52,17 @@ To upgrade, run the install command again on the controller host. The install co
 
 The installer runs these steps in order and stops at the first that fails; see [When an upgrade fails](#failed-update):
 
-1. It downloads the target chart. The chart must pin its images by digest and, for a release, name that version, or the installer refuses it.
-2. It updates the CRDs in the chart with server-side apply. Helm creates CRDs only on the first installation and does not update them on upgrades.
-3. It deploys with `helm upgrade --install --reset-then-reuse-values`: starting from the target chart's defaults, the Helm values of the last successful deployment carry over, and the values the installer passes on this run override them.
-4. Before Helm changes any resource, it runs the Job `felis-db-backup-pre-upgrade`, which takes a database bundle labelled `pre-migrate`; see [Database backups](/en/operations/backup#bundle-schedule). When the backup fails, the upgrade stops and the cluster is left as it was.
-5. Helm updates the resources. The new felis-api pod first runs the database migrations in its init container `migrate`, and starts only once they finish.
-6. The installer waits up to about 5 minutes for felis-api to become ready and prints the pod state meanwhile; when the pod shows `CrashLoopBackOff` or an image pull failure, it prints felis-api's recent log.
-7. The installer runs `felis-build-tools`, `felis-db-backup` and `felis-update-check` once.
+1. When k3s on the controller host is older than the version the installer pins, it updates k3s first; see [Updating k3s](#k3s).
+2. It downloads the target chart. The chart must pin its images by digest and, for a release, name that version, or the installer refuses it.
+3. It updates the CRDs in the chart with server-side apply. Helm creates CRDs only on the first installation and does not update them on upgrades.
+4. It deploys with `helm upgrade --install --reset-then-reuse-values`: starting from the target chart's defaults, the Helm values of the last successful deployment carry over, and the values the installer passes on this run override them.
+5. Before Helm changes any resource, it runs the Job `felis-db-backup-pre-upgrade`, which takes a database bundle labelled `pre-migrate`; see [Database backups](/en/operations/backup#bundle-schedule). When the backup fails, the upgrade stops and the cluster is left as it was.
+6. Helm updates the resources. The new felis-api pod first runs the database migrations in its init container `migrate`, and starts only once they finish.
+7. The installer waits up to about 5 minutes for felis-api to become ready and prints the pod state meanwhile; when the pod shows `CrashLoopBackOff` or an image pull failure, it prints felis-api's recent log.
+8. The installer lists the workers whose k3s version differs from the controller's, with the command that updates them.
+9. The installer runs `felis-build-tools`, `felis-db-backup` and `felis-update-check` once.
 
-Worker nodes need no upgrade of their own: the pods on them use the images the chart names, and the `felis` command on a worker is used only to join the cluster.
+The pods on worker nodes use the images the chart names and move to the new version with the controller. k3s on a worker is updated on that worker; see [Updating k3s](#k3s).
 
 ### Restarts during an upgrade {#restarts}
 
@@ -83,9 +86,53 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
   -n felis --reset-then-reuse-values --version '>=0.0.0-main.0 <0.0.0-n'
 ```
 
+## Updating k3s {#k3s}
+
+The installer of each Felis version pins one k3s version. When the install command runs again on the controller host, the installer acts on the installed k3s version as follows:
+
+| Installed k3s | What the installer does |
+| --- | --- |
+| Older than the pinned version, within one minor version | Updates it to the pinned version, then deploys Felis. While k3s restarts, running pods keep running, and the Kubernetes API and the panel are briefly unavailable. |
+| Older than the pinned version by more than one minor version | Leaves it as it is and prints a warning. Kubernetes moves up one minor version at a time; follow the [k3s documentation](https://docs.k3s.io/upgrades/manual) one minor version at a time, then run the install command again. |
+| The pinned version or newer | Leaves it as it is. |
+
+Once the controller is updated, the installer lists the workers whose k3s version differs from the controller's and prints the command that updates them. Run it on each worker; for development snapshots, the command is:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker
+```
+
+For a release, the printed command carries `--version` and `--cli-sha256` and installs the controller's version. The installer on a worker updates k3s by the table above and restarts k3s-agent; the game servers running on that worker keep running. While the controller's k3s is older than the pinned version, a worker keeps its version; update the controller first.
+
+To see the k3s version of each node:
+
+```bash
+sudo k3s kubectl get nodes -o wide
+```
+
 ## PostgreSQL major versions {#postgresql-major}
 
-The database's data is kept on the volume `felis-postgres-data`, which only the PostgreSQL major version that created it can read. The chart currently pins PostgreSQL 18. When the target chart changes the PostgreSQL major version, felis-postgres cannot start after the upgrade, and its log shows `database files are incompatible with server`. The database files have not been changed; [rolling back](#rollback) to the previous revision brings it back. A cluster installation offers no step yet for moving the data across PostgreSQL major versions.
+The database's data is kept on the volume `felis-postgres-data`, which only the PostgreSQL major version that created it can read. The chart currently uses PostgreSQL 18, and the volume's annotation `felis.lolicon.best/postgres-major` records the major version of its data. When the target chart changes the PostgreSQL major version, felis-postgres moves the data before it starts:
+
+1. The init container `upgrade-dump` starts the database on an image of the previous major version (the Helm value `postgres.upgradeFrom`), dumps it to `upgrade/felis.dump` on the volume, and renames the previous data directory to `pgdata-<previous major>-<UTC time>`.
+2. The init container `upgrade-restore` creates a new data directory with the new version and loads the dump into it. Only once the load is complete does the new directory become the data directory, and the dump is then deleted.
+3. felis-postgres starts on the new version. The next time the install command runs, the chart confirms that the database runs on the new version, updates the volume's annotation and drops step 1.
+
+API requests fail while the data moves, which takes longer the larger the database. The volume needs free space of about twice the database's size. When the move fails, the previous data directory is unchanged or kept under its new name, and the pod retries; once the cause is fixed (usually a full volume), the move continues. To follow it:
+
+```bash
+sudo k3s kubectl -n felis logs deploy/felis-postgres -c upgrade-dump
+sudo k3s kubectl -n felis logs deploy/felis-postgres -c upgrade-restore
+```
+
+The previous data directory stays on the volume and takes as much space as the database did before the move. Once the new version runs as it should, list and delete it:
+
+```bash
+sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- sh -c 'ls -d /var/lib/postgresql/data/pgdata-*'
+sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- rm -rf /var/lib/postgresql/data/pgdata-<previous major>-<UTC time>
+```
+
+After the move, only the new version can read the data. Rolling back to a revision on the previous major version leaves felis-postgres unable to start, with `database files are incompatible with server` in its log; run the install command again to return to the current version. When the volume holds data of a newer major version than the chart's, Helm refuses the deployment with `PostgreSQL cannot move to an older major version`.
 
 ## When an upgrade fails {#failed-update}
 
