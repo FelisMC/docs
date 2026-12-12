@@ -144,7 +144,7 @@ shellcheck -S warning $(git ls-files '*.sh')
 **告警规则**：使用 Prometheus 的 `promtool`：
 
 ```bash
-promtool check rules deploy/alerts/felis-alerts.yaml
+promtool check rules charts/felis/files/felis-alerts.yaml
 ```
 
 **面板**：在 `panel/` 目录执行。

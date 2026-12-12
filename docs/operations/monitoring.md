@@ -56,6 +56,7 @@ checks run as the felis-watchdog CronJob runs them (config /etc/felis/felis.toml
 | 检查 | 持续多久后发送 | 严重度 |
 | --- | --- | --- |
 | 控制面 Deployment `felis-postgres`、`felis-api`、`felis-operator` 或 `registry` 不存在或没有可用的 Pod | 5 分钟 | 严重 |
+| 游戏代理 `felis-velocity` 没有可用的 Pod；高可用安装中部分控制节点上的代理不可用时为警告 | 5 分钟 | 严重 |
 | Kubernetes API 不可达；此时下列集群检查视为未知，保持原有状态 | 5 分钟 | 严重 |
 | 登录空间应运行而未处于 `Running` | 10 分钟 | 严重 |
 | 其他系统服务器（大厅）应运行而未处于 `Running` | 10 分钟 | 警告 |
@@ -63,6 +64,7 @@ checks run as the felis-watchdog CronJob runs them (config /etc/felis/felis.toml
 | 最近 24 小时内有备份、恢复或世界清理任务失败 | 立即，仅一次 | 警告 |
 | 世界清理 CronJob 超过 26 小时没有成功运行 | 立即 | 警告 |
 | 节点 `NotReady`，或 kubelet 报告磁盘、内存或 PID 压力 | 5 分钟（压力为 2 分钟） | 严重 |
+| 某个就绪节点上 kubelet 的证书，或控制节点上 API 服务器的证书，将在 30 天内过期（7 天内或已过期时为严重；见 [k3s 证书即将过期](/operations/troubleshooting#k3s-certificates)） | 立即 | 警告 |
 | 网络策略 `felis-server-egress` 没有拒绝某个节点自身的地址，新的服务器暂不启动（见[主机地址发生变化](/operations/troubleshooting#host-address-changed)） | 5 分钟 | 严重 |
 | PostgreSQL 不可达 | 3 分钟 | 严重 |
 | 数据库中记录的最新每日数据库备份包超过 26 小时或不存在；之后的手动备份包不会解除此告警 | 10 分钟 | 严重 |
@@ -163,6 +165,7 @@ sudo k3s kubectl -n felis create job felis-watchdog-$(date +%s) --from=cronjob/f
 - `felis_start_duration_seconds`：直方图，每次启动首次就绪时记录一次。永远无法完成的启动不产生样本，样本缺失本身就说明启动卡住。
 - `felis_image_build_failures_total`：构建任务失败时递增。
 - `felis_reaper_worlds_deleted_total`：世界卷在备份后被实际删除时递增；突然增长说明有世界超过了闲置期限，应确认玩家进服事件正常上报。
+- `felis_db_backup_last_success_timestamp_seconds{label}` 和 `felis_db_backup_last_size_bytes{label}`：按备份包的标签（每日备份为 `daily`，手动备份为 `manual`，升级与恢复前自动生成的备份为 `pre-migrate`、`pre-restore`）给出最新一个控制面数据库备份包的完成时间（Unix 秒）和大小。felis-api 在每次采集时读取数据库中的备份记录，尚未记录任何备份时不提供这两个指标。
 - `felis_http_requests_total{face,method,route,code}` 和 `felis_http_request_duration_seconds{face,route}`：按匹配的路由模式（例如 `/api/v1/servers/{name}/status`，没有匹配的路由时为 `unmatched`）统计每个 API 请求；`face` 为 `internal` 或 `external`。日志流计入请求数，但不计入延迟直方图。某一路由的 `code=~"5.."` 增加可将故障定位到单个处理器；`route="unmatched"` 增加通常是有人在扫描。
 - felis-api 的 Go 运行时和进程指标（`go_*`、`process_*`）：goroutine、堆和打开的文件描述符。goroutine 只增不减通常意味着日志流或上传没有结束。
 - `go_sql_*{db_name="felis"}`：API 的数据库连接池，上限 25 个连接，每个连接默认 `statement_timeout=15s`、`idle_in_transaction_session_timeout=60s`（`[database] url` 中已设置的值保留）。`go_sql_in_use_connections` 持续等于 `go_sql_max_open_connections` 且 `go_sql_wait_count_total` 增长，说明请求在排队等待连接，应检查慢查询或锁（`SELECT pid, state, wait_event, query FROM pg_stat_activity`）。被超时中止的语句记录 `canceling statement due to statement timeout`。
@@ -198,17 +201,30 @@ sudo k3s kubectl -n minecraft logs login-0 | grep 'link status poll'
 
 ### 采集指标 {#scraping}
 
-指标来自两个进程：
+指标来自两个进程，Chart 为每个进程创建一个只提供 `/metrics` 的 ClusterIP Service：
 
-- `felis-operator` Pod 的 `:8080/metrics`：`felis_servers_total`、`felis_server_phase`、`felis_start_duration_seconds`、`felis_build_info{component="operator"}`，以及 controller-runtime 的 `controller_runtime_reconcile_*` 和 `workqueue_*`。Chart 不为该端口创建 Service，可按 Pod 发现（例如 PodMonitor）采集。
-- felis-api 内部接口的 `:8081/metrics`（Service `felis-api-internal`）：`felis_build_info{component="api"}`、`felis_http_*`、`go_*`/`process_*`、`go_sql_*`、`felis_image_build_failures_total` 和上述登录相关指标。与健康探测一样无需认证，仅在 ClusterIP 上提供，外部接口不提供该路径。网络策略只允许 Felis 自身的组件访问内部接口，采集前须另行添加允许 Prometheus 所在命名空间访问 felis-api 8081 端口的 NetworkPolicy。
-- `felis_reaper_worlds_deleted_total` 产生于一次性的世界清理 CronJob，它在采集间隔之前就已退出；没有 pushgateway 时无法采集，应改为查看清理 Pod 的日志或 `world_backups` 表。
+| Service | 端口 | 指标 |
+| --- | --- | --- |
+| `felis-operator-metrics` | 8080 | `felis_servers_total`、`felis_server_phase`、`felis_start_duration_seconds`、`felis_build_info{component="operator"}`，以及 controller-runtime 的 `controller_runtime_reconcile_*` 和 `workqueue_*` |
+| `felis-api-metrics` | 9090 | `felis_build_info{component="api"}`、`felis_http_*`、`go_*`/`process_*`、`go_sql_*`、`felis_image_build_failures_total`、数据库备份指标和上述登录相关指标 |
 
-数据库备份的时效不以指标形式提供，由看门狗和「控制面数据库备份」卡片报告。
+两个端口都无需认证。Chart 同时创建网络策略 `felis-operator-metrics-ingress` 和 `felis-api-metrics-ingress`，只允许标签匹配 `metrics.scraperNamespaceLabels` 的命名空间访问这两个端口；默认值 `kubernetes.io/metadata.name: monitoring` 对应名为 `monitoring` 的命名空间，Prometheus 运行在其他命名空间时应修改该值。两个 Service 带有 `prometheus.io/scrape`、`prometheus.io/port` 和 `prometheus.io/path` 注解，可由按注解发现的 Prometheus 直接采集。
+
+使用 prometheus-operator（例如 kube-prometheus-stack）时，设置 `metrics.serviceMonitor.enabled=true`，Chart 创建同时选中两个 Service 的 ServiceMonitor `felis`；`metrics.serviceMonitor.labels` 为其添加标签，以匹配 Prometheus 的 `serviceMonitorSelector`（kube-prometheus-stack 默认要求 `release: <发布名>`），`metrics.serviceMonitor.interval` 设置采集间隔，默认 30 秒。集群中须已安装 prometheus-operator 的 CRD。参数的修改方法见 [Helm 参数](/reference/configuration#helm-values)，例如：
+
+```bash
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
+  --version <当前 chart 版本> -n felis --reset-then-reuse-values \
+  --set metrics.serviceMonitor.enabled=true --set metrics.serviceMonitor.labels.release=kube-prometheus-stack
+```
+
+`metrics.enabled=false` 不创建上述 Service、网络策略和 ServiceMonitor，felis-api 和 felis-operator 也不再监听指标端口。
+
+`felis_reaper_worlds_deleted_total` 产生于一次性的世界清理 CronJob，它在采集间隔之前就已退出；没有 pushgateway 时无法采集，应改为查看清理 Pod 的日志或 `world_backups` 表。
 
 ### 告警规则 {#alert-rules}
 
-Felis 源码仓库的 `deploy/alerts/` 目录提供现成的规则，分为以下几组：
+Chart 附带现成的告警规则（源码仓库中的 `charts/felis/files/felis-alerts.yaml`），分为以下几组：
 
 - **控制面**：`felis-operator` 或 `felis-api` 停止或未被采集（`FelisOperatorDown`、`FelisAPIDown`）。
 - **服务器**：登录空间或其他系统服务器未运行（`FelisLoginGateDown`、`FelisSystemServerDown`），用户服务器处于 `Failed`（`FelisServerFailed`）。
@@ -216,13 +232,15 @@ Felis 源码仓库的 `deploy/alerts/` 目录提供现成的规则，分为以�
 - **世界任务**（需要 kube-state-metrics）：备份、恢复或清理任务失败（`FelisWorldJobFailed`），世界清理 26 小时未成功（`FelisReaperStale`）。
 - **构建与启动**：构建失败和启动缓慢。
 - **节点**：磁盘和内存阈值，以及 kubelet 的 `DiskPressure` 状态。
-- **数据库备份**：`FelisDBBackupStale`、`FelisDBBackupMetricMissing` 依赖 node-exporter 的 textfile collector，Helm 安装不产生对应指标，应移除这两条规则。
+- **数据库备份**：超过 26 小时没有新的每日备份包（`FelisDBBackupStale`），或从未记录、未采集到每日备份（`FelisDBBackupMetricMissing`）。
 - **登录滥用**：邮件额度、中继失败、限流、账号验证码锁定、登录拒绝率，以及审计记录丢失。
 
 加载规则：
 
-- 普通 Prometheus：将 `felis-alerts.yaml` 加入 `rule_files`，并可用 `promtool check rules felis-alerts.yaml` 检查规则。
-- kube-prometheus-stack 或 prometheus-operator：执行 `kubectl apply -f felis-prometheusrule.yaml`，并将其 `release:` 标签调整为与所用规则选择器（ruleSelector）匹配。
+- kube-prometheus-stack 或 prometheus-operator：设置 `metrics.prometheusRule.enabled=true`，Chart 以 PrometheusRule `felis-alerts` 部署规则；`metrics.prometheusRule.labels` 为其添加标签，以匹配 Prometheus 的 `ruleSelector`（kube-prometheus-stack 默认要求 `release: <发布名>`）。规则随 chart 升级而更新。
+- 普通 Prometheus：将 `felis-alerts.yaml` 加入 `rule_files`，并可用 `promtool check rules felis-alerts.yaml` 检查规则。升级 Felis 后应换用新版本 chart 中的文件。
+
+规则中的世界任务和节点两组分别依赖 kube-state-metrics 和 node-exporter，未部署时这些规则不会触发。
 
 ## 导出审计日志 {#audit-export}
 

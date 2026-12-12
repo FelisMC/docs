@@ -1482,7 +1482,7 @@ k3s issues its client and serving certificates (API server, kubelet, admin kubec
 
 **Diagnosis**
 
-The watchdog does not check the k3s certificates; look up the earliest expiry regularly:
+On every run the watchdog connects to the kubelet on each Ready node, and to the API server on each controller, and reads their certificates: when the earliest expires within 30 days it raises the warning `k3s-certs/<node>`, critical within 7 days or once expired. The certificates served on no port, such as etcd's and the admin kubeconfig's, can only be read on the node:
 
 ```bash
 sudo k3s certificate check --output table

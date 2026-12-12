@@ -44,7 +44,7 @@ What bounds growth:
 
 - **World archives**: the backup retention and the optional backup store cap ([Retention](/en/operations/backup#retention)). A backup Job refuses to write an archive that would leave less than 10% of the archive filesystem free.
 - **Database bundles**: a fixed number per label ([Bundle contents and retention](/en/operations/backup#bundle-contents)).
-- **Registry**: every 6 hours felis-api deletes the image manifests nothing uses. Images pushed in the last 24 hours, whitelisted images, images servers pin and the 5 newest tagged builds of each platform repository are kept.
+- **Registry**: every 6 hours felis-api deletes the image manifests nothing uses. Images pushed in the last 24 hours, whitelisted images, images servers pin and the 5 newest tagged builds of each platform repository are kept. The `gc` container in the registry pod reclaims the image layers no manifest references any longer every 24 hours, which frees their space; a pod that starts 24 hours or more after the last run reclaims them at once. While it runs the registry is read-only: pushes are refused for the moment and pulls are unaffected. Its log is `sudo k3s kubectl -n felis logs deploy/registry -c gc`.
 
 Give the host at least **40 GB**, and 60 GB or more once worlds and custom images accumulate. Above 85% full, k3s starts deleting cached images; near 95% it evicts pods.
 

@@ -44,6 +44,10 @@ The flags and environment variables of the install command are listed under [Ins
 | `networkPolicies.velocityCIDRs` | Empty | Additional ranges that may reach game server port 25565, such as a proxy outside the cluster. |
 | `networkPolicies.packageSourceCIDRs` | Empty | External package source ranges build Pods may reach. When empty, build Pods cannot reach the internet. |
 | `networkPolicies.registryNodeCIDRs` | Empty | Node addresses that may pull images from the in-cluster image registry. The installer fills them in once the cluster has a worker node. |
+| `metrics.enabled` | `true` | Opens the metrics ports of felis-api and felis-operator and creates the Services `felis-api-metrics` and `felis-operator-metrics`; see [Scraping](/en/operations/monitoring#scraping). |
+| `metrics.scraperNamespaceLabels` | `kubernetes.io/metadata.name: monitoring` | The labels of the namespaces that may reach the metrics ports. |
+| `metrics.serviceMonitor.enabled`, `.labels`, `.interval` | `false`, Empty, `30s` | Whether to create a prometheus-operator ServiceMonitor, and its labels and scrape interval. |
+| `metrics.prometheusRule.enabled`, `.labels` | `false`, Empty | Whether to deploy the alert rules as the PrometheusRule `felis-alerts`, and its labels; see [Alert rules](/en/operations/monitoring#alert-rules). |
 | `distributed.enabled` | `false` | Turns on multi-node mode, which needs `backups.enabled`. The installer turns it on once the cluster has a worker node; see [Adding worker nodes](/en/guide/distributed#add-workers). |
 | `distributed.controllerNode` | Empty | The name of the controller node. When empty, the node the control-plane Pods run on is used. |
 | `controllerHA.enabled` | `false` | Turns on controller high availability; requires `distributed.enabled` and works only in a fresh installation. The installer turns it on for controllers installed with `--ha`; see [Controller high availability](/en/guide/distributed#controller-ha). |

@@ -44,6 +44,10 @@ Felis 的配置分为四层：
 | `networkPolicies.velocityCIDRs` | 空 | 允许访问游戏服务器端口 25565 的额外网段，例如集群外的代理。 |
 | `networkPolicies.packageSourceCIDRs` | 空 | 构建 Pod 可以访问的外部软件源网段。为空时构建 Pod 无法访问外网。 |
 | `networkPolicies.registryNodeCIDRs` | 空 | 可以从集群内镜像仓库拉取镜像的节点地址。集群中有工作节点时由安装器填写。 |
+| `metrics.enabled` | `true` | 为 felis-api 和 felis-operator 开放指标端口，并创建 Service `felis-api-metrics`、`felis-operator-metrics`，见[采集指标](/operations/monitoring#scraping)。 |
+| `metrics.scraperNamespaceLabels` | `kubernetes.io/metadata.name: monitoring` | 允许访问指标端口的命名空间的标签。 |
+| `metrics.serviceMonitor.enabled`、`.labels`、`.interval` | `false`、空、`30s` | 是否创建 prometheus-operator 的 ServiceMonitor，以及其标签和采集间隔。 |
+| `metrics.prometheusRule.enabled`、`.labels` | `false`、空 | 是否以 PrometheusRule `felis-alerts` 部署告警规则，以及其标签，见[告警规则](/operations/monitoring#alert-rules)。 |
 | `distributed.enabled` | `false` | 开启多机模式，须同时开启 `backups.enabled`。集群中有工作节点时由安装器开启，见[接入工作节点](/guide/distributed#add-workers)。 |
 | `distributed.controllerNode` | 空 | 控制节点的名称。留空时取控制面 Pod 所在的节点。 |
 | `controllerHA.enabled` | `false` | 开启主控高可用，须同时开启 `distributed.enabled`，且只能用于全新安装。以 `--ha` 安装的控制节点由安装器开启，见[主控高可用](/guide/distributed#controller-ha)。 |

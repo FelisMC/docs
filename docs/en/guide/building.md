@@ -144,7 +144,7 @@ The end-to-end tests run in the `e2e` workflow on GitHub Actions: they deploy th
 **Alert rules**: with Prometheus's `promtool`:
 
 ```bash
-promtool check rules deploy/alerts/felis-alerts.yaml
+promtool check rules charts/felis/files/felis-alerts.yaml
 ```
 
 **Panel**: run in `panel/`.

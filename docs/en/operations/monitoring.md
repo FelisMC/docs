@@ -56,6 +56,7 @@ The watchdog runs from the CronJob `felis-watchdog`, every 5 minutes by default;
 | Check | Mailed after | Severity |
 | --- | --- | --- |
 | The control-plane Deployment `felis-postgres`, `felis-api`, `felis-operator` or `registry` is missing or has no available pod | 5 min | Critical |
+| The game proxy `felis-velocity` has no available pod; with controller high availability, a proxy unavailable on some controllers raises a warning | 5 min | Critical |
 | The Kubernetes API is unreachable; the cluster checks below are then unknown and keep their state | 5 min | Critical |
 | The login space should run and is not `Running` | 10 min | Critical |
 | Another system server (the lobby) should run and is not `Running` | 10 min | Warning |
@@ -63,6 +64,7 @@ The watchdog runs from the CronJob `felis-watchdog`, every 5 minutes by default;
 | A backup, restore or world cleanup job failed in the last 24 hours | At once, once | Warning |
 | The world cleanup CronJob last succeeded more than 26 hours ago | At once | Warning |
 | A node is `NotReady`, or the kubelet reports disk, memory or PID pressure | 5 min (pressure: 2 min) | Critical |
+| The kubelet certificate on a Ready node, or the API server certificate on a controller, expires within 30 days (critical within 7 days or once expired; see [k3s certificates are about to expire](/en/operations/troubleshooting#k3s-certificates)) | At once | Warning |
 | The network policy `felis-server-egress` does not deny a node its own address, so servers are held back from starting (see [The host's address changed](/en/operations/troubleshooting#host-address-changed)) | 5 min | Critical |
 | PostgreSQL is unreachable | 3 min | Critical |
 | The newest daily database bundle recorded in the database is more than 26 hours old, or none exists; a later manual bundle does not clear it | 10 min | Critical |
@@ -163,6 +165,7 @@ A URL with a query string (`?`) has no `/fail` endpoint, so a failing run sends 
 - `felis_start_duration_seconds`: a histogram, observed once per start when readiness is first reached. A start that never completes contributes nothing, so missing observations are themselves the sign that starts are hanging.
 - `felis_image_build_failures_total`: increments when a build job fails.
 - `felis_reaper_worlds_deleted_total`: increments when a world volume is actually deleted after its backup; a spike means worlds crossed the idle limit, so check that player join events are being reported.
+- `felis_db_backup_last_success_timestamp_seconds{label}` and `felis_db_backup_last_size_bytes{label}`: the completion time (Unix seconds) and size of the newest control-plane database bundle, by bundle label (`daily` for the daily backup, `manual` for a manual one, `pre-migrate` and `pre-restore` for the bundles taken before an upgrade or a restore). felis-api reads the backup record in the database on every scrape and offers neither series until a backup is recorded.
 - `felis_http_requests_total{face,method,route,code}` and `felis_http_request_duration_seconds{face,route}`: every API request, by the route pattern it matched (such as `/api/v1/servers/{name}/status`; `unmatched` when no route serves the path). `face` is `internal` or `external`. Log streams count as requests but stay out of the latency histogram. A rise in `code=~"5.."` on one route narrows a failure to one handler; a rise in `route="unmatched"` usually means someone is scanning.
 - felis-api's Go runtime and process series (`go_*`, `process_*`): goroutines, heap and open file descriptors. Goroutines that climb without falling back usually mean log streams or uploads that never end.
 - `go_sql_*{db_name="felis"}`: the API's database connection pool. It is capped at 25 connections, and every connection runs with `statement_timeout=15s` and `idle_in_transaction_session_timeout=60s` unless the `[database] url` sets its own. `go_sql_in_use_connections` sitting at `go_sql_max_open_connections` while `go_sql_wait_count_total` climbs means requests are queueing for a connection; look for a slow query or a lock (`SELECT pid, state, wait_event, query FROM pg_stat_activity`). A statement cut off by the limit logs `canceling statement due to statement timeout`.
@@ -198,17 +201,30 @@ sudo k3s kubectl -n minecraft logs login-0 | grep 'link status poll'
 
 ### Scraping {#scraping}
 
-The series come from two processes:
+The series come from two processes, and the chart gives each a ClusterIP Service that serves only `/metrics`:
 
-- The `felis-operator` pod on `:8080/metrics`: `felis_servers_total`, `felis_server_phase`, `felis_start_duration_seconds`, `felis_build_info{component="operator"}`, and controller-runtime's `controller_runtime_reconcile_*` and `workqueue_*` series. The chart creates no Service for this port, so scrape it by pod discovery (for example a PodMonitor).
-- felis-api's internal face on `:8081/metrics` (Service `felis-api-internal`): `felis_build_info{component="api"}`, the `felis_http_*`, `go_*`/`process_*` and `go_sql_*` series, `felis_image_build_failures_total` and the sign-in series above. Unauthenticated like the health probes, served on the ClusterIP only, and never on the external face. The network policies admit only Felis's own components to the internal face, so add a NetworkPolicy that lets Prometheus's namespace reach felis-api on port 8081 before scraping.
-- `felis_reaper_worlds_deleted_total` is produced inside the one-shot world cleanup CronJob, which exits long before any scrape interval; without a pushgateway it cannot be scraped. Read the cleanup pod's log or the `world_backups` table instead.
+| Service | Port | Series |
+| --- | --- | --- |
+| `felis-operator-metrics` | 8080 | `felis_servers_total`, `felis_server_phase`, `felis_start_duration_seconds`, `felis_build_info{component="operator"}`, and controller-runtime's `controller_runtime_reconcile_*` and `workqueue_*` series |
+| `felis-api-metrics` | 9090 | `felis_build_info{component="api"}`, the `felis_http_*`, `go_*`/`process_*` and `go_sql_*` series, `felis_image_build_failures_total`, the database backup series and the sign-in series above |
 
-Database backup freshness is not offered as a metric; the watchdog and the **Control-plane database backup** card report it.
+Neither port requires authentication. The chart also creates the network policies `felis-operator-metrics-ingress` and `felis-api-metrics-ingress`, which admit to these ports only the namespaces whose labels match `metrics.scraperNamespaceLabels`; the default `kubernetes.io/metadata.name: monitoring` matches a namespace named `monitoring`, so change it when Prometheus runs elsewhere. Both Services carry the `prometheus.io/scrape`, `prometheus.io/port` and `prometheus.io/path` annotations for a Prometheus that discovers targets by annotation.
+
+With prometheus-operator (for example kube-prometheus-stack), set `metrics.serviceMonitor.enabled=true` and the chart creates the ServiceMonitor `felis`, which selects both Services; `metrics.serviceMonitor.labels` adds labels to match Prometheus's `serviceMonitorSelector` (kube-prometheus-stack requires `release: <release name>` by default), and `metrics.serviceMonitor.interval` sets the scrape interval, 30 seconds by default. The prometheus-operator CRDs must already be installed. For how to change values, see [Helm values](/en/reference/configuration#helm-values), for example:
+
+```bash
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
+  --version <current chart version> -n felis --reset-then-reuse-values \
+  --set metrics.serviceMonitor.enabled=true --set metrics.serviceMonitor.labels.release=kube-prometheus-stack
+```
+
+With `metrics.enabled=false` the chart creates none of these Services, network policies or ServiceMonitor, and felis-api and felis-operator listen on no metrics port.
+
+`felis_reaper_worlds_deleted_total` is produced inside the one-shot world cleanup CronJob, which exits long before any scrape interval; without a pushgateway it cannot be scraped. Read the cleanup pod's log or the `world_backups` table instead.
 
 ### Alert rules {#alert-rules}
 
-The `deploy/alerts/` directory of the Felis source repository ships ready-made rules in these groups:
+The chart ships ready-made alert rules (`charts/felis/files/felis-alerts.yaml` in the source repository) in these groups:
 
 - **Control plane**: `felis-operator` or `felis-api` down or not scraped (`FelisOperatorDown`, `FelisAPIDown`).
 - **Servers**: the login space or another system server not running (`FelisLoginGateDown`, `FelisSystemServerDown`), and a user server in `Failed` (`FelisServerFailed`).
@@ -216,13 +232,15 @@ The `deploy/alerts/` directory of the Felis source repository ships ready-made r
 - **World jobs** (needs kube-state-metrics): a failed backup, restore or cleanup job (`FelisWorldJobFailed`), and a world cleanup that has not succeeded for 26 hours (`FelisReaperStale`).
 - **Builds and starts**: build failures and slow starts.
 - **Node**: disk and memory thresholds, and the kubelet `DiskPressure` condition.
-- **Database backups**: `FelisDBBackupStale` and `FelisDBBackupMetricMissing` depend on node-exporter's textfile collector; a Helm installation produces no such metric, so remove these two rules.
+- **Database backups**: no new daily bundle for 26 hours (`FelisDBBackupStale`), or no daily backup recorded or scraped at all (`FelisDBBackupMetricMissing`).
 - **Sign-in abuse**: the mail budget, relay failures, throttled floods, account code locks and the refused sign-in rate, plus lost audit records.
 
 To load the rules:
 
-- Plain Prometheus: add `felis-alerts.yaml` to `rule_files`, and check it with `promtool check rules felis-alerts.yaml`.
-- kube-prometheus-stack or prometheus-operator: run `kubectl apply -f felis-prometheusrule.yaml`, after adjusting its `release:` label to your stack's ruleSelector.
+- kube-prometheus-stack or prometheus-operator: set `metrics.prometheusRule.enabled=true` and the chart deploys the rules as the PrometheusRule `felis-alerts`; `metrics.prometheusRule.labels` adds labels to match Prometheus's `ruleSelector` (kube-prometheus-stack requires `release: <release name>` by default). The rules follow each chart upgrade.
+- Plain Prometheus: add `felis-alerts.yaml` to `rule_files`, and check it with `promtool check rules felis-alerts.yaml`. Take the file from the new chart after each Felis upgrade.
+
+The world job and node groups depend on kube-state-metrics and node-exporter; without them those rules never fire.
 
 ## Exporting the audit log {#audit-export}
 

@@ -1195,7 +1195,7 @@ k3s 自行签发的客户端和服务端证书（API 服务器、kubelet、管�
 
 **排查**
 
-看门狗不检查 k3s 证书，应定期查看最早的过期时间：
+看门狗每次运行时连接每个就绪节点上的 kubelet，以及控制节点上的 API 服务器，读取其证书：最早的证书将在 30 天内过期时发送警告 `k3s-certs/<节点名>`，7 天内或已过期时为严重。etcd 和管理员 kubeconfig 等不经网络提供的证书只能在节点上查看：
 
 ```bash
 sudo k3s certificate check --output table
