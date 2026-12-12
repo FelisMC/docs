@@ -37,7 +37,7 @@ Platform configuration and secrets are kept in Kubernetes Secrets; see [Secrets]
 
 ## Scheduled tasks {#scheduled-tasks}
 
-Besides the long-running components above, the chart creates these CronJobs. Times follow the host's time zone and can be changed with the Helm values `cronjobs.<task>.schedule`; see [Helm values](/en/reference/configuration#helm-values).
+Besides the long-running components above, the chart creates these CronJobs. Times follow the host's time zone and can be changed with the Helm values `cronjobs.<task>.schedule`; see [Helm values](/en/reference/configuration#helm-values). The time of the daily database backup can also be changed in the panel; see [Daily backup schedule](/en/operations/backup#daily-schedule).
 
 | CronJob | Namespace | Default schedule | Purpose |
 | --- | --- | --- | --- |
@@ -95,6 +95,7 @@ The Owner can run the following operations on the operator console, under **Main
 - One platform task runs at a time. Until it finishes, a new request is answered with `409 node_operation_busy`, and the panel shows "Another host task is running. This action becomes available when it finishes."
 - Platform tasks accept a fixed list of operations and validate every parameter. They offer no general command execution.
 - Every task requires a fresh identity confirmation (a passkey or an email code, valid for 5 minutes) and is recorded in the audit log under `platform.host.*`; node operations are recorded under `platform.node.*`.
+- Some tasks can also be started on the controller host with `sudo felis`. Root on the host authorizes them, and the audit log records `command-line` as the actor; see the [CLI reference](/en/reference/cli#wrapper).
 - Keys and tokens entered in the panel (bucket keys, the Cloudflare Tunnel token) are written only to the matching Secret. They never appear in the task log or an API response.
 - The stage, log and result of each task stay readable in the panel. Losing the panel connection does not stop a task.
 
@@ -103,20 +104,29 @@ The Owner can run the following operations on the operator console, under **Main
 | Operation | Panel location | Command line |
 | --- | --- | --- |
 | Cluster status: nodes, memory, control-plane components and the game proxy | **Maintenance & Backups → Status** | `felis status` |
-| The newest database backups | **Maintenance & Backups → Backups** → **Control-plane database backup** | See [Database backups](/en/operations/backup#database-backups) |
+| Read watchdog alerts, hold alert mail or ignore a single alert | **Maintenance & Backups → Status** → **Watchdog alerts** | See [Watchdog](/en/operations/monitoring#watchdog) |
+| Back up the database now | **Maintenance & Backups → Backups** → **Control-plane database backup** → **Back up now** | See [Database backups](/en/operations/backup#bundle-schedule) |
+| Verify, restore and delete database bundles | **Maintenance & Backups → Backups** → **Database backups on this host** | See [Managing bundles in the panel](/en/operations/backup#manage-bundles) |
+| Time and number kept of the daily database backup | **Maintenance & Backups → Backups** → **Database backups on this host** → **Daily backup schedule** | Helm value `cronjobs.dbBackup.schedule` |
+| Back up all or selected worlds | **Maintenance & Backups → Backups** → **Back up worlds now** | See [Back up every world](/en/operations/backup#backup-now) |
+| Health check | **Maintenance & Backups → Diagnostics** → **Health check** | `felis doctor` |
+| Create a support bundle | **Maintenance & Backups → Diagnostics** → **Support bundle** | — |
 | Audit log export | **Maintenance & Backups → Backups** → **Export audit log** | — |
 | Component versions | **Maintenance & Backups → Updates** → **Component versions** | `felis update` |
 | Access method: direct, own reverse proxy, Cloudflare Tunnel | **Platform settings → Access and security** → **Access and domain** → **Apply access method** | — |
-| Checking and changing the root domain | **Platform settings → Access and security** → **Access and domain** → **Root domain**: **Check current domain**, **Change domain** | — |
+| Checking and changing the root domain | **Platform settings → Access and security** → **Access and domain** → **Root domain**: **Check current domain**, **Change domain** | `felis domain check`, `felis domain set` |
 | Upload storage: the upload volume or an S3-compatible bucket | **Platform settings → Access and security** → **Upload storage** → **Apply storage** | — |
-| System server completion | **Platform settings → Access and security** → **System server completion** → **Run completion** | — |
+| Rotating the generated tokens, the forwarding secret and the database password | **Platform settings → Access and security** → **Credential rotation** | See [Rotating credentials](/en/reference/configuration#rotate-credentials) |
+| The game proxy's heap ceiling | **Platform settings → Access and security** → **Game proxy** | Helm value `velocity.xmx` |
+| System server completion | **Platform settings → Access and security** → **System server completion** → **Run completion** | `felis converge` |
 | Mail relay | **Platform settings → Notifications and retention** → **Mail delivery** | `[smtp]` in `felis.toml` |
 | External heartbeat URL | **Platform settings → Notifications and retention** → **Monitoring heartbeat** | — |
 | Backup and audit retention | **Platform settings → Notifications and retention** → **Backup and audit retention** | `[archive]` and `[audit]` in `felis.toml` |
-| Approving and fencing worker nodes | **Platform settings → Distributed** → **Nodes** | — |
+| Approving and fencing worker nodes | **Platform settings → Distributed** → **Nodes** | `felis node approve`, `felis node fence` |
+| A server's forwarding mode | The server's **Settings** → **Forwarding mode** → **Change forwarding** | See [Forwarding mode](/en/guide/servers#forwarding-mode) |
 
 ::: warning
-Changing the access method, the domain or the upload storage restarts the panel. Read the matching page first, for example [Changing the root domain](/en/operations/access#change-domain).
+Changing the access method, the domain or the upload storage restarts the panel; changing the game proxy's heap ceiling restarts the proxy and disconnects every player; restoring the database stops the panel and the operator until the restore ends. Read the matching page first, for example [Changing the root domain](/en/operations/access#change-domain) and [Restoring the database](/en/operations/backup#restore-database).
 :::
 
 The Dashboard shows the Owner a **Platform status** bar: open alerts, the newest database backup and the disk with the least free space, each linking to the matching tab.
@@ -126,12 +136,10 @@ The Dashboard shows the Owner a **Platform status** bar: open alerts, the newest
 The panel does not offer the following:
 
 - **Installation and upgrades**: the first installation, rerunning the install command, and upgrading to a new version; see [Upgrading](/en/operations/upgrade#update).
-- **Helm values**: storage sizes, scheduled tasks, the game proxy's memory and network policies; see [Helm values](/en/reference/configuration#helm-values).
+- **Helm values**: storage sizes, scheduled tasks other than the daily database backup, and network policies; see [Helm values](/en/reference/configuration#helm-values).
 - **`felis setup-link`**, which issues the setup link that creates the first Owner. Until then nobody can sign in to the panel.
 - **`felis break-glass`**, which restores access when no Owner can sign in and therefore does not depend on the panel; see [Emergency access](/en/operations/access#break-glass).
-- **Database restores**: a cluster installation offers no restore command yet; see [Restoring the database](/en/operations/backup#restore-database).
 - **Joining worker nodes**: create a join token on the controller and run `felis node join` on the worker; see [Adding worker nodes](/en/guide/distributed#add-workers).
-- **A server's forwarding mode**; see [Forwarding mode](/en/guide/servers#forwarding-mode).
 - **Uninstalling**; see [Uninstall and reinstall](/en/operations/uninstall#uninstall).
 
 For the full usage of each command, see [Command-line reference](/en/reference/cli#wrapper).

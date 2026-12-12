@@ -60,7 +60,9 @@ PostgreSQL 以 `felis-postgres` Deployment 运行在 k3s 中，数据保存在�
 
 ### 游戏代理内存 {#proxy-heap}
 
-游戏代理（Velocity）每位玩家所需内存很少。其堆内存上限为 Helm 参数 `velocity.xmx`，默认 `512M`，格式为 `<n>M` 或 `<n>G`。代理日志（`sudo k3s kubectl -n felis logs deploy/felis-velocity`）出现较长的垃圾回收停顿或 `OutOfMemoryError` 时，应调高该值，修改方法见[修改 Helm 参数](/reference/configuration#helm-values)。
+游戏代理（Velocity）每位玩家所需内存很少，其堆内存上限默认为 `512M`。代理日志（`sudo k3s kubectl -n felis logs deploy/felis-velocity`）出现较长的垃圾回收停顿或 `OutOfMemoryError` 时，应调高该值。
+
+所有者在「平台设置 → 访问与安全」的「游戏代理」中修改内存上限，格式为 `<n>M` 或 `<n>G`，取值 256M 至 64G。修改需要重新验证身份，并以 `platform.host.host-settings` 记入审计日志。在面板中设置的值优先于 Helm 参数 `velocity.xmx`（见[Helm 参数](/reference/configuration#helm-values)），升级与重新运行安装器后保留。
 
 ::: warning 注意
 修改内存上限会重启游戏代理，所有在线玩家都会被断开。请在玩家较少时操作。

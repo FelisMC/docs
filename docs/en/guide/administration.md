@@ -249,7 +249,7 @@ The operations on the **Access and security** tab, apart from **API keys**, run 
 | Upload storage | Change where submission uploads are stored | [Upload storage](/en/operations/storage#upload-storage) |
 | System server completion | Restore the login space and the lobby, give user servers without an idle setting the default idle stop, and optionally enable RCON on user servers that lack it | [Platform tasks](/en/reference/architecture#platform-tasks) |
 
-For the task rules and the full list of operations, see [Operations run from the panel](/en/operations/#panel-host-operations). The game proxy's memory ceiling is set with the Helm value `velocity.xmx`; see [Proxy memory](/en/guide/requirements#proxy-heap).
+For the task rules and the full list of operations, see [Operations run from the panel](/en/operations/#panel-host-operations). The game proxy's heap ceiling is changed under **Game proxy** on **Platform settings → Access and security**; see [Game proxy memory](/en/guide/requirements#proxy-heap).
 
 ### API keys {#api-keys}
 

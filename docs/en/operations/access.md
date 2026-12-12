@@ -101,10 +101,10 @@ With Cloudflare Tunnel, the in-cluster connector `felis-cloudflared` connects ou
 2. Add one Public Hostname for the panel hostname and one for the operator console hostname. Set the service to `https://felis-api.felis.svc.cluster.local:443` and turn on No TLS Verify in the TLS settings.
 3. Copy the tunnel's token, enter it on the **Access and domain** card, and apply.
 
-Felis stores the token in the Secret `felis-cloudflared`, deploys the connector `felis-cloudflared` in the cluster, and then makes the felis-api Service reachable only inside the cluster, closing the panel port.
+Felis stores the token in the Secret `felis-cloudflared`, deploys the connector `felis-cloudflared` in the cluster, and waits up to 2 minutes for the connector to connect to Cloudflare. Once the connector is ready, Felis makes the felis-api Service reachable only inside the cluster, closing the panel port. If the connector has not connected within 2 minutes, the task fails and the access method stays as it was; the log asks you to check the tunnel token and that the cluster reaches Cloudflare on port 7844. After a token change, the connector restarts with the new token.
 
 ::: warning
-Once applied, the panel can be reached only through the tunnel. Before applying, confirm that both Public Hostnames exist with the right service address and TLS setting; after applying, check that the connector is ready with `sudo k3s kubectl -n felis rollout status deploy/felis-cloudflared`.
+Once applied, the panel can be reached only through the tunnel. Before applying, confirm that both Public Hostnames exist with the right service address and TLS setting.
 :::
 
 #### Adding Access to the operator console {#cloudflare-access}
@@ -124,7 +124,7 @@ The tunnel, its DNS records and the Access application live in your Cloudflare a
 On the first installation the chart generates a self-signed certificate, stored in the Secret `felis-api-tls`, which felis-api loads when it starts. The certificate is valid for 10 years and names felis-api's in-cluster hostnames and the panel and operator console hostnames known at installation. Upgrades and reruns of the install command keep the existing Secret and issue no new certificate.
 
 - With your own reverse proxy or Cloudflare Tunnel, public TLS terminates at the proxy or at Cloudflare; the self-signed certificate only secures the hop to felis-api.
-- Changing the root domain does not reissue the certificate. With direct access, browsers warn about the new hostnames as well.
+- When a new root domain, or a hostname set with the access method, is not covered by the certificate the chart generated, Felis issues a new self-signed certificate of the same kind for the new hostnames, and felis-api loads it when it restarts. A certificate you installed yourself stays in place, and the task log asks you to switch to one that covers the new hostnames.
 - k3s's own certificates are separate from the panel certificate; for their renewal, see [k3s certificates](/en/operations/troubleshooting#k3s-certificates).
 
 To use your own certificate:
@@ -173,7 +173,7 @@ Panel and operator console hostnames at their defaults (`console.<root domain>`,
 What needs handling separately:
 
 - **Cloudflare**: the tunnel routes and the Access application still carry the old names. Update the Public Hostnames and the Access application in Cloudflare, then apply the Cloudflare Tunnel access method again in the panel.
-- **The panel certificate**: with direct access, switch to a certificate that covers the new hostnames as described in [Panel TLS certificate](#tls).
+- **The panel certificate**: the self-signed certificate the chart generated is reissued with the domain. With a certificate of your own, switch to one that covers the new hostnames as described in [Panel TLS certificate](#tls).
 
 ## Emergency access {#break-glass}
 

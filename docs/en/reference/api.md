@@ -41,7 +41,7 @@ The internal face authenticates with `Authorization: Bearer <service-token>`. Ea
 | `velocity` | `felis-service-token` | The game proxy plugin | The server list, wake, claim, status, join events, the lobby menu, staff login approval, account linking, the blacklist, the player entry policy |
 | `limbo` | `felis-limbo-token`, with a replica in the `minecraft` namespace | The login space | Link codes, link status, the blacklist, the player entry policy |
 | `build` | `felis-build-token`, with a replica in the `felis-build` namespace | Image build jobs | A submission's build context |
-| `ops` | `felis-ops-token` | No caller in a cluster install yet | World backups of stopped servers, world restores |
+| `ops` | `felis-ops-token` | The **Back up worlds now** task that felis-api runs | World backups, world restores |
 
 A missing or invalid token returns `401`; a valid token for a caller the operation does not list returns `403 wrong_caller`. The audit log records internal calls with the source `internal:<caller>`. The chart generates the tokens at first install and keeps them on upgrade; a cluster install has no command to replace a token yet.
 

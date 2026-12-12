@@ -21,7 +21,7 @@ Felis 只提供开发快照，没有公开发布的 Release 资产。开发快�
 
 - **felis-api 只能以单副本运行。** felis-api 的 Deployment 固定为一个副本；启用上传卷（默认）时，更新先停止旧 Pod 再启动新 Pod，期间 API 短暂不可用。邮箱验证码的重发冷却、投稿频率限制和每用户上传存储预算都只在单个进程内生效，多个后台任务也在进程内运行；把 felis-api 扩展为多个副本会使这些限制失效、后台任务重复执行，因此不受支持。
 - **不自动应用版本更新，也不发送更新通知。** CronJob `felis-update-check` 每日检查一次版本，结果显示在「维护与备份 → 版本更新」中；Felis 不会通过邮件或游戏内消息通知可用更新，也不会自动安装。升级须在主控主机上重新运行安装命令，见[升级](/operations/upgrade#update)。
-- **没有数据库恢复命令。** 数据库备份包保存在卷 `felis-backups` 中，集群安装尚未提供从备份包恢复数据库的命令，见[恢复数据库](/operations/backup#restore-database)。
+- **恢复数据库期间面板不可用。** 恢复以备份包替换全部数据表，期间 felis-api 与 felis-operator 停止运行，无法登录面板，也无法启动或唤醒服务器，见[恢复数据库](/operations/backup#restore-database)。
 
 ## 多机部署与高可用 {#multi-node}
 

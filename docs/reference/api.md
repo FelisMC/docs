@@ -41,7 +41,7 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 | `velocity` | `felis-service-token` | 游戏代理插件 | 服务器列表、唤醒、认领、状态、进服事件、大厅菜单、管理员登录批准、账号绑定、黑名单、玩家进入策略 |
 | `limbo` | `felis-limbo-token`，副本位于 `minecraft` 命名空间 | 登录空间 | 生成绑定码、查询绑定状态、黑名单、玩家进入策略 |
 | `build` | `felis-build-token`，副本位于 `felis-build` 命名空间 | 镜像构建任务 | 读取投稿的构建上下文 |
-| `ops` | `felis-ops-token` | 集群安装中暂无使用者 | 停服世界备份、恢复世界 |
+| `ops` | `felis-ops-token` | felis-api 执行的「立即备份世界」任务 | 世界备份、恢复世界 |
 
 缺少令牌或令牌无效时返回 `401`；令牌有效但调用方不在该操作的列表中时返回 `403 wrong_caller`。审计日志以 `internal:<caller>` 记录内部调用的来源。令牌由 chart 在首次安装时生成，升级时沿用；集群安装目前没有替换令牌的命令。
 

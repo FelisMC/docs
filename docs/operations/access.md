@@ -101,10 +101,10 @@ Cloudflare Tunnel 方式由集群中的连接器 `felis-cloudflared` 主动连�
 2. 为面板域名和管理控制台域名各添加一条 Public Hostname，服务地址填 `https://felis-api.felis.svc.cluster.local:443`，并在 TLS 设置中开启 No TLS Verify。
 3. 复制隧道的 Tunnel Token，在「访问方式与域名」卡片中填写并应用。
 
-Felis 将令牌存入 Secret `felis-cloudflared`，在集群中部署连接器 `felis-cloudflared`，随即将 felis-api 的 Service 改为仅集群内可访问，关闭面板端口。
+Felis 将令牌存入 Secret `felis-cloudflared`，在集群中部署连接器 `felis-cloudflared`，并等待连接器连上 Cloudflare，最长 2 分钟。连接器就绪后，Felis 将 felis-api 的 Service 改为仅集群内可访问，关闭面板端口。连接器在 2 分钟内未连上时任务失败，访问方式保持原样，日志提示检查 Tunnel Token 以及集群到 Cloudflare 7844 端口的连通性。更换 Tunnel Token 后，连接器以新令牌重新启动。
 
 ::: warning 注意
-应用后面板只能经隧道访问。应用前确认两条 Public Hostname 均已配置，且服务地址与 TLS 设置正确；应用后用 `sudo k3s kubectl -n felis rollout status deploy/felis-cloudflared` 确认连接器就绪。
+应用后面板只能经隧道访问。应用前确认两条 Public Hostname 均已配置，且服务地址与 TLS 设置正确。
 :::
 
 #### 为管理控制台添加 Access {#cloudflare-access}
@@ -124,7 +124,7 @@ Felis 只建立隧道，不创建 Access 应用。此时能打开管理控制台
 chart 在首次安装时生成自签证书，保存在 Secret `felis-api-tls` 中，由 felis-api 在启动时加载。证书有效期 10 年，包含 felis-api 的集群内域名，以及安装时已知的面板域名与管理控制台域名。升级与重新运行安装命令时，chart 保留已有的 Secret，不会重新签发。
 
 - 使用自有反向代理或 Cloudflare Tunnel 时，公网 TLS 由反向代理或 Cloudflare 终止，自签证书只用于其与 felis-api 之间的连接。
-- 更换根域名不会重新签发证书。直接访问时，浏览器对新域名同样给出证书警告。
+- 更换根域名或更改访问方式中的域名后，若 chart 生成的证书不覆盖新的面板域名与管理控制台域名，Felis 为新域名重新签发同类自签证书，felis-api 重启后加载。自有证书保持原样，任务日志提示换用覆盖新域名的证书。
 - k3s 自身的证书与面板证书无关，其续期见 [k3s 证书](/operations/troubleshooting#k3s-certificates)。
 
 改用自有证书：
@@ -173,7 +173,7 @@ chart 在首次安装时生成自签证书，保存在 Secret `felis-api-tls` �
 更换后另需处理：
 
 - **Cloudflare**：隧道路由和 Access 应用仍使用旧域名。在 Cloudflare 中更新 Public Hostname 与 Access 应用，然后在面板中重新应用 Cloudflare Tunnel 访问方式。
-- **面板证书**：直接访问时，可按[面板 TLS 证书](#tls)换用覆盖新域名的证书。
+- **面板证书**：chart 生成的自签证书随域名一同重新签发。使用自有证书时，按[面板 TLS 证书](#tls)换用覆盖新域名的证书。
 
 ## 应急访问 {#break-glass}
 

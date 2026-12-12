@@ -45,6 +45,8 @@ checks run as the felis-watchdog CronJob runs them (config /etc/felis/felis.toml
 
 发现问题时退出码为 1，否则为 0，可用于脚本。`felis doctor` 不发送邮件、不发送心跳，也不改变看门狗的状态；它显示的告警由看门狗下一次正式运行按其延迟发送。
 
+面板中的「维护与备份 → 诊断」→「健康检查」以平台任务执行同样的检查，按领域列出结果与排查方向，无需登录主机。
+
 数据库备份的状态另见「维护与备份 → 备份」中的「控制面数据库备份」卡片（见[检查时效](/operations/backup#verify-bundle)）。
 
 ## 看门狗 {#watchdog}
@@ -95,6 +97,15 @@ sudo k3s kubectl -n felis create job felis-watchdog-$(date +%s) --from=cronjob/f
 - **数据库不可用时**仍能发送：看门狗将当前使用的中继、密码和收件人列表缓存在其状态中，无法读取数据库的运行继续使用上次成功运行缓存的中继和收件人。
 
 没有中继或没有已验证邮箱的所有者时，告警只写入日志；配置了心跳时，有未送达的告警期间每次运行都报告心跳的 `/fail`。新安装默认处于此状态，`sudo felis doctor` 的 `alerting` 一项会指出缺少的条件。安装后应在面板中配置中继并验证所有者的邮箱。
+
+### 在面板中查看、暂停与忽略告警 {#alerts-in-panel}
+
+「维护与备份 → 状态」中的「看门狗告警」列出看门狗最近一次运行时仍未解除的告警，以及每项告警首次出现和发送邮件的时间。所有者可在此执行：
+
+- **暂停告警邮件**：选择暂停 1、4 或 24 小时。暂停期间看门狗不发送告警邮件，检查照常进行，告警仍在面板中列出，适用于计划内维护。「恢复告警邮件」提前结束暂停。
+- **忽略**单项告警：被忽略的检查照常运行，但不发送邮件，也不计入未解除的告警。「恢复提醒」后，仍未解除的告警按正常规则发送。
+
+这些设置保存在 ConfigMap `felis-watchdog` 中，看门狗每次运行时读取，并将未解除的告警写回同一 ConfigMap 供面板显示，因此面板中的告警最多比实际情况晚一个运行间隔。两项操作都需要重新验证身份，审计记录为 `platform.host.quiet`、`platform.host.alert-ignore` 与 `platform.host.alert-restore`。以 Helm 参数 `cronjobs.watchdog.enabled=false` 安装时不提供这些操作。
 
 ## 邮件中继 {#mail-relay}
 

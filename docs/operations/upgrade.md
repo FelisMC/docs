@@ -109,4 +109,4 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm rollback felis <修订号> -n fel
 
 回滚恢复该修订的 chart、镜像与 Helm 参数，数据卷、Secret `felis-config` 与面板中保存的设置保持当前内容。
 
-数据库迁移只能向前执行。目标修订的 felis-api 不认识数据库中已执行的迁移时，其初始化容器 `migrate` 失败，日志显示 `database schema is newer than this felis build`，felis-api 无法启动。此时以 `helm rollback` 回到最新的修订，或重新运行安装命令。升级前创建的 `pre-migrate` 备份包保存在卷 `felis-backups` 中；集群安装目前没有从备份包恢复数据库的命令，见[恢复数据库](/operations/backup#restore-database)。
+数据库迁移只能向前执行。目标修订的 felis-api 不认识数据库中已执行的迁移时，其初始化容器 `migrate` 失败，日志显示 `database schema is newer than this felis build`，felis-api 无法启动。此时以 `helm rollback` 回到最新的修订，或重新运行安装命令。升级前创建的 `pre-migrate` 备份包保存在卷 `felis-backups` 中，可在面板中恢复，见[恢复数据库](/operations/backup#restore-database)；恢复后 felis-api 启动时再次将数据库架构升级到当前版本。

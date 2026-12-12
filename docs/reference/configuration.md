@@ -36,9 +36,9 @@ Felis 的配置分为四层：
 | `velocity.enabled` | `true` | 是否部署游戏代理、登录空间与正式大厅。 |
 | `velocity.gamePort` | `25565` | 游戏代理在节点上监听的端口。 |
 | `velocity.image`、`velocity.loginImage`、`velocity.lobbyImage` | 空 | 游戏代理、登录空间与正式大厅的镜像。留空时使用与 Felis 版本对应的官方镜像。felis-api 启动时把仍使用 Felis 镜像的登录空间与正式大厅切换到此处的镜像；在面板中改用其他镜像的保持该镜像。 |
-| `velocity.xmx` | `512M` | 游戏代理的堆内存上限，见[游戏代理内存](/guide/requirements#proxy-heap)。 |
+| `velocity.xmx` | `512M` | 游戏代理的堆内存上限。在面板中设置过内存上限后以面板的值为准，见[游戏代理内存](/guide/requirements#proxy-heap)。 |
 | `velocity.lobbyEula` | `false` | 同意 Minecraft EULA 并在安装时启动正式大厅，等同于安装命令的 `--accept-eula`。 |
-| `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper` 的开关与 cron 表达式。 |
+| `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper` 的开关与 cron 表达式。在面板中设置过数据库每日备份时间后，`cronjobs.dbBackup.schedule` 不再生效，见[每日备份计划](/operations/backup#daily-schedule)。 |
 | `networkPolicies.serverEgressAllowCIDRs` | 空 | 允许游戏服务器访问的额外网段，见[网络隔离](/reference/architecture#network-isolation)。 |
 | `networkPolicies.velocityCIDRs` | 空 | 允许访问游戏服务器端口 25565 的额外网段，例如集群外的代理。 |
 | `networkPolicies.packageSourceCIDRs` | 空 | 构建 Pod 可以访问的外部软件源网段。为空时构建 Pod 无法访问外网。 |
@@ -221,6 +221,22 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 ::: danger 危险
 上述 Secret 以及每个数据库备份包都可用于完全控制本安装。切勿将其复制到不可信的位置，也切勿把其内容粘贴到求助信息中。
 :::
+
+### 轮换凭据 {#rotate-credentials}
+
+凭据疑似泄露，或曾接触主机的人员离开时，所有者可在「平台设置 → 访问与安全」的「凭据轮换」中替换系统生成的凭据。任务生成新值，写入对应的 Secret 及其副本，再重启读取它的组件：
+
+| 凭据 | 写入的 Secret | 影响 |
+| --- | --- | --- |
+| 运维令牌 | `felis-ops-token` | 面板短暂重启。 |
+| 代理令牌 | `felis-service-token` | 面板与游戏代理重启，代理上的玩家被断开。 |
+| 登录空间令牌 | `felis-limbo-token` 及其 `minecraft` 副本 | 面板与登录空间重启，登录空间中的玩家被断开。 |
+| 构建令牌 | `felis-build-token` 及其 `felis-build` 副本 | 面板短暂重启；正在获取构建上下文的构建需要重新发起。 |
+| 镜像仓库凭据 | `felis-registry-auth` | 镜像仓库与面板重启，镜像推送短暂中断。 |
+| 转发密钥 | `felis-forwarding-secret` 及其 `minecraft` 副本 | 游戏代理与所有运行中的游戏服务器重启，所有玩家被断开。正在备份、恢复或写入文件的服务器保持运行，任务日志列出这些服务器，须在其操作结束后于面板中停止再启动。 |
+| 数据库密码 | `felis-db-password`，以及两份 `felis.toml` | 数据库角色 `felis` 的密码更换后，面板重启。新密码未能写入 `felis.toml` 时，任务恢复原密码。 |
+
+轮换需要重新验证身份，并以 `platform.host.rotate-token` 记入审计日志。chart 在升级时沿用 Secret 中的现值，因此轮换后的凭据在升级与重新运行安装器后保持不变。
 
 ### 数据卷 {#volumes}
 

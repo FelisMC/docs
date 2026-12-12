@@ -36,9 +36,9 @@ The flags and environment variables of the install command are listed under [Ins
 | `velocity.enabled` | `true` | Whether to deploy the game proxy, the login space and the lobby. |
 | `velocity.gamePort` | `25565` | The port the game proxy listens on at the node. |
 | `velocity.image`, `velocity.loginImage`, `velocity.lobbyImage` | Empty | The images of the game proxy, the login space and the lobby. When empty, the official images matching the Felis version are used. When felis-api starts, it moves the login space and the lobby to the images set here while they still run a Felis image; one switched to another image in the panel keeps that image. |
-| `velocity.xmx` | `512M` | The game proxy's heap ceiling; see [Proxy memory](/en/guide/requirements#proxy-heap). |
+| `velocity.xmx` | `512M` | The game proxy's heap ceiling. Once a ceiling is set in the panel, the panel's value applies; see [Game proxy memory](/en/guide/requirements#proxy-heap). |
 | `velocity.lobbyEula` | `false` | Accepts the Minecraft EULA and starts the lobby at install time, the same as the install command's `--accept-eula`. |
-| `cronjobs.<task>.enabled`, `cronjobs.<task>.schedule` | See [Scheduled tasks](/en/operations/#scheduled-tasks) | The switch and cron expression of the scheduled tasks `dbBackup`, `watchdog`, `updateCheck`, `buildTools` and `reaper`. |
+| `cronjobs.<task>.enabled`, `cronjobs.<task>.schedule` | See [Scheduled tasks](/en/operations/#scheduled-tasks) | The switch and cron expression of the scheduled tasks `dbBackup`, `watchdog`, `updateCheck`, `buildTools` and `reaper`. Once the daily database backup time is set in the panel, `cronjobs.dbBackup.schedule` no longer applies; see [Daily backup schedule](/en/operations/backup#daily-schedule). |
 | `networkPolicies.serverEgressAllowCIDRs` | Empty | Additional ranges game servers may reach; see [Network isolation](/en/reference/architecture#network-isolation). |
 | `networkPolicies.velocityCIDRs` | Empty | Additional ranges that may reach game server port 25565, such as a proxy outside the cluster. |
 | `networkPolicies.packageSourceCIDRs` | Empty | External package source ranges build Pods may reach. When empty, build Pods cannot reach the internet. |
@@ -221,6 +221,22 @@ The following Secrets are in the `felis` namespace. The chart generates them at 
 ::: danger
 These Secrets, and every database bundle, give full control of the installation. Never copy them to an untrusted place, and never paste their contents into a request for help.
 :::
+
+### Rotating credentials {#rotate-credentials}
+
+When a credential may have leaked, or someone with access to the host leaves, the Owner replaces the generated credentials under **Credential rotation** on **Platform settings → Access and security**. The task generates a new value, writes it to the matching Secret and its copies, and restarts the components that read it:
+
+| Credential | Secrets written | Effect |
+| --- | --- | --- |
+| Operations token | `felis-ops-token` | The panel restarts briefly. |
+| Proxy token | `felis-service-token` | The panel and the game proxy restart; players on the proxy are disconnected. |
+| Login space token | `felis-limbo-token` and its `minecraft` copy | The panel and the login space restart; players in the login space are disconnected. |
+| Build token | `felis-build-token` and its `felis-build` copy | The panel restarts briefly; a build fetching its context must be started again. |
+| Registry credentials | `felis-registry-auth` | The registry and the panel restart; image pushes pause briefly. |
+| Forwarding secret | `felis-forwarding-secret` and its `minecraft` copy | The game proxy and every running game server restart; all players are disconnected. Servers being backed up, restored or written to keep running; the task log lists them, and each must be stopped and started in the panel once that operation ends. |
+| Database password | `felis-db-password` and both copies of `felis.toml` | The password of the database role `felis` changes, then the panel restarts. When the new password cannot be written to `felis.toml`, the task puts the old password back. |
+
+A rotation requires reauthentication and is recorded in the audit log as `platform.host.rotate-token`. The chart keeps the current values of these Secrets on upgrade, so rotated credentials remain in place across upgrades and installer reruns.
 
 ### Volumes {#volumes}
 

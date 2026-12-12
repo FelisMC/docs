@@ -37,7 +37,7 @@ description: Felis 集群中运行的组件、定时任务、日常运维任务�
 
 ## 定时任务 {#scheduled-tasks}
 
-除上表中的常驻组件外，chart 还创建以下 CronJob。运行时间按主机时区计算，可通过 Helm 参数 `cronjobs.<任务>.schedule` 修改，见[Helm 参数](/reference/configuration#helm-values)。
+除上表中的常驻组件外，chart 还创建以下 CronJob。运行时间按主机时区计算，可通过 Helm 参数 `cronjobs.<任务>.schedule` 修改，见[Helm 参数](/reference/configuration#helm-values)；数据库每日备份的时间也可在面板中修改，见[每日备份计划](/operations/backup#daily-schedule)。
 
 | CronJob | 命名空间 | 默认运行时间 | 作用 |
 | --- | --- | --- | --- |
@@ -95,6 +95,7 @@ API 中断较久时，代理日志依次出现 `server list refresh failed ... k
 - 同一时刻只运行一项平台任务。前一项完成前，新的请求返回 `409 node_operation_busy`，面板提示「主机正在执行其他任务，完成后方可操作。」
 - 平台任务只接受固定的操作清单，并校验每项参数，不提供通用的命令执行。
 - 每项任务都需要重新验证身份（Passkey 或邮件验证码，验证结果有效 5 分钟），并以 `platform.host.*` 记入审计日志；节点操作记为 `platform.node.*`。
+- 部分任务也可在主控主机上用 `sudo felis` 发起，以主机的 root 权限为准，审计记录的执行者为 `command-line`，见[命令行参考](/reference/cli#wrapper)。
 - 在面板中输入的密钥和令牌（存储桶密钥、Cloudflare Tunnel 令牌）只写入对应的 Secret，不会出现在任务日志或 API 响应中。
 - 每项任务的阶段、日志和结果在面板中持续可查，面板连接中断不会终止任务。
 
@@ -103,20 +104,29 @@ API 中断较久时，代理日志依次出现 `server list refresh failed ... k
 | 操作 | 面板位置 | 命令行 |
 | --- | --- | --- |
 | 集群状态：节点、内存、控制面组件与游戏代理 | 「维护与备份 → 状态」 | `felis status` |
-| 查看最近的数据库备份 | 「维护与备份 → 备份」→「控制面数据库备份」 | 见[数据库备份](/operations/backup#database-backups) |
+| 查看看门狗告警，暂停告警邮件或忽略单项告警 | 「维护与备份 → 状态」→「看门狗告警」 | 见[看门狗](/operations/monitoring#watchdog) |
+| 立即备份数据库 | 「维护与备份 → 备份」→「控制面数据库备份」→「立即备份」 | 见[数据库备份](/operations/backup#bundle-schedule) |
+| 校验、恢复与删除数据库备份包 | 「维护与备份 → 备份」→「本机数据库备份」 | 见[在面板中管理备份包](/operations/backup#manage-bundles) |
+| 数据库每日备份的时间与保留份数 | 「维护与备份 → 备份」→「本机数据库备份」→「每日备份计划」 | Helm 参数 `cronjobs.dbBackup.schedule` |
+| 备份全部或选定的世界 | 「维护与备份 → 备份」→「立即备份世界」 | 见[备份全部世界](/operations/backup#backup-now) |
+| 健康检查 | 「维护与备份 → 诊断」→「健康检查」 | `felis doctor` |
+| 生成支持包 | 「维护与备份 → 诊断」→「支持包」 | — |
 | 导出审计日志 | 「维护与备份 → 备份」→「导出审计日志」 | — |
 | 查看组件版本 | 「维护与备份 → 版本更新」→「组件版本」 | `felis update` |
 | 访问方式：直接访问、自有反向代理、Cloudflare Tunnel | 「平台设置 → 访问与安全」→「访问方式与域名」→「应用访问方式」 | — |
-| 检查和更换根域名 | 「平台设置 → 访问与安全」→「访问方式与域名」→「根域名」：「检查当前域名」「更换域名」 | — |
+| 检查和更换根域名 | 「平台设置 → 访问与安全」→「访问方式与域名」→「根域名」：「检查当前域名」「更换域名」 | `felis domain check`、`felis domain set` |
 | 上传存储：上传卷或兼容 S3 的存储桶 | 「平台设置 → 访问与安全」→「上传存储」→「应用存储设置」 | — |
-| 系统服务器补全 | 「平台设置 → 访问与安全」→「系统服务器补全」→「执行补全」 | — |
+| 轮换系统生成的令牌、转发密钥与数据库密码 | 「平台设置 → 访问与安全」→「凭据轮换」 | 见[轮换凭据](/reference/configuration#rotate-credentials) |
+| 游戏代理的内存上限 | 「平台设置 → 访问与安全」→「游戏代理」 | Helm 参数 `velocity.xmx` |
+| 系统服务器补全 | 「平台设置 → 访问与安全」→「系统服务器补全」→「执行补全」 | `felis converge` |
 | 邮件中继 | 「平台设置 → 通知与保留」→「邮件服务」 | `felis.toml` 中的 `[smtp]` |
 | 外部心跳地址 | 「平台设置 → 通知与保留」→「监控心跳」 | — |
 | 备份与审计保留 | 「平台设置 → 通知与保留」→「备份与审计保留」 | `felis.toml` 中的 `[archive]`、`[audit]` |
-| 批准与隔离工作节点 | 「平台设置 → 分布式」→「节点」 | — |
+| 批准与隔离工作节点 | 「平台设置 → 分布式」→「节点」 | `felis node approve`、`felis node fence` |
+| 服务器的转发方式 | 服务器页面的「设置」→「转发方式」→「更改转发方式」 | 见[转发方式](/guide/servers#forwarding-mode) |
 
 ::: warning 注意
-更改访问方式、更换域名和上传存储都会重启面板。执行前阅读对应页面的说明，例如[更换根域名](/operations/access#change-domain)。
+更改访问方式、更换域名和上传存储都会重启面板；更改游戏代理的内存上限会重启代理并断开所有玩家；恢复数据库会停止面板与 operator 直至恢复完成。执行前阅读对应页面的说明，例如[更换根域名](/operations/access#change-domain)与[恢复数据库](/operations/backup#restore-database)。
 :::
 
 仪表盘向所有者显示一行「平台状态」：未解除的告警、最新数据库备份和剩余空间最少的磁盘，并链接到对应的标签页。
@@ -126,12 +136,10 @@ API 中断较久时，代理日志依次出现 `server list refresh failed ... k
 以下操作不在面板中提供：
 
 - **安装与升级**：首次安装、重新运行安装命令，以及升级到新版本，见[升级](/operations/upgrade#update)。
-- **Helm 参数**：存储容量、定时任务、游戏代理内存与网络策略，见[Helm 参数](/reference/configuration#helm-values)。
+- **Helm 参数**：存储容量、数据库每日备份以外的定时任务与网络策略，见[Helm 参数](/reference/configuration#helm-values)。
 - **`felis setup-link`**：生成创建首位所有者的设置链接。在此之前无人能够登录面板。
 - **`felis break-glass`**：在没有所有者能够登录时恢复访问，因此不依赖面板，见[应急访问](/operations/access#break-glass)。
-- **数据库恢复**：集群安装尚未提供恢复命令，见[恢复数据库](/operations/backup#restore-database)。
 - **工作节点的接入**：在控制节点上生成接入令牌，在工作节点上执行 `felis node join`，见[接入工作节点](/guide/distributed#add-workers)。
-- **服务器的转发方式**，见[转发方式](/guide/servers#forwarding-mode)。
 - **卸载**，见[卸载与重装](/operations/uninstall#uninstall)。
 
 各命令的完整用法见[命令行参考](/reference/cli#wrapper)。

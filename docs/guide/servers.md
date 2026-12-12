@@ -507,14 +507,7 @@ description: 在面板中创建、认领、启停与维护 Minecraft 服务器�
 | 现代转发 | 默认方式。1.13 及以上版本的服务器使用以代理密钥签名的现代转发。 |
 | 传统转发（BungeeCord） | 通过 ViaVersion 接入的旧版本后端。 |
 
-面板不提供此设置。运维人员在主控主机上为服务器的 MinecraftServer 资源设置标签 `felis.lolicon.best/forwarding`：
-
-```bash
-# 改用传统转发
-sudo k3s kubectl -n minecraft label minecraftserver <服务器名> felis.lolicon.best/forwarding=legacy --overwrite
-# 恢复现代转发
-sudo k3s kubectl -n minecraft label minecraftserver <服务器名> felis.lolicon.best/forwarding-
-```
+Owner 在服务器页面的「设置」中选择「转发方式」一行的「更改转发方式」，开启或关闭「使用传统转发」后选择「保存」。保存时需要再次确认身份。该设置对应服务器 MinecraftServer 资源上的标签 `felis.lolicon.best/forwarding=legacy`，在审计日志中记为 `platform.host.server-forwarding`。
 
 游戏代理在下次刷新服务器列表时应用新的转发方式，约 15 秒内生效。
 

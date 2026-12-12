@@ -14,6 +14,8 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 - **在主机上执行**：`status`、`logs`、`mirror-build-tools` 与 `node` 的 `list`、`token`、`allow-peer`、`revoke-peer` 直接调用 `k3s kubectl`、`k3s token` 或 `firewall-cmd`。
 - **在 felis-api 中执行**：其余子命令通过 `kubectl exec` 在 Deployment `felis-api` 的 `api` 容器中运行同名的 `felis` 子命令。终端可交互时以交互方式运行，因此 `break-glass` 等全屏控制台可以直接使用。这类命令要求 felis-api 正在运行。
 
+`converge`、`domain` 与 `node` 的 `approve`、`fence` 以[平台任务](/operations/#task-rules)的形式交给 felis-api 执行：与面板共用同一个任务位，任务出现在面板的任务记录中，审计记录的执行者为 `command-line`。命令等待任务结束后输出任务日志，任务成功时退出状态为 0，失败时为 1。
+
 通用约定：
 
 - 管理员 kubeconfig `/etc/rancher/k3s/k3s.yaml` 仅 root 可读，所有子命令都须以 `sudo` 运行。
@@ -38,7 +40,10 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 | [`felis update`](#update) | felis-api | 检查 felis-api 的已安装版本与可用版本 | 「维护与备份 → 版本更新」 |
 | [`felis db audit-export`](#audit-export) | felis-api | 导出审计日志 | 「维护与备份 → 备份」 |
 | [`felis mirror-build-tools`](#mirror-build-tools) | 主机 | 立即运行一次构建工具同步 | 无 |
-| [`felis node`](#node) | 主机 | 列出节点、生成接入令牌、维护节点的防火墙放行规则 | 「平台设置 → 分布式」 |
+| [`felis converge`](#converge) | felis-api | 修复玩家入口，为较早创建的服务器补全默认设置 | 「平台设置 → 访问与安全」→「系统服务器补全」 |
+| [`felis domain`](#domain) | felis-api | 检查或更换根域名 | 「平台设置 → 访问与安全」→「访问方式与域名」→「根域名」 |
+| [`felis node`](#node) | 主机；`approve`、`fence` 在 felis-api | 列出节点、生成接入令牌、维护节点的防火墙放行规则，批准与隔离工作节点 | 「平台设置 → 分布式」 |
+| [`felis server-migrate`](#server-migrate) | felis-api | 将停止的服务器迁移到另一个节点 | 服务器控制台页的「停服迁移」 |
 | [`felis nano setup`](#nano-setup) | Felis-nano 容器 | 在 Felis-nano 上创建所有者并输出一次性初始化链接 | 无 |
 
 ## 安装与访问 {#setup-and-access}
@@ -143,7 +148,7 @@ sudo felis update
 
 - 发布版比较已安装版本与最新的稳定发布版；开发快照比较构建所用的提交与 `main` 分支的最新提交。
 - CronJob `felis-update-check` 每天以 `felis update --record` 运行，并保存结果供面板显示。
-- 集群安装通过在主控主机上重新运行安装命令升级，不使用该命令的 `--apply`。
+- 集群安装通过在主控主机上重新运行安装命令升级。检查结束时会给出这一做法，`--apply` 会被拒绝。
 
 **面板**：「维护与备份 → 版本更新」的「组件版本」卡片。
 
@@ -178,6 +183,38 @@ sudo felis mirror-build-tools
 sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50 -f
 ```
 
+## 平台维护 {#maintenance}
+
+### felis converge {#converge}
+
+修复玩家入口，并为较早创建的服务器补全后来加入的默认设置。
+
+```bash
+sudo felis converge [-user-rcon]
+```
+
+- 创建或修复登录空间与大厅，将其切换到配置中的镜像，并把控制台域名同步给游戏代理。在面板中为系统服务器选择的镜像保持不变。
+- 为从未设置空闲策略的用户服务器补上默认的空闲停止设置。
+- 指定 `-user-rcon` 时，为未设置 RCON 的用户服务器开启 RCON；未指定时只列出这些服务器。仅在其镜像提供 RCON 时使用该参数。
+
+**面板**：「平台设置 → 访问与安全」→「系统服务器补全」→「执行补全」。
+
+### felis domain {#domain}
+
+检查或更换根域名。
+
+```bash
+sudo felis domain check
+sudo felis domain set [-yes] <根域名>
+```
+
+- `check` 逐项报告配置 Secret、运行中的 felis-api、登录空间、游戏代理与 DNS 是否已使用当前域名；仍有项目落后时退出状态为 1。
+- `set` 未指定 `-yes` 时只说明更换的影响，不做任何更改；指定 `-yes` 时执行更换。felis-api 在保存更改后重启，命令可能因此提前结束，felis-api 恢复后运行 `sudo felis domain check` 确认结果。
+
+**更改内容**：更换域名会重启 felis-api 与游戏代理，断开所有在线玩家，所有用户须重新登录。前提条件与后续处理见[更换根域名](/operations/access#change-domain)。
+
+**面板**：「平台设置 → 访问与安全」→「访问方式与域名」→「根域名」。
+
 ## 节点 {#nodes}
 
 ### felis node {#node}
@@ -191,6 +228,8 @@ felis node token list
 felis node token revoke <令牌 ID>
 felis node allow-peer <地址或网段>
 felis node revoke-peer <地址或网段>
+felis node approve -name <节点>
+felis node fence [-yes] -name <节点>
 ```
 
 | 动词 | 作用 |
@@ -201,14 +240,36 @@ felis node revoke-peer <地址或网段>
 | `token revoke` | 撤销一个尚未使用的接入令牌，令牌 ID 为 6 个字符。 |
 | `allow-peer` | 在 firewalld 中允许指定地址访问 k3s API（6443/tcp）与 VXLAN（8472/udp）。 |
 | `revoke-peer` | 撤销 `allow-peer` 添加的规则。 |
+| `approve` | 批准一个已加入的工作节点，使其可以运行游戏服务器，检查项见[节点验收](/guide/distributed#node-approval)。 |
+| `fence` | 隔离一个失联的工作节点：设为不可调度，撤销批准，并释放其上的服务器以便在其他节点启动。未指定 `-yes` 时只说明影响，不做任何更改。 |
 
 - `allow-peer` 与 `revoke-peer` 要求 firewalld 正在运行；未运行时命令提示须手动配置这两个端口。
+- `approve` 与 `fence` 在 felis-api 中以平台任务执行，`fence` 只接受已失联的工作节点。
 - 在工作节点上加入集群使用工作节点上的 `felis node join`，见[接入工作节点](/guide/distributed#add-workers)。
-- 批准与隔离工作节点在面板中执行，见[节点验收](/guide/distributed#node-approval)。
 
 **面板**：「平台设置 → 分布式」→「执行节点」。
 
 **另见**：[多机部署](/guide/distributed#overview)、[隔离与网络要求](/guide/distributed#isolation)。
+
+### felis server-migrate {#server-migrate}
+
+将一台已停止的服务器迁移到另一个节点，并查看、重试或放弃迁移操作。
+
+```text
+felis server-migrate start -name <服务器> -target-node <节点>
+felis server-migrate status -name <服务器> [-id <操作 ID>]
+felis server-migrate retry -name <服务器> -id <操作 ID>
+felis server-migrate abort -name <服务器> -id <操作 ID>
+```
+
+- 命令以 JSON 输出迁移操作的当前状态，迁移本身由 felis-api 在后台推进。
+- 目标节点须在线、已批准且未被隔离；控制节点也可以作为目标。
+- 平台任务运行期间，`start`、`retry` 与 `abort` 被拒绝。
+- 未启用多机部署时，命令报错退出。
+
+**面板**：服务器控制台页的「停服迁移」。
+
+**另见**：[停服迁移](/guide/distributed#migrate-server)。
 
 ## Felis-nano {#nano}
 

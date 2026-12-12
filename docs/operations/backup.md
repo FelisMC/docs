@@ -169,7 +169,25 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 
 ## 备份全部世界 {#backup-now}
 
-世界只存在于其数据卷中。在扩容磁盘、将数据迁移到其他磁盘等可能丢失数据卷的操作之前，应为每台服务器创建一份最新备份：在服务器页面的「备份与恢复」中选择「立即备份」，并等待「最近操作」显示完成。管理员不受冷却时间和存储上限限制。
+世界只存在于其数据卷中。在扩容磁盘、将数据迁移到其他磁盘等可能丢失数据卷的操作之前，应为每台服务器创建一份最新备份。
+
+Owner 可在「维护与备份 → 备份」→「立即备份世界」中一次备份全部用户服务器或选定的服务器：
+
+1. 选择「全部用户服务器」，或选择「指定服务器」后勾选服务器（可按名称、所有者或标签筛选）。
+2. 如需备份正在启动或停止的服务器，或不希望以不停服方式备份，开启「先停止运行中的服务器」。开启后玩家会被断开，服务器在备份后保持停止，需在确认对话框中确认。
+3. 选择「开始备份」。服务器逐台备份，任务日志列出每台服务器的结果。
+
+各服务器的处理方式如下：
+
+| 服务器状态 | 处理 |
+| --- | --- |
+| 已停止 | 直接归档。从未启动过、没有数据卷的服务器跳过。 |
+| 运行中 | 以不停服方式归档：复制期间暂停存档，玩家保持在线。开启「先停止运行中的服务器」时先停止再归档。 |
+| 正在启动或停止 | 跳过，任务记为失败；开启「先停止运行中的服务器」时先停止再归档。 |
+
+每份归档都是手动备份，服务器已有的手动备份达到保留上限时，最旧的一份被删除。任务的每次备份在审计日志中记为 `backup.create`，执行者为 `host-task:<任务编号>`，任务本身记为 `platform.host.backup-now`。
+
+也可在服务器页面的「备份与恢复」中选择「立即备份」，逐台备份，并等待「最近操作」显示完成。管理员不受冷却时间和存储上限限制。
 
 ## 世界回收 {#world-cleanup}
 
@@ -221,9 +239,9 @@ sudo k3s kubectl -n minecraft logs job/<the failed felis-reaper-… Job>
 
 ### 备份包的创建时机 {#bundle-schedule}
 
-- **每日**：CronJob `felis-db-backup` 默认每天 03:00（主机时区）运行，标签为 `daily`。运行时间由 Helm 参数 `cronjobs.dbBackup.schedule` 决定，见[Helm 参数](/reference/configuration#helm-values)。安装器在安装结束前立即运行一次。
+- **每日**：CronJob `felis-db-backup` 默认每天 03:00（主机时区）运行，标签为 `daily`。运行时间与保留份数可在面板中修改，见[每日备份计划](#daily-schedule)。安装器在安装结束前立即运行一次。
 - **每次升级前**：Helm 升级前运行一次数据库备份 Job `felis-db-backup-pre-upgrade`，标签为 `pre-migrate`。该备份失败时升级停止，数据库保持不变。
-- **按需**：在主控主机上执行以下命令。最新备份包缺失或过期时，「维护与备份 → 备份」的「控制面数据库备份」卡片也会给出这两条命令。
+- **按需**：在「维护与备份 → 备份」的「控制面数据库备份」卡片中选择「立即备份」，生成标签为 `manual` 的备份包。也可在主控主机上执行以下命令，生成标签为 `daily` 的备份包：
 
   ```bash
   sudo k3s kubectl -n felis create job felis-db-backup-$(date +%s) --from=cronjob/felis-db-backup
@@ -239,7 +257,7 @@ sudo k3s kubectl -n minecraft logs job/<the failed felis-reaper-… Job>
 | `MANIFEST.json` | 版本、数据库架构版本、`pg_dump --version`、各成员的 sha256。 |
 | `db.dump` | `felis` 数据库的 `pg_dump --format=custom` 导出。 |
 
-按标签分别保留：`daily` 14 份，`pre-migrate` 10 份。备份包不包含 Kubernetes Secret 与 MinecraftServer 资源。
+按标签分别保留：`daily` 默认 14 份（可在[每日备份计划](#daily-schedule)中修改），`pre-migrate` 10 份，`pre-restore` 5 份；`manual` 备份包全部保留，直至在面板中删除。备份包不包含 Kubernetes Secret 与 MinecraftServer 资源。
 
 ::: danger 危险
 备份包包含账户、会话与审计记录等全部数据库内容，复制到主机之外后应妥善保管。
@@ -256,6 +274,28 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=5
 ```
 
 数据库本身不可用时，见[故障排查](/operations/troubleshooting#database-unavailable)。
+
+### 在面板中管理备份包 {#manage-bundles}
+
+「维护与备份 → 备份」中的「本机数据库备份」列出卷 `felis-backups` 中的全部备份包，每份备份包提供以下操作：
+
+| 操作 | 作用 |
+| --- | --- |
+| 「校验」 | 核对校验和与 `MANIFEST.json`，在任务日志中列出版本、数据库架构版本与各成员 |
+| 「恢复」 | 以该备份包替换数据库内容，见[恢复数据库](#restore-database) |
+| 「删除」 | 删除备份包及其校验文件；最新的一份备份包是最近的恢复点，不能删除 |
+
+每项操作都以 CronJob `felis-db-backup` 的 Pod 定义运行一个一次性 Job（`felis-db-<操作>-<任务编号>`），需要重新验证身份，并记入审计日志（`platform.host.db-backup`、`platform.host.db-verify`、`platform.host.db-delete`、`platform.host.db-restore`）。Job 在结束 24 小时后自动删除。以 Helm 参数 `cronjobs.dbBackup.enabled=false` 或 `backups.enabled=false` 安装时，面板不提供这些操作。
+
+### 每日备份计划 {#daily-schedule}
+
+「本机数据库备份」卡片底部的「每日备份计划」设置每日备份的运行时间，以及保留的 `daily` 备份包份数（1 至 365）。选择「保存计划」后：
+
+- 运行时间写入 CronJob `felis-db-backup` 的计划，按主机时区计算，从下一次每日备份起生效。
+- 保留份数写入 `felis.toml` 中 `[database]` 的 `backup_keep`。下一次每日备份完成后，较早的 `daily` 备份包按新份数清理。
+- 该操作需要重新验证身份，并以 `platform.host.host-settings` 记入审计日志。
+
+在面板中设置运行时间后，升级与重新运行安装器均保留该时间，Helm 参数 `cronjobs.dbBackup.schedule` 不再生效；卸载后重装时恢复为该参数的值。
 
 ### 复制到主机之外 {#copy-off-host}
 
@@ -274,7 +314,27 @@ sudo sh -c "cd '$dir' && sha256sum -c felis-db-*.tar.sha256"
 数据库备份包是 `pg_dump` 的自定义格式导出，恢复时用其内容替换全部数据表。世界数据卷和归档不在备份包中，保持不变；备份包创建之后新建的服务器保留其世界数据卷，但会失去所有者记录。
 
 ::: danger 危险
-备份包创建之后写入数据库的全部内容都会丢失，包括新账户、归属变更和审计记录。恢复前须停止 felis-api 与 felis-operator，完成后所有用户需重新登录。
+备份包创建之后写入数据库的全部内容都会丢失，包括新账户、归属变更、登录会话和审计记录。恢复期间面板与 operator 停止运行：已在运行的游戏服务器不受影响，但无法登录面板，也无法启动或唤醒服务器。
 :::
 
-集群安装尚未提供数据库恢复命令。需要恢复时，保留相关备份包及其校验文件，并避免在恢复前删除卷 `felis-backups`。
+### 在面板中恢复 {#restore-from-panel}
+
+1. 打开「维护与备份 → 备份」，在「本机数据库备份」中找到要恢复的备份包，先选择「校验」确认其完整。
+2. 选择「恢复」，输入备份名称确认，并重新验证身份。
+3. 面板启动 Job `felis-db-restore-<任务编号>`，以 ServiceAccount `felis-db-restore` 依次执行：校验备份包；将 felis-api 与 felis-operator 缩容到 0 并等待其 Pod 退出；将当前数据库另存为标签为 `pre-restore` 的备份包（面板中显示为「恢复前快照」）；在单个事务中替换数据库内容；将 felis-api 与 felis-operator 恢复为 1 个副本。felis-api 启动时将数据库架构升级到当前版本。
+4. felis-api 重启期间面板暂时无法访问。重新打开页面后，任务显示最终结果和 Job 的日志。备份包创建之后才登录的用户需要重新登录。
+
+定时任务等其他程序仍连接数据库时，Job 每 10 秒重试一次，2 分钟后仍未断开则不做任何修改并报告失败。替换失败时事务回滚，数据库保持恢复前的内容。无论恢复是否成功，Job 结束前都会将 felis-api 与 felis-operator 恢复为 1 个副本。
+
+要撤销一次恢复，以同样的步骤恢复该次生成的「恢复前快照」。
+
+### 恢复未完成时 {#restore-incomplete}
+
+任务失败时，任务日志给出原因。felis-api 或 felis-operator 未恢复运行时，在主控主机上查看 Job 日志并手动恢复副本数：
+
+```bash
+sudo k3s kubectl -n felis logs job/felis-db-restore-<任务编号>
+sudo k3s kubectl -n felis scale deploy/felis-api deploy/felis-operator --replicas=1
+```
+
+Job 的 ServiceAccount 只能调整 felis-api 与 felis-operator 的副本数，并只能写入面板的任务记录；准入策略 `felis-api-jobs-felis` 只允许 felis-api 以固定参数创建上述数据库 Job。

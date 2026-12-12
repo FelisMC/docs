@@ -507,14 +507,7 @@ The forwarding mode decides how the game proxy passes the player's identity to a
 | Modern forwarding | The default. Servers on 1.13 or newer use modern forwarding, signed with the proxy's secret. |
 | Legacy forwarding (BungeeCord) | Older backends behind ViaVersion. |
 
-The panel does not offer this setting. An operator sets the label `felis.lolicon.best/forwarding` on the server's MinecraftServer resource on the controller host:
-
-```bash
-# Switch to legacy forwarding
-sudo k3s kubectl -n minecraft label minecraftserver <server-name> felis.lolicon.best/forwarding=legacy --overwrite
-# Return to modern forwarding
-sudo k3s kubectl -n minecraft label minecraftserver <server-name> felis.lolicon.best/forwarding-
-```
+On the server's **Settings** page, the Owner selects **Change forwarding** in the **Forwarding mode** row, turns **Use legacy forwarding** on or off, and selects **Save**. Saving requires confirming the sign-in again. The setting is the label `felis.lolicon.best/forwarding=legacy` on the server's MinecraftServer resource, and is recorded in the audit log as `platform.host.server-forwarding`.
 
 The game proxy applies the new forwarding mode at its next server-list refresh, within about 15 seconds.
 

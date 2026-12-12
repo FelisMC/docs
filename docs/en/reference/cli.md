@@ -14,6 +14,8 @@ The installer writes the administrator command `/usr/local/bin/felis` on the con
 - **On the host**: `status`, `logs`, `mirror-build-tools`, and the `list`, `token`, `allow-peer` and `revoke-peer` verbs of `node` call `k3s kubectl`, `k3s token` or `firewall-cmd` directly.
 - **In felis-api**: every other subcommand runs the `felis` subcommand of the same name in the `api` container of the Deployment `felis-api` through `kubectl exec`. When the terminal is interactive, it runs interactively, so full-screen consoles such as `break-glass` work directly. These commands need felis-api to be running.
 
+`converge`, `domain`, and the `approve` and `fence` verbs of `node` hand their work to felis-api as a [platform task](/en/operations/#task-rules): they share the panel's task slot, the task appears in the panel's task history, and the audit log records `command-line` as the actor. The command waits for the task to end and prints its log; the exit status is 0 when the task succeeds and 1 when it fails.
+
 Conventions:
 
 - The administrator kubeconfig `/etc/rancher/k3s/k3s.yaml` is readable by root only, so every subcommand must run with `sudo`.
@@ -38,7 +40,10 @@ The `felis` on a worker node is the complete binary and is used only to [join th
 | [`felis update`](#update) | felis-api | Check the installed and available versions of felis-api | **Maintenance & Backups → Updates** |
 | [`felis db audit-export`](#audit-export) | felis-api | Export the audit log | **Maintenance & Backups → Backups** |
 | [`felis mirror-build-tools`](#mirror-build-tools) | Host | Run the build tool sync once now | None |
-| [`felis node`](#node) | Host | List nodes, create join tokens, maintain the nodes' firewall rules | **Platform settings → Distributed** |
+| [`felis converge`](#converge) | felis-api | Repair the player entry and fill in defaults that older servers lack | **Platform settings → Access and security** → **System server completion** |
+| [`felis domain`](#domain) | felis-api | Check or change the root domain | **Platform settings → Access and security** → **Access and domain** → **Root domain** |
+| [`felis node`](#node) | Host; `approve` and `fence` in felis-api | List nodes, create join tokens, maintain the nodes' firewall rules, approve and fence workers | **Platform settings → Distributed** |
+| [`felis server-migrate`](#server-migrate) | felis-api | Migrate a stopped server to another node | **Migrate world** on the server's console page |
 | [`felis nano setup`](#nano-setup) | Felis-nano container | Create the Owner on Felis-nano and print a one-time setup link | None |
 
 ## Setup and access {#setup-and-access}
@@ -143,7 +148,7 @@ sudo felis update
 
 - A release compares the installed version with the newest stable release; a development snapshot compares the commit it was built from with the newest commit on `main`.
 - The CronJob `felis-update-check` runs `felis update --record` daily and keeps the result for the panel.
-- A cluster install is upgraded by running the install command again on the controller host; it does not use this command's `--apply`.
+- A cluster install is upgraded by running the install command again on the controller host. The check ends by pointing to that command, and `--apply` is refused.
 
 **Panel**: the **Component versions** card on **Maintenance & Backups → Updates**.
 
@@ -178,6 +183,38 @@ The command returns as soon as the Job is created. To follow its progress:
 sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50 -f
 ```
 
+## Platform maintenance {#maintenance}
+
+### felis converge {#converge}
+
+Repairs the player entry and fills in defaults that servers created earlier lack.
+
+```bash
+sudo felis converge [-user-rcon]
+```
+
+- Creates or repairs the login space and the lobby, moves them to the images in the configuration, and passes the console hostnames to the game proxy. An image chosen for a system server in the panel stays in place.
+- Gives user servers that never had an idle policy the default idle stop.
+- With `-user-rcon`, turns RCON on for user servers that have no RCON setting; without it, the command only lists them. Use the flag only when their images serve RCON.
+
+**Panel**: **Platform settings → Access and security** → **System server completion** → **Run completion**.
+
+### felis domain {#domain}
+
+Checks or changes the root domain.
+
+```bash
+sudo felis domain check
+sudo felis domain set [-yes] <root domain>
+```
+
+- `check` reports, item by item, whether the config Secrets, the running felis-api, the login space, the game proxy and DNS use the current domain; the exit status is 1 while any item lags behind.
+- Without `-yes`, `set` only describes the effect of the change and changes nothing; with `-yes`, it makes the change. felis-api restarts once the change is saved, which can end the command early; run `sudo felis domain check` when felis-api is back to confirm the result.
+
+**What it changes**: changing the domain restarts felis-api and the game proxy, which disconnects every player, and every user signs in again. For prerequisites and follow-up steps, see [Changing the root domain](/en/operations/access#change-domain).
+
+**Panel**: **Platform settings → Access and security** → **Access and domain** → **Root domain**.
+
 ## Nodes {#nodes}
 
 ### felis node {#node}
@@ -191,6 +228,8 @@ felis node token list
 felis node token revoke <token ID>
 felis node allow-peer <address or range>
 felis node revoke-peer <address or range>
+felis node approve -name <node>
+felis node fence [-yes] -name <node>
 ```
 
 | Verb | Effect |
@@ -201,14 +240,36 @@ felis node revoke-peer <address or range>
 | `token revoke` | Revokes an unused join token; the token ID is 6 characters. |
 | `allow-peer` | Allows the given address to reach the k3s API (6443/tcp) and VXLAN (8472/udp) in firewalld. |
 | `revoke-peer` | Removes the rules `allow-peer` added. |
+| `approve` | Approves a joined worker so that it can run game servers; for the checks, see [Node approval](/en/guide/distributed#node-approval). |
+| `fence` | Fences a lost worker: marks it unschedulable, withdraws its approval and releases its servers so that they can start on another node. Without `-yes`, it only describes the effect and changes nothing. |
 
 - `allow-peer` and `revoke-peer` need firewalld to be running; otherwise the command says to configure these two ports by hand.
+- `approve` and `fence` run in felis-api as platform tasks; `fence` accepts only a worker that has gone offline.
 - A worker joins the cluster with `felis node join` on the worker itself; see [Adding workers](/en/guide/distributed#add-workers).
-- Approving and fencing workers happens in the panel; see [Node approval](/en/guide/distributed#node-approval).
 
 **Panel**: **Platform settings → Distributed → Execution nodes**.
 
 **See also**: [Multi-node deployment](/en/guide/distributed#overview), [Isolation and network requirements](/en/guide/distributed#isolation).
+
+### felis server-migrate {#server-migrate}
+
+Migrates a stopped server to another node, and shows, retries or abandons a migration.
+
+```text
+felis server-migrate start -name <server> -target-node <node>
+felis server-migrate status -name <server> [-id <operation ID>]
+felis server-migrate retry -name <server> -id <operation ID>
+felis server-migrate abort -name <server> -id <operation ID>
+```
+
+- The command prints the migration's current state as JSON; felis-api carries the migration forward in the background.
+- The target node must be online, approved and not fenced; the controller can be a target too.
+- While a platform task runs, `start`, `retry` and `abort` are refused.
+- Without a multi-node deployment, the command exits with an error.
+
+**Panel**: **Migrate world** on the server's console page.
+
+**See also**: [Stopped-server migration](/en/guide/distributed#migrate-server).
 
 ## Felis-nano {#nano}
 

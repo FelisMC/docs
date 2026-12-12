@@ -92,6 +92,16 @@ When the problem concerns a server, also attach
 server logs contain player names, IP addresses and chat; make sure they may be shared before
 you send them.
 
+The panel can collect the same for you: choose **Create support bundle** under **Support bundle**
+on **Maintenance & Backups → Diagnostics**, and download the archive when the task finishes. It
+holds the platform status, the health check, a summary of `felis.toml`, recent logs of the pods
+in the `felis`, `felis-build` and `minecraft` namespaces, and the nodes, volumes,
+MinecraftServers and the workloads and events of each namespace. The tokens and keys in
+felis-api's environment are removed from all of it, and `MANIFEST.txt` in the archive lists what
+was collected and which sources were removed. The game servers' own logs are collected only
+with **Include game server logs** selected. felis-api keeps the 3 newest support bundles, and
+none once its pod is replaced.
+
 ::: warning
 This output contains no Secret contents. Never attach the output of `kubectl get secret`,
 `felis.toml` or a database bundle: each holds credentials that give full control of the
@@ -118,10 +128,12 @@ installation (see [Secrets](/en/reference/configuration#secrets)).
 ### Use the panel {#panel-diagnostics}
 
 **Maintenance & Backups → Status** shows the platform version, the root domain, the access
-method and the upload storage setting; the **Control-plane database backup** card on
-**Maintenance & Backups → Backups** shows the time of the newest daily backup. The health of
-the control-plane components and the watchdog's alerts are available through the commands
-above and the [alert mail](/en/operations/monitoring#alerts).
+method and the upload storage setting, and lists the open alerts under **Watchdog alerts**;
+the **Control-plane database backup** card on **Maintenance & Backups → Backups** shows the
+time of the newest daily backup; on **Maintenance & Backups → Diagnostics**, **Health check**
+runs the same checks as `felis doctor` and lists the results by area, and **Support bundle**
+creates an archive to attach when asking for help (see
+[Collect information for help](#collect-info)).
 
 ## Platform services are not running {#services-down}
 
@@ -634,7 +646,8 @@ player after 120 seconds without an answer from felis-api, and after one hour in
 1. If the proxy pod keeps restarting or is not ready, read its log and events. When another
    program holds the game port on the node, the pod stays `Pending` and its events show a port
    conflict. Long garbage-collection pauses or `OutOfMemoryError` call for a larger heap: raise
-   the Helm value `velocity.xmx` (see [Helm values](/en/reference/configuration#helm-values)).
+   the ceiling under **Game proxy** on **Platform settings → Access and security** (see
+   [Game proxy memory](/en/guide/requirements#proxy-heap)).
    The proxy restarts and disconnects all players. To restart the proxy right away, run
    `sudo k3s kubectl -n felis rollout restart deploy/felis-velocity`.
 2. If players have not completed sign-in, they follow the steps in
@@ -955,7 +968,8 @@ and each route serves only the callers listed for it in the OpenAPI document (se
 | Build Jobs (`build`) | `felis-build-token`, with a copy in `felis-build` | `FELIS_BUILD_TOKEN` | The build Job's fetch step |
 
 The chart generates the token Secrets with random values at the first installation and keeps
-those values on upgrades; a fourth token, `felis-ops-token`, serves the operator commands.
+those values on upgrades, and the Owner can rotate them in the panel (see
+[Rotating credentials](/en/reference/configuration#rotate-credentials)); a fourth token, `felis-ops-token`, serves the panel's **Back up worlds now** task.
 Every copy holds the same value as its Secret. Pods read environment variables only at
 start, so after a Secret changes, the pods that use it must restart. The audit log records
 internal actions with the source `internal:<caller>`.
@@ -1592,7 +1606,7 @@ The reason appears under **Recent operations** on the server's **Backups & resto
 
 **Cause**
 
-The CronJob `felis-db-backup` runs `felis db backup` daily at the time the Helm value `cronjobs.dbBackup.schedule` sets (default `0 3 * * *`). Every check watches the newest daily bundle with a 26-hour limit; a newer manual or pre-upgrade bundle can be restored but leaves the alarm standing, because the daily scheduled task is still broken. Common causes:
+The CronJob `felis-db-backup` runs `felis db backup` daily at the time set in the [Daily backup schedule](/en/operations/backup#daily-schedule) (default 03:00). Every check watches the newest daily bundle with a 26-hour limit; a newer manual or pre-upgrade bundle can be restored but leaves the alarm standing, because the daily scheduled task is still broken. Common causes:
 
 - felis-postgres is not running: the log shows `pg_dump: … connection refused` ([The database is unavailable](#database-unavailable)).
 - The disk holding the volume `felis-backups` is full. The half-written file is removed and earlier bundles stay intact.

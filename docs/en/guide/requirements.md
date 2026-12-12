@@ -60,7 +60,9 @@ On a "2 GB" cloud host that reports about 1.6 GiB, the memory left after the idl
 
 ### Game proxy memory {#proxy-heap}
 
-The game proxy (Velocity) needs little memory per player. Its heap ceiling is the Helm value `velocity.xmx`, default `512M`, written as `<n>M` or `<n>G`. Raise it when the proxy's log (`sudo k3s kubectl -n felis logs deploy/felis-velocity`) shows long garbage-collection pauses or `OutOfMemoryError`; see [Changing Helm values](/en/reference/configuration#helm-values) for how.
+The game proxy (Velocity) needs little memory per player. Its heap ceiling defaults to `512M`. Raise it when the proxy's log (`sudo k3s kubectl -n felis logs deploy/felis-velocity`) shows long garbage-collection pauses or `OutOfMemoryError`.
+
+The Owner changes the ceiling under **Game proxy** on **Platform settings → Access and security**, written as `<n>M` or `<n>G` from 256M to 64G. The change requires reauthentication and is recorded in the audit log as `platform.host.host-settings`. A value set in the panel takes precedence over the Helm value `velocity.xmx` (see [Helm values](/en/reference/configuration#helm-values)) and is kept across upgrades and installer reruns.
 
 ::: warning
 Changing the heap ceiling restarts the game proxy, which disconnects every player online. Make the change at a quiet hour.

@@ -249,7 +249,7 @@ Felis 有三种角色：
 | 上传存储 | 切换投稿上传内容的存储位置 | [上传存储](/operations/storage#upload-storage) |
 | 系统服务器补全 | 补齐登录空间与正式大厅，为没有空闲设置的用户服务器设置默认的空闲停止，可选为未启用 RCON 的用户服务器启用 RCON | [平台任务](/reference/architecture#platform-tasks) |
 
-平台任务的执行规则与完整操作清单见[在面板中执行的操作](/operations/#panel-host-operations)。游戏代理的内存上限由 Helm 参数 `velocity.xmx` 设置，见[游戏代理内存](/guide/requirements#proxy-heap)。
+平台任务的执行规则与完整操作清单见[在面板中执行的操作](/operations/#panel-host-operations)。游戏代理的内存上限在「平台设置 → 访问与安全」的「游戏代理」中修改，见[游戏代理内存](/guide/requirements#proxy-heap)。
 
 ### API 密钥 {#api-keys}
 

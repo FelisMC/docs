@@ -21,7 +21,7 @@ Felis provides development snapshots only; no public release assets are publishe
 
 - **felis-api runs as a single replica only.** The felis-api Deployment is fixed at one replica; with the upload volume enabled (the default), an update stops the old Pod before starting the new one, so the API is briefly unavailable. The email code resend cooldown, the submission rate limit and the per-user upload storage budget apply within one process only, and several background tasks run inside the process; scaling felis-api to more replicas would defeat these limits and run the background tasks more than once, so it is not supported.
 - **Updates are neither applied automatically nor announced.** The CronJob `felis-update-check` checks versions once a day, and the result appears under **Maintenance & Backups → Updates**; Felis sends no email or in-game notice about available updates and never installs them on its own. To upgrade, run the install command again on the controller host; see [Upgrading](/en/operations/upgrade#update).
-- **No database restore command.** Database bundles are kept on the `felis-backups` volume, but a cluster install has no command yet to restore the database from a bundle; see [Restoring the database](/en/operations/backup#restore-database).
+- **The panel is unavailable while the database is restored.** A restore replaces every table with the bundle's contents; felis-api and felis-operator stop meanwhile, so nobody can sign in to the panel, and servers cannot be started or woken. See [Restoring the database](/en/operations/backup#restore-database).
 
 ## Multi-node and high availability {#multi-node}
 

@@ -66,6 +66,8 @@ sudo k3s kubectl -n felis logs deploy/felis-operator --tail=500
 
 问题涉及某台服务器时，再附上 `sudo k3s kubectl -n minecraft describe minecraftserver <server>` 与该服务器的日志。游戏服务器日志包含玩家名称、IP 地址和聊天内容，发送前应确认可以公开。
 
+面板可以代为收集上述内容：在「维护与备份 → 诊断」的「支持包」中选择「生成支持包」，任务完成后下载归档。归档包含平台状态、健康检查结果、`felis.toml` 的摘要，`felis`、`felis-build` 与 `minecraft` 命名空间中各 Pod 的最近日志，以及节点、卷、MinecraftServer 与各命名空间的工作负载和事件；felis-api 环境中的令牌与密钥从全部内容中移除，归档内的 `MANIFEST.txt` 列出收集的内容与移除的来源。游戏服务器自身的日志仅在勾选「包含游戏服务器日志」时收集。felis-api 只保留最近 3 份支持包，其 Pod 重建后不再保留。
+
 ::: warning 注意
 上述输出不包含 Secret 的内容。切勿附上 `kubectl get secret` 的输出、`felis.toml` 或数据库备份包：它们都包含可完全控制本安装的凭据（见 [Secret](/reference/configuration#secrets)）。
 :::
@@ -88,7 +90,7 @@ sudo k3s kubectl -n felis logs deploy/felis-operator --tail=500
 
 ### 使用面板 {#panel-diagnostics}
 
-「维护与备份 → 状态」显示平台版本、根域名、访问方式与上传存储设置；「维护与备份 → 备份」中的「控制面数据库备份」卡片显示最近一次每日备份的时间。控制面组件的健康状况与看门狗告警通过上述命令和[告警邮件](/operations/monitoring#alerts)查看。
+「维护与备份 → 状态」显示平台版本、根域名、访问方式与上传存储设置，并在「看门狗告警」中列出未解除的告警；「维护与备份 → 备份」中的「控制面数据库备份」卡片显示最近一次每日备份的时间；「维护与备份 → 诊断」中的「健康检查」执行与 `felis doctor` 相同的检查并按领域列出结果，「支持包」生成求助用的归档（见[收集求助信息](#collect-info)）。
 
 ## 平台服务未运行 {#services-down}
 
@@ -477,7 +479,7 @@ sudo k3s kubectl -n minecraft get minecraftservers login lobby
 
 **解决**
 
-1. 代理 Pod 反复重启或未就绪时，查看其日志与事件。节点上的游戏端口被其他程序占用时，Pod 停留在 `Pending`，事件显示端口冲突。日志中出现较长的垃圾回收停顿或 `OutOfMemoryError` 时，需要更大的堆内存：调大 Helm 参数 `velocity.xmx`（见 [Helm 参数](/reference/configuration#helm-values)）。代理随即重启，所有玩家断开连接。需要立即重启代理时执行 `sudo k3s kubectl -n felis rollout restart deploy/felis-velocity`。
+1. 代理 Pod 反复重启或未就绪时，查看其日志与事件。节点上的游戏端口被其他程序占用时，Pod 停留在 `Pending`，事件显示端口冲突。日志中出现较长的垃圾回收停顿或 `OutOfMemoryError` 时，需要更大的堆内存：在「平台设置 → 访问与安全」的「游戏代理」中调大内存上限（见[游戏代理内存](/guide/requirements#proxy-heap)）。代理随即重启，所有玩家断开连接。需要立即重启代理时执行 `sudo k3s kubectl -n felis rollout restart deploy/felis-velocity`。
 2. 玩家尚未完成登录时，按[玩家接入](/guide/players#joining)中的步骤操作并关联账号。
 3. 代理无法连接 felis-api 时，恢复 felis-api（见[面板操作报错](#panel-errors)）和内部 API（见[内部 API 错误](#internal-api-errors)）。
 4. 登录空间或大厅未运行时，按普通服务器处理：见[服务器一直处于「启动中」](#server-stuck-starting)和[服务器显示「启动失败」](#server-failed)。
@@ -704,7 +706,7 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 | 登录空间（`limbo`） | `felis-limbo-token`，`minecraft` 中有副本 | `FELIS_LIMBO_TOKEN` | 登录 Pod 的环境变量 `FELIS_SERVICE_TOKEN` |
 | 构建 Job（`build`） | `felis-build-token`，`felis-build` 中有副本 | `FELIS_BUILD_TOKEN` | 构建 Job 的下载步骤 |
 
-令牌 Secret 由 chart 在首次安装时随机生成，升级时沿用原值；第四个令牌 `felis-ops-token` 供运维命令使用。各副本与原 Secret 的值相同。Pod 只在启动时读取环境变量，因此 Secret 变化后须重启使用它的 Pod。审计日志以来源 `internal:<caller>` 记录内部操作。
+令牌 Secret 由 chart 在首次安装时随机生成，升级时沿用原值，所有者可在面板中轮换（见[轮换凭据](/reference/configuration#rotate-credentials)）；第四个令牌 `felis-ops-token` 供面板的「立即备份世界」任务使用。各副本与原 Secret 的值相同。Pod 只在启动时读取环境变量，因此 Secret 变化后须重启使用它的 Pod。审计日志以来源 `internal:<caller>` 记录内部操作。
 
 内部 API 出错时，代理记录 `server list refresh failed …; keeping current registrations`，并沿用最后一次收到的服务器列表继续路由；玩家看到 `登录验证暂时不可用，请稍后重试。`；登录空间记录 `FelisLimbo: link status poll failed`；构建在获取构建上下文时失败。
 
@@ -1317,7 +1319,7 @@ felis reaper: evaluated=12 reaped=1 released=0 deleted=0 awaiting_offsite=0 awai
 
 **原因**
 
-CronJob `felis-db-backup` 每天在 Helm 参数 `cronjobs.dbBackup.schedule`（默认 `0 3 * * *`）指定的时间运行 `felis db backup`。所有检查都以最新的每日备份包为准，期限为 26 小时；较新的手动或升级前备份包可用于恢复，但不会解除告警，因为每日定时任务仍未恢复。常见原因：
+CronJob `felis-db-backup` 每天在[每日备份计划](/operations/backup#daily-schedule)设定的时间（默认 03:00）运行 `felis db backup`。所有检查都以最新的每日备份包为准，期限为 26 小时；较新的手动或升级前备份包可用于恢复，但不会解除告警，因为每日定时任务仍未恢复。常见原因：
 
 - felis-postgres 未运行：日志提示 `pg_dump: … connection refused`（[数据库不可用](#database-unavailable)）。
 - 卷 `felis-backups` 所在磁盘已满。写了一半的文件会被删除，之前的备份包保持完好。

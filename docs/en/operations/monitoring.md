@@ -45,6 +45,8 @@ checks run as the felis-watchdog CronJob runs them (config /etc/felis/felis.toml
 
 It exits 1 when it found anything and 0 otherwise, so a script can run it. `felis doctor` sends no mail, pings no heartbeat and leaves the watchdog's state alone; an alert it shows is mailed by the watchdog's next regular run, on the watchdog's delays.
 
+**Maintenance & Backups → Diagnostics** → **Health check** in the panel runs the same checks as a platform task and lists the results by area with where to look next, with no need to sign in to the host.
+
 The state of the database backups is also shown on the **Control-plane database backup** card under **Maintenance & Backups → Backups** ([Checking freshness](/en/operations/backup#verify-bundle)).
 
 ## Watchdog {#watchdog}
@@ -95,6 +97,15 @@ The watchdog mails by these rules:
 - **Mail still goes out while the database is down**: the watchdog caches the relay in use, its password and the recipient list in its state, and a run that cannot read the database keeps mailing through the relay and recipients the last good run cached.
 
 With no relay or no Owner with a verified address, each alert is written to the log only, and while an alert is undelivered each run reports to the heartbeat's `/fail` endpoint if a heartbeat is configured. A fresh installation starts in this state, and the `alerting` line of `sudo felis doctor` names what is missing. After installation, configure a relay in the panel and verify the Owner's address.
+
+### Reading, holding and ignoring alerts in the panel {#alerts-in-panel}
+
+**Watchdog alerts** on **Maintenance & Backups → Status** lists the alerts still open at the watchdog's latest run, with when each first appeared and when it was mailed. The Owner can:
+
+- **Hold alert mail** for 1, 4 or 24 hours. While mail is held, the watchdog sends no alert mail, the checks keep running, and the alerts are still listed in the panel; this suits planned maintenance. **Resume alert mail** ends the hold early.
+- **Ignore** a single alert: an ignored check keeps running but is not mailed and does not count as an open alert. After **Restore alerts**, an alert still open is mailed under the usual rules.
+
+These settings are kept in the ConfigMap `felis-watchdog`, which the watchdog reads on every run and into which it writes the open alerts for the panel, so the alerts in the panel lag reality by at most one run interval. Both actions require reauthentication and are recorded in the audit log as `platform.host.quiet`, `platform.host.alert-ignore` and `platform.host.alert-restore`. An installation with the Helm value `cronjobs.watchdog.enabled=false` does not offer them.
 
 ## Mail relay {#mail-relay}
 

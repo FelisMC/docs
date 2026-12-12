@@ -169,7 +169,25 @@ A corrupt or expired archive cannot be restored.
 
 ## Back up every world {#backup-now}
 
-A world exists only in its volume. Before any work that could lose a volume, such as growing the disk or moving the data to another disk, take a fresh backup of every server: select **Back up now** under **Backups & restore** on each server's page, and wait until **Recent operations** shows it finished. Admins are exempt from the cooldown and the store cap.
+A world exists only in its volume. Before any work that could lose a volume, such as growing the disk or moving the data to another disk, take a fresh backup of every server.
+
+The Owner can back up every user server, or selected servers, at once under **Maintenance & Backups → Backups** → **Back up worlds now**:
+
+1. Select **All user servers**, or select **Selected servers** and tick the servers (the list can be filtered by name, owner or tag).
+2. To include servers that are starting or stopping, or to avoid live backups, turn on **Stop running servers first**. Players are then disconnected and the servers stay stopped after the backup; the confirmation dialog asks you to confirm this.
+3. Select **Start backup**. The servers are backed up one at a time, and the task log lists the result for each.
+
+Each server is handled as follows:
+
+| Server state | Handling |
+| --- | --- |
+| Stopped | Archived. A server that has never started and has no volume is skipped. |
+| Running | Archived live: saving pauses while the world is copied, and players stay connected. With **Stop running servers first**, it is stopped and then archived. |
+| Starting or stopping | Skipped, and the task is marked as failed; with **Stop running servers first**, it is stopped and then archived. |
+
+Each archive is a manual backup; a server that already holds the maximum number of manual backups loses its oldest. Each backup the task takes is recorded in the audit log as `backup.create` with the actor `host-task:<task ID>`, and the task itself as `platform.host.backup-now`.
+
+Servers can also be backed up one at a time: select **Back up now** under **Backups & restore** on each server's page, and wait until **Recent operations** shows it finished. Admins are exempt from the cooldown and the store cap.
 
 ## World cleanup {#world-cleanup}
 
@@ -221,9 +239,9 @@ The control-plane database runs in k3s as the `felis-postgres` Deployment, with 
 
 ### When bundles are taken {#bundle-schedule}
 
-- **Daily**: the CronJob `felis-db-backup` runs at 03:00 (host time zone) by default, labelled `daily`. The time is the Helm value `cronjobs.dbBackup.schedule`; see [Helm values](/en/reference/configuration#helm-values). The installer runs it once before the installation ends.
+- **Daily**: the CronJob `felis-db-backup` runs at 03:00 (host time zone) by default, labelled `daily`. The time and the number of bundles kept can be changed in the panel; see [Daily backup schedule](#daily-schedule). The installer runs it once before the installation ends.
 - **Before every upgrade**: before a Helm upgrade, the database backup Job `felis-db-backup-pre-upgrade` runs once, labelled `pre-migrate`. When it fails, the upgrade stops and the database is left unchanged.
-- **On demand**: run the following on the controller host. When the newest bundle is missing or stale, the **Control-plane database backup** card on **Maintenance & Backups → Backups** shows these two commands as well.
+- **On demand**: choose **Back up now** on the **Control-plane database backup** card on **Maintenance & Backups → Backups** to take a bundle labelled `manual`. The following commands on the controller host take a bundle labelled `daily`:
 
   ```bash
   sudo k3s kubectl -n felis create job felis-db-backup-$(date +%s) --from=cronjob/felis-db-backup
@@ -239,7 +257,7 @@ Bundles are written to the volume `felis-backups` in the `felis` namespace. Each
 | `MANIFEST.json` | The version, the database schema version, `pg_dump --version`, and the sha256 of each member. |
 | `db.dump` | A `pg_dump --format=custom` export of the `felis` database. |
 
-Each label is kept separately: 14 `daily` bundles and 10 `pre-migrate` bundles. Bundles do not contain Kubernetes Secrets or MinecraftServer resources.
+Each label is kept separately: 14 `daily` bundles by default (changeable in the [Daily backup schedule](#daily-schedule)), 10 `pre-migrate` bundles and 5 `pre-restore` bundles; `manual` bundles are all kept until they are deleted in the panel. Bundles do not contain Kubernetes Secrets or MinecraftServer resources.
 
 ::: danger
 A bundle contains the whole database, including accounts, sessions and audit records. Keep copies taken off the host safe.
@@ -256,6 +274,28 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=5
 ```
 
 When the database itself is unavailable, see [Troubleshooting](/en/operations/troubleshooting#database-unavailable).
+
+### Managing bundles in the panel {#manage-bundles}
+
+**Database backups on this host** on **Maintenance & Backups → Backups** lists every bundle in the volume `felis-backups`, with these actions for each:
+
+| Action | Effect |
+| --- | --- |
+| **Verify** | Checks the checksum and `MANIFEST.json`, and lists the version, the database schema version and the members in the task log |
+| **Restore** | Replaces the database contents with the bundle; see [Restoring the database](#restore-database) |
+| **Delete** | Deletes the bundle and its checksum file; the newest bundle is the latest restore point and cannot be deleted |
+
+Each action runs a one-off Job (`felis-db-<action>-<task ID>`) from the pod definition of the CronJob `felis-db-backup`, requires reauthentication, and is recorded in the audit log (`platform.host.db-backup`, `platform.host.db-verify`, `platform.host.db-delete`, `platform.host.db-restore`). The Jobs are deleted 24 hours after they finish. An installation with the Helm value `cronjobs.dbBackup.enabled=false` or `backups.enabled=false` does not offer these actions.
+
+### Daily backup schedule {#daily-schedule}
+
+**Daily backup schedule** at the bottom of the **Database backups on this host** card sets the time of the daily backup and the number of `daily` bundles kept (1 to 365). After **Save schedule**:
+
+- The time is written to the schedule of the CronJob `felis-db-backup`, in the host time zone, and applies from the next daily backup.
+- The number is written to `backup_keep` under `[database]` in `felis.toml`. After the next daily backup, older `daily` bundles are pruned to the new number.
+- The action requires reauthentication and is recorded in the audit log as `platform.host.host-settings`.
+
+Once the time is set in the panel, upgrades and installer reruns keep it, and the Helm value `cronjobs.dbBackup.schedule` no longer applies; an uninstall followed by a reinstall returns to the value of that parameter.
 
 ### Copying off the host {#copy-off-host}
 
@@ -274,7 +314,27 @@ Then copy the `.tar` and `.sha256` files to another machine with `scp` or `rsync
 A database bundle is a custom-format `pg_dump` export, and a restore replaces every table with its contents. The world volumes and archives are not in the bundle and stay as they are; servers created after the bundle keep their world volumes but lose their owner records.
 
 ::: danger
-Everything written to the database after the bundle is lost, including new accounts, ownership changes and audit records. Stop felis-api and felis-operator before a restore; afterwards every user signs in again.
+Everything written to the database after the bundle is lost, including new accounts, ownership changes, sign-in sessions and audit records. The panel and the operator stop during the restore: game servers already running are unaffected, but nobody can sign in to the panel, and servers cannot be started or woken.
 :::
 
-A cluster installation offers no database restore command yet. When a restore is needed, keep the bundle concerned and its checksum file, and do not delete the volume `felis-backups` before the restore.
+### Restoring from the panel {#restore-from-panel}
+
+1. Open **Maintenance & Backups → Backups**, find the bundle under **Database backups on this host**, and choose **Verify** first to confirm it is intact.
+2. Choose **Restore**, type the bundle name to confirm, and reauthenticate.
+3. The panel starts the Job `felis-db-restore-<task ID>`, which runs as the ServiceAccount `felis-db-restore` and in turn: verifies the bundle; scales felis-api and felis-operator to 0 and waits for their pods to exit; saves the current database as a bundle labelled `pre-restore` (shown as **Pre-restore snapshot** in the panel); replaces the database contents in a single transaction; and scales felis-api and felis-operator back to 1 replica. felis-api brings the database schema up to the current version as it starts.
+4. The panel is unreachable while felis-api restarts. Once the page is reopened, the task shows its outcome and the Job's log. Users who signed in after the bundle was taken sign in again.
+
+While other programs such as scheduled tasks are still connected to the database, the Job retries every 10 seconds; if they are still connected after 2 minutes, it changes nothing and reports a failure. When the replacement fails, the transaction is rolled back and the database keeps its contents from before the restore. Whether the restore succeeds or not, the Job scales felis-api and felis-operator back to 1 replica before it ends.
+
+To undo a restore, restore the **Pre-restore snapshot** it created in the same way.
+
+### When a restore does not finish {#restore-incomplete}
+
+When the task fails, its log gives the reason. When felis-api or felis-operator does not come back, read the Job's log on the controller host and restore the replica count by hand:
+
+```bash
+sudo k3s kubectl -n felis logs job/felis-db-restore-<task ID>
+sudo k3s kubectl -n felis scale deploy/felis-api deploy/felis-operator --replicas=1
+```
+
+The Job's ServiceAccount can only change the replica counts of felis-api and felis-operator and write the panel's task records; the admission policy `felis-api-jobs-felis` lets felis-api create only the database Jobs above, with fixed arguments.
