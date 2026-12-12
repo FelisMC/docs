@@ -18,7 +18,7 @@ Felis 的配置分为四层：
 
 ## 安装选项 {#installer-variables}
 
-安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入发布通道、游戏服务器的出站拒绝列表，以及带 `--accept-eula` 时的 `velocity.lobbyEula=true`。
+安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入发布通道、游戏服务器的出站拒绝列表、带 `--accept-eula` 时的 `velocity.lobbyEula=true`，以及集群中有工作节点时的多机模式参数。
 
 ## Helm 参数 {#helm-values}
 
@@ -43,6 +43,9 @@ Felis 的配置分为四层：
 | `networkPolicies.serverEgressAllowCIDRs` | 空 | 允许游戏服务器访问的额外网段，见[网络隔离](/reference/architecture#network-isolation)。 |
 | `networkPolicies.velocityCIDRs` | 空 | 允许访问游戏服务器端口 25565 的额外网段，例如集群外的代理。 |
 | `networkPolicies.packageSourceCIDRs` | 空 | 构建 Pod 可以访问的外部软件源网段。为空时构建 Pod 无法访问外网。 |
+| `networkPolicies.registryNodeCIDRs` | 空 | 可以从集群内镜像仓库拉取镜像的节点地址。集群中有工作节点时由安装器填写。 |
+| `distributed.enabled` | `false` | 开启多机模式，须同时开启 `backups.enabled`。集群中有工作节点时由安装器开启，见[接入工作节点](/guide/distributed#add-workers)。 |
+| `distributed.controllerNode` | 空 | 控制节点的名称。留空时取控制面 Pod 所在的节点。 |
 | `controlPlane.requireControlPlaneNode` | `true` | 将控制面工作负载固定到控制节点上。 |
 
 修改参数时，先查看当前的 chart 版本，再以 `--reset-then-reuse-values` 只修改所需的参数：

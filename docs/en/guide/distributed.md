@@ -77,7 +77,9 @@ A server's execution node is chosen when the server is created; a stopped server
 
    The command writes the k3s agent configuration, opens 8472/udp to the controller in the worker's firewall, starts the k3s agent, and sets the in-cluster image registry as the node's mirror. `--name` sets the node name.
 
-5. Approve the node under **Execution nodes** in the panel; see [Node approval](#node-approval).
+5. On the controller, run the [install command](/en/guide/deployment#install) again. Once the installer finds a joined worker, it turns on multi-node mode and lets every node pull server images from the in-cluster image registry. Servers created before multi-node mode keep running on the node that holds their world.
+
+6. Approve the node under **Execution nodes** in the panel; see [Node approval](#node-approval).
 
 To list the nodes and join tokens on the controller, or revoke an unused token:
 

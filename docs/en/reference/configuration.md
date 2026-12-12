@@ -18,7 +18,7 @@ Felis configuration has four layers:
 
 ## Installer options {#installer-variables}
 
-The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the release channel, the game servers' egress deny list, and `velocity.lobbyEula=true` with `--accept-eula`.
+The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the release channel, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, and the multi-node values once the cluster has a worker node.
 
 ## Helm values {#helm-values}
 
@@ -43,6 +43,9 @@ The flags and environment variables of the install command are listed under [Ins
 | `networkPolicies.serverEgressAllowCIDRs` | Empty | Additional ranges game servers may reach; see [Network isolation](/en/reference/architecture#network-isolation). |
 | `networkPolicies.velocityCIDRs` | Empty | Additional ranges that may reach game server port 25565, such as a proxy outside the cluster. |
 | `networkPolicies.packageSourceCIDRs` | Empty | External package source ranges build Pods may reach. When empty, build Pods cannot reach the internet. |
+| `networkPolicies.registryNodeCIDRs` | Empty | Node addresses that may pull images from the in-cluster image registry. The installer fills them in once the cluster has a worker node. |
+| `distributed.enabled` | `false` | Turns on multi-node mode, which needs `backups.enabled`. The installer turns it on once the cluster has a worker node; see [Adding worker nodes](/en/guide/distributed#add-workers). |
+| `distributed.controllerNode` | Empty | The name of the controller node. When empty, the node the control-plane Pods run on is used. |
 | `controlPlane.requireControlPlaneNode` | `true` | Pins the control-plane workloads to the controller node. |
 
 To change a value, look up the current chart version first, then change only the values you need with `--reset-then-reuse-values`:
