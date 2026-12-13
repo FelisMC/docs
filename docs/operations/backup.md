@@ -18,7 +18,7 @@ Felis 分别保护两类数据：
 
 两个卷都位于 `/var/lib/rancher/k3s/storage/` 下，与世界和数据库本身在同一块磁盘上，该磁盘丢失即两者同时丢失。应配置[异地副本](#offsite)，将备份每小时加密复制到独立的存储桶；主机损坏后可在新主机上[从异地副本重建](#rebuild)。
 
-世界备份在服务器页面与「维护与备份 → 备份」中管理；每个面板操作都要求重新完成身份验证，并记入审计日志，详见[在面板中执行的操作](/operations/#panel-host-operations)。
+世界备份在服务器页面与「维护与备份 → 备份」中管理；每个面板操作都记入审计日志，详见[在面板中执行的操作](/operations/#panel-host-operations)。
 
 ### 生产环境检查清单 {#checklist}
 
@@ -126,7 +126,7 @@ Felis 分别保护两类数据：
 - 尚未保存策略时，卡片显示 `felis.toml` 中的数值，并按卡片单位取整。「恢复为安装时设置」丢弃已保存的数值，重新使用 `felis.toml`。
 - 世界回收的提醒时间偏移 `warn_before` 只能在 `felis.toml` 中设置。
 - 已保存的策略无法读取时，继续使用 `felis.toml`：felis-api 记录 `felis.toml stands`，备份 Job 和世界回收记录 `the panel's retention policy is unreadable, [archive] stands`。
-- 保存和清除都要求重新完成身份验证。卡片加载后策略已被他人修改时，保存返回 `409 conflict`。对应的审计动作为 `platform.archive_policy` 和 `platform.archive_policy.clear`。
+- 卡片加载后策略已被他人修改时，保存返回 `409 conflict`。对应的审计动作为 `platform.archive_policy` 和 `platform.archive_policy.clear`。
 
 备份存储达到上限时，世界回收在归档闲置世界之前先按时间从旧到新删除所有者的手动备份，以腾出空间。已移除世界的归档保留至其保留期满。仍无足够空间时，该闲置世界予以保留。
 
@@ -286,7 +286,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=5
 | 「恢复」 | 以该备份包替换数据库内容，见[恢复数据库](#restore-database) |
 | 「删除」 | 删除备份包及其校验文件；最新的一份备份包是最近的恢复点，不能删除 |
 
-每项操作都以 CronJob `felis-db-backup` 的 Pod 定义运行一个一次性 Job（`felis-db-<操作>-<任务编号>`），需要重新验证身份，并记入审计日志（`platform.host.db-backup`、`platform.host.db-verify`、`platform.host.db-delete`、`platform.host.db-restore`）。Job 在结束 24 小时后自动删除。以 Helm 参数 `cronjobs.dbBackup.enabled=false` 或 `backups.enabled=false` 安装时，面板不提供这些操作。
+每项操作都以 CronJob `felis-db-backup` 的 Pod 定义运行一个一次性 Job（`felis-db-<操作>-<任务编号>`），并记入审计日志（`platform.host.db-backup`、`platform.host.db-verify`、`platform.host.db-delete`、`platform.host.db-restore`）。Job 在结束 24 小时后自动删除。以 Helm 参数 `cronjobs.dbBackup.enabled=false` 或 `backups.enabled=false` 安装时，面板不提供这些操作。
 
 ### 每日备份计划 {#daily-schedule}
 
@@ -294,7 +294,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=5
 
 - 运行时间写入 CronJob `felis-db-backup` 的计划，按主机时区计算，从下一次每日备份起生效。
 - 保留份数写入 `felis.toml` 中 `[database]` 的 `backup_keep`。下一次每日备份完成后，较早的 `daily` 备份包按新份数清理。
-- 该操作需要重新验证身份，并以 `platform.host.host-settings` 记入审计日志。
+- 该操作以 `platform.host.host-settings` 记入审计日志。
 
 在面板中设置运行时间后，升级与重新运行安装器均保留该时间，Helm 参数 `cronjobs.dbBackup.schedule` 不再生效；卸载后重装时恢复为该参数的值。
 
@@ -321,7 +321,7 @@ sudo sh -c "cd '$dir' && sha256sum -c felis-db-*.tar.sha256"
 ### 在面板中恢复 {#restore-from-panel}
 
 1. 打开「维护与备份 → 备份」，在「本机数据库备份」中找到要恢复的备份包，先选择「校验」确认其完整。
-2. 选择「恢复」，输入备份名称确认，并重新验证身份。
+2. 选择「恢复」，并输入备份名称确认。
 3. 面板启动 Job `felis-db-restore-<任务编号>`，以 ServiceAccount `felis-db-restore` 依次执行：校验备份包；将 felis-api 与 felis-operator 缩容到 0 并等待其 Pod 退出；将当前数据库另存为标签为 `pre-restore` 的备份包（面板中显示为「恢复前快照」）；在单个事务中替换数据库内容；将 felis-api 与 felis-operator 恢复为 1 个副本。felis-api 启动时将数据库架构升级到当前版本。
 4. felis-api 重启期间面板暂时无法访问。重新打开页面后，任务显示最终结果和 Job 的日志。备份包创建之后才登录的用户需要重新登录。
 
@@ -371,7 +371,7 @@ Job 的 ServiceAccount 只能调整 felis-api 与 felis-operator 的副本数，
    | 存储桶保留的数据库备份数 | 默认 30 份。 |
    | 加密密钥（可选） | 留空时生成新密钥。重建或更换主机时填写原主机的密钥，见[加密密钥](#offsite-key)。 |
 
-4. 选择「保存并检查」，并重新验证身份。设置写入 `felis.toml` 的 `[offsite]`，访问密钥与加密密钥写入 Secret `felis-offsite`；随后 Job `felis-offsite-check-key-<任务编号>` 确认存储桶可以访问，并确认加密密钥与桶中已有对象一致。
+4. 选择「保存并检查」。设置写入 `felis.toml` 的 `[offsite]`，访问密钥与加密密钥写入 Secret `felis-offsite`；随后 Job `felis-offsite-check-key-<任务编号>` 确认存储桶可以访问，并确认加密密钥与桶中已有对象一致。
 
 该操作以 `platform.host.offsite-configure` 记入审计日志。配置完成后，选择「立即同步」可立即开始一次同步，无需等待下一个整点。
 
@@ -398,7 +398,7 @@ Job 的 ServiceAccount 只能调整 felis-api 与 felis-operator 的副本数，
 
 每个存储桶同一时间只由一套安装写入，桶中的对象 `felis-writer` 记录当前写入方的标识与主机名。由该存储桶[重建](#rebuild)的安装处于待命状态：它可以读取副本，但不写入也不删除任何对象，以免演练用的主机清理生产环境的备份。
 
-新安装永久替代原主机后，在「异地副本」卡片中选择「接管存储桶」，并重新验证身份。本安装随即成为写入方并立即开始一次同步；原主机在下一次同步时显示「已接管此存储桶」，此后不再复制。
+新安装永久替代原主机后，在「异地副本」卡片中选择「接管存储桶」。本安装随即成为写入方并立即开始一次同步；原主机在下一次同步时显示「已接管此存储桶」，此后不再复制。
 
 演练用的主机误接管了存储桶时，在原主机上再次选择「接管存储桶」即可收回。接管以 `platform.host.offsite-take-over` 记入审计日志。
 
@@ -426,7 +426,7 @@ Job 的 ServiceAccount 只能调整 felis-api 与 felis-operator 的副本数，
    | 完成后接管存储桶 | 新安装永久替代原主机时开启；演练时关闭，原主机继续写入存储桶。 |
    | 覆盖现有服务器 | 当前安装已有服务器时必须开启，这些服务器的数据将被替换。 |
 
-4. 选择「开始重建」，输入「重建」确认，并重新验证身份。
+4. 选择「开始重建」，并输入「重建」确认。
 
 面板启动 Job `felis-offsite-rebuild-<任务编号>`，以 ServiceAccount `felis-offsite-restore` 依次执行：
 

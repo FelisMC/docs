@@ -107,7 +107,7 @@ With no relay or no Owner with a verified address, each alert is written to the 
 - **Hold alert mail** for 1, 4 or 24 hours. While mail is held, the watchdog sends no alert mail, the checks keep running, and the alerts are still listed in the panel; this suits planned maintenance. **Resume alert mail** ends the hold early.
 - **Ignore** a single alert: an ignored check keeps running but is not mailed and does not count as an open alert. After **Restore alerts**, an alert still open is mailed under the usual rules.
 
-These settings are kept in the ConfigMap `felis-watchdog`, which the watchdog reads on every run and into which it writes the open alerts for the panel, so the alerts in the panel lag reality by at most one run interval. Both actions require reauthentication and are recorded in the audit log as `platform.host.quiet`, `platform.host.alert-ignore` and `platform.host.alert-restore`. An installation with the Helm value `cronjobs.watchdog.enabled=false` does not offer them.
+These settings are kept in the ConfigMap `felis-watchdog`, which the watchdog reads on every run and into which it writes the open alerts for the panel, so the alerts in the panel lag reality by at most one run interval. Both actions are recorded in the audit log as `platform.host.quiet`, `platform.host.alert-ignore` and `platform.host.alert-restore`. An installation with the Helm value `cronjobs.watchdog.enabled=false` does not offer them.
 
 ## Mail relay {#mail-relay}
 
@@ -130,10 +130,10 @@ To configure the relay in the panel:
 
 A failed check names its stage: `smtp_unreachable`, `smtp_tls`, `smtp_auth`, `smtp_sender_refused`, `smtp_recipient_refused`, otherwise `smtp_failed`. The relay's own text is written to the felis-api log only. felis-api refuses to connect to link-local, unspecified and multicast addresses (checked after DNS resolution); such a relay answers `smtp_unreachable`.
 
-**Revert to install-time settings** clears the panel relay; a Helm installation has no install-time relay, so no mail can be sent afterwards. Saving, clearing and the test message require a fresh identity confirmation; a save made against a relay someone else changed since the card loaded answers `409 mail_settings_changed`. The audit actions are `smtp.updated` and `smtp.cleared`.
+**Revert to install-time settings** clears the panel relay; a Helm installation has no install-time relay, so no mail can be sent afterwards. A save made against a relay someone else changed since the card loaded answers `409 mail_settings_changed`. The audit actions are `smtp.updated` and `smtp.cleared`.
 
 ::: warning
-With no relay at all, email sign-in, operator console sign-in, email verification and the email confirmation for sensitive actions answer `503 mail_unavailable`. Users can sign in with a passkey only, a verified address no longer counts as a way to confirm identity, and watchdog alerts go to the log only. Configure a relay soon after installation.
+With no relay at all, email sign-in, operator console sign-in and email verification answer `503 mail_unavailable`. Users can sign in with a passkey only, and watchdog alerts go to the log only. Configure a relay soon after installation.
 :::
 
 For mail delivery problems, see [Mail and alert problems](/en/operations/troubleshooting#mail-problems).
@@ -145,7 +145,7 @@ A controller host that is off, a watchdog CronJob that stopped being scheduled, 
 1. Create a check at the monitoring service with a period of 5 minutes and a grace time of 15 minutes.
 2. In the panel, under **Platform settings → Notifications and retention** → **Monitoring heartbeat**, enter the **Heartbeat URL** and select **Save heartbeat URL**. The next watchdog run uses it.
 
-The URL's path is the check's key, so the panel and the log show only its scheme and host. The URL is stored in the database; each run reads it and caches it in the watchdog's state, so runs while the database is down still ping it. **Remove heartbeat URL** clears the URL; the monitoring service then alerts on the missing pings, so pause the check there as well. Saving and removing require a fresh identity confirmation; the audit actions are `platform.heartbeat` and `platform.heartbeat.clear`.
+The URL's path is the check's key, so the panel and the log show only its scheme and host. The URL is stored in the database; each run reads it and caches it in the watchdog's state, so runs while the database is down still ping it. **Remove heartbeat URL** clears the URL; the monitoring service then alerts on the missing pings, so pause the check there as well. The audit actions for saving and removing are `platform.heartbeat` and `platform.heartbeat.clear`.
 
 | The run | Ping |
 | --- | --- |

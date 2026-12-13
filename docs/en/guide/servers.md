@@ -250,7 +250,7 @@ After the request is accepted, the platform processes the stop and the panel con
 When a normal stop does not respond, the Owner can use an emergency stop:
 
 1. On the server's **Settings** tab, select **Emergency stop** in the **Danger zone**.
-2. Type the server's name and verify your identity.
+2. Type the server's name and confirm.
 
 The emergency stop first saves the stop intent, then sets the workload's replicas directly to zero, bypassing the game process and the operator while keeping the normal termination grace period. World data is not deleted; unsaved changes may be lost. An accepted request does not prove that the process has exited: the panel keeps checking the game pod and shows **Stopping** until it has gone.
 
@@ -507,7 +507,7 @@ The forwarding mode decides how the game proxy passes the player's identity to a
 | Modern forwarding | The default. Servers on 1.13 or newer use modern forwarding, signed with the proxy's secret. |
 | Legacy forwarding (BungeeCord) | Older backends behind ViaVersion. |
 
-On the server's **Settings** page, the Owner selects **Change forwarding** in the **Forwarding mode** row, turns **Use legacy forwarding** on or off, and selects **Save**. Saving requires confirming the sign-in again. The setting is the label `felis.lolicon.best/forwarding=legacy` on the server's MinecraftServer resource, and is recorded in the audit log as `platform.host.server-forwarding`.
+On the server's **Settings** page, the Owner selects **Change forwarding** in the **Forwarding mode** row, turns **Use legacy forwarding** on or off, and selects **Save**. The setting is the label `felis.lolicon.best/forwarding=legacy` on the server's MinecraftServer resource, and is recorded in the audit log as `platform.host.server-forwarding`.
 
 The game proxy applies the new forwarding mode at its next server-list refresh, within about 15 seconds.
 

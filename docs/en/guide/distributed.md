@@ -123,7 +123,7 @@ When a node is lost, the game servers on it cannot run. A failover restores thos
 1. In the **Execution nodes** list, find the lost node; the list shows how long it has been lost. Select **Fail over**.
 2. The dialog lists the user servers on the node: the time and size of the backup each will be restored from, and whether it starts or stays stopped after the failover (following its desired state before the failover). Servers without an intact backup stay on the lost node.
 3. Under **Restore on**, choose the target node: an online, schedulable, approved worker, or the controller.
-4. Type the node name to confirm, select **Start failover** and verify your identity.
+4. Type the node name to confirm, then select **Start failover**.
 
 Once started, each server records a failover operation, holds its world lock, and has its desired state set to stopped. felis-api then fences the lost node: it marks it unschedulable, withdraws its approval label, and adds the Kubernetes `node.kubernetes.io/out-of-service=nodeshutdown:NoExecute` taint, so that Kubernetes releases the node's Pods and volumes without waiting for its kubelet; Pods still recorded on the node are then deleted directly. If fencing does not complete, felis-api retries it in the background every two minutes, and no world is restored until fencing completes.
 

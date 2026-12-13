@@ -108,7 +108,7 @@ chart 默认启用网络策略（Helm 参数 `networkPolicies.enabled`），各�
 
 所有者在面板中执行的平台任务（访问方式、根域名、上传存储、系统服务器补全、工作节点的批准与隔离）按以下方式执行：
 
-1. 面板调用 `owner` 等级的平台任务接口，要求近期完成身份复核。
+1. 面板以所有者的登录会话调用 `owner` 等级的平台任务接口。
 2. felis-api 只接受固定的操作列表并校验参数，在自身进程中执行任务，通过其 ServiceAccount 获准的 Kubernetes 权限修改 Secret `felis-config`、Service、Deployment 和节点。
 3. 同一时刻只运行一项任务。更改访问方式、根域名或上传存储的任务在完成后重启 felis-api，使新配置生效。
 4. 已完成任务的状态和日志保存在 `felis` 命名空间的 ConfigMap 中，重启后仍可查看；每项任务记入审计日志。

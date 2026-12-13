@@ -95,7 +95,7 @@ API 中断较久时，代理日志依次出现 `server list refresh failed ... k
 
 - 同一时刻只运行一项平台任务。前一项完成前，新的请求返回 `409 node_operation_busy`，面板提示「主机正在执行其他任务，完成后方可操作。」
 - 平台任务只接受固定的操作清单，并校验每项参数，不提供通用的命令执行。
-- 每项任务都需要重新验证身份（Passkey 或邮件验证码，验证结果有效 5 分钟），并以 `platform.host.*` 记入审计日志；节点操作记为 `platform.node.*`。
+- 每项任务都以 `platform.host.*` 记入审计日志；节点操作记为 `platform.node.*`。
 - 部分任务也可在主控主机上用 `sudo felis` 发起，以主机的 root 权限为准，审计记录的执行者为 `command-line`，见[命令行参考](/reference/cli#wrapper)。
 - 在面板中输入的密钥和令牌（存储桶密钥、Cloudflare Tunnel 令牌）只写入对应的 Secret，不会出现在任务日志或 API 响应中。
 - 每项任务的阶段、日志和结果在面板中持续可查，面板连接中断不会终止任务。

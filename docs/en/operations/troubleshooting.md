@@ -372,7 +372,7 @@ A `StopNotice` event means the 30-second warning is running.
 1. Wait for the warning period and the shutdown save. **Stopping** changes to **Stopped**
    once the pod is gone.
 2. If the normal stop does not respond, the Owner selects **Emergency stop** in the **Danger zone** of
-   the server's **Settings** tab, types the server's name and confirms their identity. Emergency stop
+   the server's **Settings** tab and types the server's name to confirm. Emergency stop
    saves the stop intent (`desiredState=Stopped`) and then scales the server's StatefulSet to
    zero, bypassing the game's RCON and the operator. The normal termination grace period
    applies and no world is deleted, but changes the game has not saved may be lost. The panel
@@ -745,7 +745,6 @@ and the panel shows a translated message for common codes.
 | --- | --- | --- |
 | **The session has expired. Sign in again.** | `401 unauthorized` | No valid session. Sessions last 12 hours; staff sessions also end after 30 minutes without activity. Signing out on another device or revoking the session ends it too |
 | **The current account is not authorized to perform this operation.** | `403 forbidden` | The account's role does not allow the action, or an admin action was requested outside the operator console (see [Admin pages return 403](#admin-console-forbidden)) |
-| **This operation requires recent identity verification. Verify identity again using a Passkey or email code.** | `403 reauth_required` | Sensitive operations require an identity verification within the last 5 minutes |
 | **The sign-in service is currently unavailable.** | `503 auth_unavailable` | The session store, PostgreSQL, is unreachable |
 | **The service is currently unavailable. Retry later.** | `5xx` | felis-api, or a component behind it, is down or restarting |
 | **The operation failed because of an internal server error. Ask an admin to check the logs. Request ID: …** | `500 internal` | An unexpected error; the details are only in the felis-api log |
@@ -775,7 +774,6 @@ and the panel shows a translated message for common codes.
 - **Not authorized**: use an account with the required role (see
   [Roles](/en/guide/administration#roles)), or open the operator console as described in
   [Admin pages return 403](#admin-console-forbidden).
-- **Identity verification**: confirm with a passkey or an email code, then repeat the action.
 - **Sign-in service unavailable**: restore the database; see
   [The database is unavailable](#database-unavailable).
 - **Service unavailable or internal error**: read the felis-api log, and run `sudo felis

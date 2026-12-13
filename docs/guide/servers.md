@@ -250,7 +250,7 @@ description: 在面板中创建、认领、启停与维护 Minecraft 服务器�
 普通停止无响应时，所有者可执行应急停止：
 
 1. 在服务器「设置」页的「危险操作」中选择「应急停止」。
-2. 输入服务器名称并完成身份验证。
+2. 输入服务器名称并确认。
 
 应急停止先保存停止意图，再将工作负载副本数直接设为零，绕过游戏进程与 operator，并保留正常的终止宽限期。世界数据不会被删除，未保存的更改可能丢失。请求被受理不代表进程已经退出，面板继续检查游戏 Pod 的状态，在 Pod 退出前显示「停止中」。
 
@@ -507,7 +507,7 @@ description: 在面板中创建、认领、启停与维护 Minecraft 服务器�
 | 现代转发 | 默认方式。1.13 及以上版本的服务器使用以代理密钥签名的现代转发。 |
 | 传统转发（BungeeCord） | 通过 ViaVersion 接入的旧版本后端。 |
 
-Owner 在服务器页面的「设置」中选择「转发方式」一行的「更改转发方式」，开启或关闭「使用传统转发」后选择「保存」。保存时需要再次确认身份。该设置对应服务器 MinecraftServer 资源上的标签 `felis.lolicon.best/forwarding=legacy`，在审计日志中记为 `platform.host.server-forwarding`。
+Owner 在服务器页面的「设置」中选择「转发方式」一行的「更改转发方式」，开启或关闭「使用传统转发」后选择「保存」。该设置对应服务器 MinecraftServer 资源上的标签 `felis.lolicon.best/forwarding=legacy`，在审计日志中记为 `platform.host.server-forwarding`。
 
 游戏代理在下次刷新服务器列表时应用新的转发方式，约 15 秒内生效。
 

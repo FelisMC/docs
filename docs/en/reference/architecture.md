@@ -108,7 +108,7 @@ The [Sequence diagrams](/en/reference/sequence-diagrams) show the message order 
 
 The platform tasks the Owner runs from the panel (the access method, the root domain, upload storage, system server completion, and approving and fencing worker nodes) run as follows:
 
-1. The panel calls an `owner`-tier platform task endpoint, which requires recent reauthentication.
+1. The panel calls an `owner`-tier platform task endpoint with the Owner's signed-in session.
 2. felis-api accepts only a fixed list of operations, validates the parameters, and runs the task in its own process, changing the Secret `felis-config`, Services, Deployments and nodes through the Kubernetes permissions granted to its ServiceAccount.
 3. One task runs at a time. Tasks that change the access method, the root domain or upload storage restart felis-api when they finish, so the new configuration takes effect.
 4. The state and log of finished tasks are kept in a ConfigMap in the `felis` namespace and remain visible after a restart; each task is recorded in the audit log.

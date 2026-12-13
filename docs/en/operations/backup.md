@@ -18,7 +18,7 @@ Felis protects two kinds of data, each in its own way:
 
 Both volumes are under `/var/lib/rancher/k3s/storage/`, on the same disk as the worlds and the database themselves, so losing that disk loses both. Configure the [off-site copy](#offsite), which encrypts the backups every hour and copies them to a separate bucket; after a host is lost, a new host can be [rebuilt from the off-site copy](#rebuild).
 
-World backups are managed on the server pages and under **Maintenance & Backups → Backups**. Every panel task requires a fresh sign-in proof and is recorded in the audit log; see [Operations run from the panel](/en/operations/#panel-host-operations).
+World backups are managed on the server pages and under **Maintenance & Backups → Backups**. Every panel task is recorded in the audit log; see [Operations run from the panel](/en/operations/#panel-host-operations).
 
 ### Production checklist {#checklist}
 
@@ -126,7 +126,7 @@ The Owner sets backup and audit retention on **Platform settings → Notificatio
 - Until a policy is saved, the card shows the values from `felis.toml`, rounded to the card's units. **Restore install-time settings** discards the saved values, and `felis.toml` applies again.
 - `warn_before`, the warning offsets of world cleanup, is set only in `felis.toml`.
 - When the saved policy cannot be read, `felis.toml` stays in force: felis-api logs `felis.toml stands`, and the backup Job and world cleanup log `the panel's retention policy is unreadable, [archive] stands`.
-- Saving and clearing require a fresh sign-in proof. A save against a policy that changed since the card loaded answers `409 conflict`. The audit actions are `platform.archive_policy` and `platform.archive_policy.clear`.
+- A save against a policy that changed since the card loaded answers `409 conflict`. The audit actions are `platform.archive_policy` and `platform.archive_policy.clear`.
 
 When the backup store is at its cap, world cleanup makes room before it archives an idle world by removing the owners' manual backups, oldest first. The archive of a removed world is kept until its retention expires. When there is still no room, the idle world is kept.
 
@@ -286,7 +286,7 @@ When the database itself is unavailable, see [Troubleshooting](/en/operations/tr
 | **Restore** | Replaces the database contents with the bundle; see [Restoring the database](#restore-database) |
 | **Delete** | Deletes the bundle and its checksum file; the newest bundle is the latest restore point and cannot be deleted |
 
-Each action runs a one-off Job (`felis-db-<action>-<task ID>`) from the pod definition of the CronJob `felis-db-backup`, requires reauthentication, and is recorded in the audit log (`platform.host.db-backup`, `platform.host.db-verify`, `platform.host.db-delete`, `platform.host.db-restore`). The Jobs are deleted 24 hours after they finish. An installation with the Helm value `cronjobs.dbBackup.enabled=false` or `backups.enabled=false` does not offer these actions.
+Each action runs a one-off Job (`felis-db-<action>-<task ID>`) from the pod definition of the CronJob `felis-db-backup` and is recorded in the audit log (`platform.host.db-backup`, `platform.host.db-verify`, `platform.host.db-delete`, `platform.host.db-restore`). The Jobs are deleted 24 hours after they finish. An installation with the Helm value `cronjobs.dbBackup.enabled=false` or `backups.enabled=false` does not offer these actions.
 
 ### Daily backup schedule {#daily-schedule}
 
@@ -294,7 +294,7 @@ Each action runs a one-off Job (`felis-db-<action>-<task ID>`) from the pod defi
 
 - The time is written to the schedule of the CronJob `felis-db-backup`, in the host time zone, and applies from the next daily backup.
 - The number is written to `backup_keep` under `[database]` in `felis.toml`. After the next daily backup, older `daily` bundles are pruned to the new number.
-- The action requires reauthentication and is recorded in the audit log as `platform.host.host-settings`.
+- The action is recorded in the audit log as `platform.host.host-settings`.
 
 Once the time is set in the panel, upgrades and installer reruns keep it, and the Helm value `cronjobs.dbBackup.schedule` no longer applies; an uninstall followed by a reinstall returns to the value of that parameter.
 
@@ -321,7 +321,7 @@ Everything written to the database after the bundle is lost, including new accou
 ### Restoring from the panel {#restore-from-panel}
 
 1. Open **Maintenance & Backups → Backups**, find the bundle under **Database backups on this host**, and choose **Verify** first to confirm it is intact.
-2. Choose **Restore**, type the bundle name to confirm, and reauthenticate.
+2. Choose **Restore** and type the bundle name to confirm.
 3. The panel starts the Job `felis-db-restore-<task ID>`, which runs as the ServiceAccount `felis-db-restore` and in turn: verifies the bundle; scales felis-api and felis-operator to 0 and waits for their pods to exit; saves the current database as a bundle labelled `pre-restore` (shown as **Pre-restore snapshot** in the panel); replaces the database contents in a single transaction; and scales felis-api and felis-operator back to 1 replica. felis-api brings the database schema up to the current version as it starts.
 4. The panel is unreachable while felis-api restarts. Once the page is reopened, the task shows its outcome and the Job's log. Users who signed in after the bundle was taken sign in again.
 
@@ -371,7 +371,7 @@ Each copy first takes a database snapshot labelled `offsite`, then uploads the b
    | Database backups kept in the bucket | 30 by default. |
    | Encryption key (optional) | Leave empty to generate a new key. When rebuilding or replacing a host, enter the original host's key; see [Encryption key](#offsite-key). |
 
-4. Choose **Save and check** and confirm your sign-in. The settings are written to `[offsite]` in `felis.toml`, and the access key and the encryption key to the Secret `felis-offsite`. The Job `felis-offsite-check-key-<task ID>` then confirms that the bucket is reachable and that the encryption key matches the objects already in it.
+4. Choose **Save and check**. The settings are written to `[offsite]` in `felis.toml`, and the access key and the encryption key to the Secret `felis-offsite`. The Job `felis-offsite-check-key-<task ID>` then confirms that the bucket is reachable and that the encryption key matches the objects already in it.
 
 The task is recorded in the audit log as `platform.host.offsite-configure`. Once the bucket is configured, **Copy now** starts a copy at once instead of waiting for the next hour.
 
@@ -398,7 +398,7 @@ Once this installation has completed a copy with its current key, **Save and che
 
 Only one installation writes a bucket at a time; the object `felis-writer` in the bucket records the current writer's ID and host name. An installation [rebuilt](#rebuild) from the bucket stands by: it can read the copies, but it neither writes nor deletes any object, so a rehearsal host cannot prune the production backups.
 
-Once the new installation permanently replaces the original host, choose **Take over the bucket** on the **Off-site copy** card and confirm your sign-in. This installation becomes the writer and starts a copy at once; at its next copy the original host reports that the bucket has been taken over and copies nothing from then on.
+Once the new installation permanently replaces the original host, choose **Take over the bucket** on the **Off-site copy** card. This installation becomes the writer and starts a copy at once; at its next copy the original host reports that the bucket has been taken over and copies nothing from then on.
 
 If a rehearsal host took the bucket over by mistake, choose **Take over the bucket** again on the original host to take it back. The take-over is recorded in the audit log as `platform.host.offsite-take-over`.
 
@@ -426,7 +426,7 @@ The rebuild replaces the new installation's database with the one in the off-sit
    | Take over the bucket afterwards | Turn it on when the new installation permanently replaces the original host; turn it off for a rehearsal, so the original host keeps writing the bucket. |
    | Overwrite existing servers | Required when this installation already holds servers; their data is replaced. |
 
-4. Choose **Start rebuild**, enter `REBUILD` to confirm, and confirm your sign-in.
+4. Choose **Start rebuild** and enter `REBUILD` to confirm.
 
 The panel starts the Job `felis-offsite-rebuild-<task ID>`, which runs as the ServiceAccount `felis-offsite-restore` and in turn:
 

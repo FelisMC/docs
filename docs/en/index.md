@@ -36,7 +36,7 @@ features:
     link: /en/guide/players
     linkText: Player access
   - title: Security
-    details: Passkey and email code sign-in; sensitive operations require identity verification and are recorded in the audit log. Game servers are network-isolated, and modpack builds are scanned by Trivy.
+    details: Passkey and email code sign-in; sensitive operations are recorded in the audit log. Game servers are network-isolated, and modpack builds are scanned by Trivy.
     link: /en/guide/administration#roles
     linkText: Platform administration
   - title: Multi-node (experimental)

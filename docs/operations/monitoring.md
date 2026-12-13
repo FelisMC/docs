@@ -107,7 +107,7 @@ sudo k3s kubectl -n felis create job felis-watchdog-$(date +%s) --from=cronjob/f
 - **暂停告警邮件**：选择暂停 1、4 或 24 小时。暂停期间看门狗不发送告警邮件，检查照常进行，告警仍在面板中列出，适用于计划内维护。「恢复告警邮件」提前结束暂停。
 - **忽略**单项告警：被忽略的检查照常运行，但不发送邮件，也不计入未解除的告警。「恢复提醒」后，仍未解除的告警按正常规则发送。
 
-这些设置保存在 ConfigMap `felis-watchdog` 中，看门狗每次运行时读取，并将未解除的告警写回同一 ConfigMap 供面板显示，因此面板中的告警最多比实际情况晚一个运行间隔。两项操作都需要重新验证身份，审计记录为 `platform.host.quiet`、`platform.host.alert-ignore` 与 `platform.host.alert-restore`。以 Helm 参数 `cronjobs.watchdog.enabled=false` 安装时不提供这些操作。
+这些设置保存在 ConfigMap `felis-watchdog` 中，看门狗每次运行时读取，并将未解除的告警写回同一 ConfigMap 供面板显示，因此面板中的告警最多比实际情况晚一个运行间隔。两项操作的审计记录为 `platform.host.quiet`、`platform.host.alert-ignore` 与 `platform.host.alert-restore`。以 Helm 参数 `cronjobs.watchdog.enabled=false` 安装时不提供这些操作。
 
 ## 邮件中继 {#mail-relay}
 
@@ -130,10 +130,10 @@ sudo k3s kubectl -n felis create job felis-watchdog-$(date +%s) --from=cronjob/f
 
 检查失败时，错误指明所处阶段：`smtp_unreachable`、`smtp_tls`、`smtp_auth`、`smtp_sender_refused`、`smtp_recipient_refused`，其余为 `smtp_failed`。中继返回的原文只写入 felis-api 日志。felis-api 拒绝连接链路本地、未指定和组播地址（在 DNS 解析后检查），这类中继返回 `smtp_unreachable`。
 
-「恢复为安装时的设置」清除面板中的中继；Helm 安装不包含安装时的中继，清除后将无法发送邮件。保存、清除和测试都需要重新验证身份；卡片加载后中继已被他人修改时，保存返回 `409 mail_settings_changed`。审计记录为 `smtp.updated` 和 `smtp.cleared`。
+「恢复为安装时的设置」清除面板中的中继；Helm 安装不包含安装时的中继，清除后将无法发送邮件。卡片加载后中继已被他人修改时，保存返回 `409 mail_settings_changed`。审计记录为 `smtp.updated` 和 `smtp.cleared`。
 
 ::: warning 注意
-没有任何中继时，邮件登录、管理控制台登录、邮箱验证以及敏感操作的邮件二次验证都返回 `503 mail_unavailable`，用户只能用 Passkey 登录，已验证的邮箱也不再算作重新验证身份的方式，看门狗告警只写入日志。安装后应尽快配置中继。
+没有任何中继时，邮件登录、管理控制台登录与邮箱验证都返回 `503 mail_unavailable`，用户只能用 Passkey 登录，看门狗告警只写入日志。安装后应尽快配置中继。
 :::
 
 发信问题的排查见[邮件与告警问题](/operations/troubleshooting#mail-problems)。
@@ -145,7 +145,7 @@ sudo k3s kubectl -n felis create job felis-watchdog-$(date +%s) --from=cronjob/f
 1. 在监控服务上创建一个检查，周期 5 分钟，宽限期 15 分钟。
 2. 在面板「平台设置 → 通知与保留」→「监控心跳」中填写「心跳地址」，选择「保存心跳地址」。看门狗下一次运行时生效。
 
-地址中的路径就是检查的密钥，因此面板和日志只显示协议和主机名。地址保存在数据库中，每次运行读取并缓存在看门狗状态中，因此数据库停止期间仍会访问它。「移除心跳地址」清除该地址；监控服务会因心跳停止而告警，应同时在该服务中暂停此检查。保存和移除都需要重新验证身份，审计记录为 `platform.heartbeat` 和 `platform.heartbeat.clear`。
+地址中的路径就是检查的密钥，因此面板和日志只显示协议和主机名。地址保存在数据库中，每次运行读取并缓存在看门狗状态中，因此数据库停止期间仍会访问它。「移除心跳地址」清除该地址；监控服务会因心跳停止而告警，应同时在该服务中暂停此检查。保存和移除的审计记录为 `platform.heartbeat` 和 `platform.heartbeat.clear`。
 
 | 本次运行 | 心跳请求 |
 | --- | --- |

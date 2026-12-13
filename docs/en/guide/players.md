@@ -96,7 +96,7 @@ The **Account** page also offers:
 
 - **Email Verification**: enter an email address to receive a six-digit code, valid for 10 minutes.
 - **Passkeys**: register or delete passkeys. An account's only passkey cannot be deleted while its email address is unverified.
-- **Signed-in devices**: review browser sessions, revoke an unrecognized device, or select **Sign out other devices**. Signing out other devices requires verifying your identity first, and it also revokes every API key of this account.
+- **Signed-in devices**: review browser sessions, revoke an unrecognized device, or select **Sign out other devices**. Signing out other devices also revokes every API key of this account.
 - **API keys**: let scripts call external interfaces as this account. Keys can be created only after the platform Owner turns the feature on. On **Account → API keys**, select **Create key**, enter a name and choose a validity period: 30 days, 90 days or 1 year, with 90 days as the default. The key is shown once, immediately after it is created, and cannot be viewed again after the dialog is closed, so copy and save it first. Each account can hold up to 10 keys; once the limit is reached, revoke the keys no longer in use before creating new ones. Select **Revoke** in the list to stop a key at once; scripts that use it stop working immediately. For the request format, see [API keys](/en/reference/api#api-keys).
 
 ### Panel appearance {#panel-appearance}
@@ -132,7 +132,7 @@ Authentication sources decide which game identities the game proxy accepts. Moja
 
 3. Check the endpoint with **Test connection** on the source card. The check passes when the endpoint answers HTTP 204 for an unused session; it saves nothing and checks neither launcher configuration nor the role lookup API.
 4. Use **Move source up** and **Move source down** to set the order.
-5. Select **Save & apply** and verify your identity.
+5. Select **Save & apply**.
 
 A saved configuration applies to the next login and role lookup without a restart, and online players stay connected. The configuration saved in the panel takes precedence over the `[[auth_source]]` list of the installation configuration, which the page imports when it is first opened.
 
@@ -179,7 +179,7 @@ When you run a single server, players can go straight to it:
 1. Under **Entry mode**, select **Direct to main server**, and select the server under **Main server**.
 2. Turn off **Require panel account linking**.
 3. Choose what happens when the destination is offline.
-4. Select **Save entry policy** and verify your identity.
+4. Select **Save entry policy**.
 
 A running main server then accepts authenticated players directly, without the login space or the lobby. Game identity verification and the global blacklist still apply; the setting does not enable offline mode or change authentication sources.
 

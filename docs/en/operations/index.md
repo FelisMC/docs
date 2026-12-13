@@ -95,7 +95,7 @@ The Owner can run the following operations on the operator console, under **Main
 
 - One platform task runs at a time. Until it finishes, a new request is answered with `409 node_operation_busy`, and the panel shows "Another host task is running. This action becomes available when it finishes."
 - Platform tasks accept a fixed list of operations and validate every parameter. They offer no general command execution.
-- Every task requires a fresh identity confirmation (a passkey or an email code, valid for 5 minutes) and is recorded in the audit log under `platform.host.*`; node operations are recorded under `platform.node.*`.
+- Every task is recorded in the audit log under `platform.host.*`; node operations are recorded under `platform.node.*`.
 - Some tasks can also be started on the controller host with `sudo felis`. Root on the host authorizes them, and the audit log records `command-line` as the actor; see the [CLI reference](/en/reference/cli#wrapper).
 - Keys and tokens entered in the panel (bucket keys, the Cloudflare Tunnel token) are written only to the matching Secret. They never appear in the task log or an API response.
 - The stage, log and result of each task stay readable in the panel. Losing the panel connection does not stop a task.

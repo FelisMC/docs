@@ -30,7 +30,7 @@ A staff account that has a passkey must sign in with it. A staff account without
 
 An operator sign-in request works like this: on the operator console, select **Operator sign-in**, enter your email address and select **Request operator sign-in**. A code is emailed to you, and an online Admin or Owner with a linked game identity must approve the request in game with `/felis web op approve <code>`. Once it is approved, enter the code from the email to sign in.
 
-Operator sessions end after 30 minutes of inactivity. Sensitive operations (for example saving platform settings or running platform tasks) require identity verification with a registered passkey or a verified email address; a verification stays valid for 5 minutes, and an operator account that signs in again counts as verified for 5 minutes. Without a mail relay, no code can be sent. See [Mail delivery](#mail-relay).
+Operator sessions end after 30 minutes of inactivity.
 
 ## Platform resources on the dashboard {#dashboard-overview}
 
@@ -184,7 +184,7 @@ Under **Platform → Platform settings**, the Owner manages platform-wide settin
 | Distributed | Execution nodes, Failover (see [Multi-node deployment](/en/guide/distributed#node-operations)) |
 | Branding | Panel name, Logo, Sign-in background image, Sign-in notice, Show “Powered by Felis” (see [Branding](#branding)) |
 
-Saving a setting (except the default interface language) requires identity verification and is made against the current revision; if someone changed the same setting in the meantime, the save is refused and you reload before editing again. Settings saved in the panel take precedence over the install-time settings. See [Panel settings precedence](/en/reference/configuration#panel-settings-precedence).
+A setting is saved against the current revision; if someone changed the same setting in the meantime, the save is refused and you reload before editing again. Settings saved in the panel take precedence over the install-time settings. See [Panel settings precedence](/en/reference/configuration#panel-settings-precedence).
 
 ### Startup and wake policy {#wake-policy}
 
@@ -241,7 +241,7 @@ After **Save retention settings**, felis-api applies the new values at once, and
 
 ### Access and security {#access-security}
 
-The operations on the **Access and security** tab, apart from **API keys**, run as platform tasks in felis-api. One task runs at a time, and each requires identity verification and is recorded in the audit log:
+The operations on the **Access and security** tab, apart from **API keys**, run as platform tasks in felis-api. One task runs at a time, and each is recorded in the audit log:
 
 | Card | Purpose | Details |
 | --- | --- | --- |
@@ -255,9 +255,9 @@ For the task rules and the full list of operations, see [Operations run from the
 
 On **Access and security → API keys**, the Owner decides whether users can create API keys. Keys that users create let scripts call the external interface as that user; the request format is described in [API keys](/en/reference/api#api-keys).
 
-- **Switch**: **Allow users to create API keys** is off by default, and saving it requires identity verification. When it is on, users can create keys on the **Account** page.
+- **Switch**: **Allow users to create API keys** is off by default. When it is on, users can create keys on the **Account** page.
 - **Effect of turning it off**: every existing key stops working at once, but users can still view and revoke them on the **Account** page. When the switch is turned on again, keys that have neither expired nor been revoked work again.
-- **Admin keys**: Admins and the Owner can also create admin keys. An admin key carries its creator's administrative permissions on the operator console, works only on the operator console domain and cannot be used for operations that require identity verification. Creating one requires a validity period of no more than 90 days and identity verification.
+- **Admin keys**: Admins and the Owner can also create admin keys. An admin key carries its creator's administrative permissions on the operator console, works only on the operator console domain and cannot be used for operations that only a signed-in browser may perform; see [Session-only operations](/en/reference/api#session-only). Creating one requires a validity period of no more than 90 days.
 - **Limit**: each account can hold up to 10 keys.
 
 ### Branding {#branding}
@@ -274,7 +274,7 @@ On the **Branding** tab, set how the panel presents itself to visitors: its name
 
 The logo and the background image must be PNG or WebP files; SVG is not supported. The logo may be at most 256 KiB, and the background image at most 2 MiB. Each dimension of a PNG may be at most 4096 pixels. The file content must match the chosen format, or the upload is refused.
 
-Saving the panel name, the sign-in notice or the credit switch, and uploading or removing an image, each require identity verification. The name, notice and credit switch are saved with **Save branding settings** against the current revision. Uploading or removing an image is saved at once and is not controlled by that button.
+The name, notice and credit switch are saved with **Save branding settings** against the current revision. Uploading or removing an image is saved at once and is not controlled by that button.
 
 ## Audit log {#audit-log}
 
@@ -300,7 +300,7 @@ The Owner browses every record under **Platform → Audit log**, newest first. E
 
 The list shows the time (in the browser's time zone), the actor, the action and the server; on narrow screens, each record appears as a card. Select a record to open its details, which show every field: the record number, source, actor and the actor's account ID, request ID, client address, User-Agent, and the action's parameters, formatted. Paired parameters `xxx_from` and `xxx_to` (for example `image_from` and `image_to` when an image is changed) are listed above the details as “xxx: old value → new value”. The `fields` of a server settings change are shown as **Fields changed**, naming the settings that the edit changed.
 
-Browsing the audit log does not require identity verification, and Admins cannot open this page. Exporting still requires identity verification; see below. The Owner's dashboard also shows a **Recent actions** card, which lists the time, actor, action and server of the latest 10 records. Select **View all** to open the audit log page.
+Admins cannot open the audit log page. Exporting is described below. The Owner's dashboard also shows a **Recent actions** card, which lists the time, actor, action and server of the latest 10 records. Select **View all** to open the audit log page.
 
 ### Export and retention {#audit-export}
 
@@ -308,7 +308,7 @@ Audit records are kept for 365 days by default; set the period under [Backup and
 
 1. Open **Maintenance & Backups → Backups** and find the **Audit log export** card.
 2. Choose **From (inclusive)** and **To (exclusive)**; leave a date empty to export from the oldest or to the newest record.
-3. Select **Download** and verify your identity. The records download as JSON lines.
+3. Select **Download**. The records download as JSON lines.
 
 On the host, the command line exports them as well:
 

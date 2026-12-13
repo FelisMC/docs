@@ -55,7 +55,7 @@ This applies to the login space's login book and chat hints, the link `/link` gi
 4. For Cloudflare Tunnel, first create the tunnel in Cloudflare as described in [Connecting the tunnel from the panel](#cloudflare-panel), then enter:
    - **Cloudflare Tunnel token**: the tunnel's connector token. Enter it again each time you apply the Cloudflare Tunnel method.
    - **Access application audience (AUD) tag** and **Access team domain**: optional; fill in both or leave both empty. See [Adding Access to the operator console](#cloudflare-access).
-5. Select **Apply access method**, confirm the dialog, and confirm your identity.
+5. Select **Apply access method** and confirm the dialog.
 
 ::: warning
 Changing the access method restarts the panel, and the panel may become reachable at a different address. Passkeys are bound to the panel hostname: after a hostname change, users sign in with an email code and register their passkeys again. Switching from Cloudflare Tunnel to direct access or your own reverse proxy deletes the in-cluster tunnel connector and reopens the panel port.
@@ -160,7 +160,7 @@ Prerequisites:
 
 Steps:
 
-1. Select **Change domain**, enter the new root domain, confirm the dialog and confirm your identity.
+1. Select **Change domain**, enter the new root domain and confirm the dialog.
 2. Felis updates the Secret `felis-config` in both namespaces and restarts felis-api. Once felis-api is back, it passes the new domain to the game proxy and the login space and restarts the game proxy.
 3. Select **Check current domain**. The check reports, item by item, whether the configuration Secret, the running felis-api, the login space, the game proxy and DNS use the new domain; while any item is behind, the task fails, and each `FAIL` line in its log says why.
 

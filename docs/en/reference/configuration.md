@@ -246,7 +246,7 @@ When a credential may have leaked, or someone with access to the host leaves, th
 | Forwarding secret | `felis-forwarding-secret` and its `minecraft` copy | The game proxy and every running game server restart; all players are disconnected. Servers being backed up, restored or written to keep running; the task log lists them, and each must be stopped and started in the panel once that operation ends. |
 | Database password | `felis-db-password` and both copies of `felis.toml` | The password of the database role `felis` changes, then the panel restarts. When the new password cannot be written to `felis.toml`, the task puts the old password back. |
 
-A rotation requires reauthentication and is recorded in the audit log as `platform.host.rotate-token`. The chart keeps the current values of these Secrets on upgrade, so rotated credentials remain in place across upgrades and installer reruns.
+A rotation is recorded in the audit log as `platform.host.rotate-token`. The chart keeps the current values of these Secrets on upgrade, so rotated credentials remain in place across upgrades and installer reruns.
 
 ### Volumes {#volumes}
 

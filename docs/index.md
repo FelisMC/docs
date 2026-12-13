@@ -36,7 +36,7 @@ features:
     link: /guide/players
     linkText: 玩家接入
   - title: 安全
-    details: 通行密钥与邮箱验证码登录，敏感操作要求身份验证并记入审计日志；游戏服务器网络隔离，模组包构建经 Trivy 安全扫描。
+    details: 通行密钥与邮箱验证码登录，敏感操作记入审计日志；游戏服务器网络隔离，模组包构建经 Trivy 安全扫描。
     link: /guide/administration#roles
     linkText: 平台管理
   - title: 多机部署（实验性）

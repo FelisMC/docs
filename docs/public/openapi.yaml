@@ -17,6 +17,10 @@ x-felis-common-responses:
     code: forbidden
     response: { $ref: '#/components/responses/StaffOnlyHost' }
   - status: 403
+    when: session
+    code: team_mode_staff_only
+    response: { $ref: '#/components/responses/Forbidden' }
+  - status: 403
     when: setup-locked
     code: setup_required
     response: { $ref: '#/components/responses/SetupRequired' }
@@ -42,7 +46,7 @@ info:
 
     Control plane for the Felis Minecraft orchestration platform. The same binary
     exposes an internal face (per-caller service tokens, for velocity / backend
-    callbacks, never Zero Trust) and an external face (the felis_session cookie, for
+    callbacks, never Zero Trust) and an external face (the __Host-felis_session cookie, for
     people and the panel; Cloudflare Access, when present, is enforced at the edge).
     Admin-tier external operations additionally require a staff session on the
     operator console host. See `x-felis-face` / `x-felis-tier` on each operation.
@@ -128,7 +132,7 @@ components:
     sessionCookie:
       type: apiKey
       in: cookie
-      name: felis_session
+      name: __Host-felis_session
       description: >-
         Opaque session cookie (external face). Minted by the passwordless
         session doors — passkey login, email-OTP, bind code, and op-login
@@ -228,24 +232,8 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
-    Reauthed:
-      description: This session is reauthed until the returned time.
-      content:
-        application/json:
-          schema:
-            type: object
-            required: [ok, until]
-            properties:
-              ok: { type: boolean, const: true }
-              until: { type: string, format: date-time }
-    ReauthRequired:
-      description: >
-        reauth_required: this change adds, removes or moves a way into the account,
-        and the account has a passkey or a verified email, so the session must have
-        proven one of them within the last 5 minutes. Signing in by passkey, email
-        code, op-login or the setup token counts; a bind-code sign-in does not.
-        GET /api/v1/account/reauth lists the factors that can give the proof, then
-        retry the change.
+    SessionRequired:
+      description: session_required — the request used an API key; this change needs a signed-in session.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -299,6 +287,14 @@ components:
               output: { type: string }
 
   schemas:
+    MojangAuthSourceConfig:
+      type: object
+      additionalProperties: false
+      required: [enabled, position]
+      properties:
+        enabled: { type: boolean }
+        position: { type: integer, minimum: 0, maximum: 32, description: Zero-based priority index merged with third-party sources (0 checks Mojang first). }
+
     AuthSourceConfig:
       type: object
       additionalProperties: false
@@ -334,6 +330,7 @@ components:
       required: [useLobby, mode, defaultServer, requireAccountLink, offlineAction, waitingSpace, fallbackServer, revision]
       properties:
         useLobby: { type: boolean, description: Enable the formal lobby server for post-login navigation and waiting; disabled without a lobby image. }
+        acceptLobbyEula: { type: boolean, description: Accepts the Minecraft EULA when enabling the Paper lobby server for the first time. }
         mode: { type: string, enum: [lobby, direct, domain], description: An install without the formal lobby refuses lobby and reads a stored lobby policy as domain. }
         defaultServer: { type: string, description: Required for direct mode; optional fallback destination for unmatched hostnames. }
         requireAccountLink: { type: boolean, description: Require Limbo web sign-in and panel association in addition to proxy game identity authentication. }
@@ -341,6 +338,31 @@ components:
         waitingSpace: { type: string, enum: [login, lobby], description: "With web sign-in required, players wait in the lobby when useLobby is enabled, or in the login space otherwise." }
         fallbackServer: { type: string, description: Required for fallback action and distinct from the default server. }
         revision: { type: string, description: Opaque revision; stale or concurrent writes return 409. }
+
+    PlatformFeaturesSettings:
+      type: object
+      required: [mode, lobbyAvailable, useLobby, lobbyEulaAccepted, requireAccountLink, customImages, allowSubmissions, revision]
+      properties:
+        mode: { type: string, enum: [team, community] }
+        lobbyAvailable: { type: boolean }
+        useLobby: { type: boolean }
+        lobbyEulaAccepted: { type: boolean }
+        requireAccountLink: { type: boolean }
+        customImages: { type: boolean }
+        allowSubmissions: { type: boolean }
+        revision: { type: string }
+
+    SetPlatformFeaturesRequest:
+      type: object
+      required: [mode, customImages, allowSubmissions, revision]
+      properties:
+        mode: { type: string, enum: [team, community] }
+        useLobby: { type: boolean }
+        acceptLobbyEula: { type: boolean }
+        customImages: { type: boolean }
+        allowSubmissions: { type: boolean }
+        syncRequireAccountLink: { type: boolean }
+        revision: { type: string }
 
     WakePolicySettings:
       type: object
@@ -491,12 +513,13 @@ components:
         revision: { type: string }
     AuthSourcesSettings:
       type: object
-      required: [sources, retired, revision, managed]
+      required: [mojang, sources, retired, revision, managed]
       properties:
+        mojang: { $ref: '#/components/schemas/MojangAuthSourceConfig' }
         sources:
           type: array
           maxItems: 32
-          description: Third-party sources in priority order; built-in Mojang always precedes them and is immutable.
+          description: Third-party sources in priority order; merged with Mojang at mojang.position during authentication.
           items: { $ref: '#/components/schemas/AuthSourceConfig' }
         retired:
           type: array
@@ -588,7 +611,7 @@ components:
               description: Newest applied migration at backup time.
             dir:
               type: string
-              description: Backup directory on the host.
+              description: Backup directory.
             servers_error:
               type: string
               description: >
@@ -599,7 +622,7 @@ components:
               type: string
               format: date-time
               description: >
-                When the newest daily bundle (felis-db-backup.timer) in dir was
+                When the newest daily bundle (felis-db-backup CronJob) in dir was
                 written, as of this record; absent when dir held none. Equal to
                 at when this record is a daily one.
         stale:
@@ -607,7 +630,7 @@ components:
           description: >
             True when there is no record, no daily bundle, or the newest daily
             bundle is older than max_age_seconds. A newer manual, pre-migrate or
-            off-site bundle leaves it as it is: the daily timer has still stopped.
+            off-site bundle leaves it as it is: the daily backups have still stopped.
         max_age_seconds:
           type: integer
           format: int64
@@ -618,7 +641,7 @@ components:
       description: >
         The newest version check the host recorded (internal/api/handlers_updates.go
         updateReportView; the record is internal/updates StatusReport, written by
-        `felis update --record`, which felis-update-check.timer runs daily).
+        `felis update --record`, which the felis-update-check CronJob runs daily).
       required: [report, stale, max_age_seconds]
       properties:
         report:
@@ -731,11 +754,10 @@ components:
           type: string
           enum: [enable, join, approve, upgrade, fence, unfence, enable-ha, join-controller, db-backup, db-verify, db-delete, db-restore, offsite-sync, offsite-list, offsite-check-key, offsite-take-over, offsite-configure, offsite-disable, restore-host, backup-now, rotate-token, domain-check, domain-set, storage-configure, connection-configure, converge, doctor, support-bundle, host-settings, server-forwarding, update]
           description: >-
-            The node lifecycle actions (enable to join-controller) and the platform host tasks the panel runs on the controller host.
-            update applies the published release in params.version, or on a development build the main commit whose full SHA
-            is params.commit, with `felis update --apply` in its own systemd unit; params.now "true" applies it outside a set
-            maintenance window. felis-api restarts during an update, and the task
-            keeps running and reports its result once the panel reconnects.
+            The node lifecycle actions (enable to join-controller) and the platform tasks the panel runs.
+            update targets the published release in params.version, or on a development build the main commit whose full SHA
+            is params.commit; params.now "true" applies it outside a set maintenance window. An action this installation
+            does not run is refused with host_action_unsupported.
         name: { type: string, description: Stable node name; required for every action except enable and enable-ha. }
         sshTarget: { type: string, description: Verified root SSH alias or user@host; required for join, approve, upgrade and join-controller. }
         externalIP: { type: string, description: Fixed node IP; required for enable, join and join-controller. }
@@ -862,11 +884,17 @@ components:
             velocityXmx: { type: string }
         connection:
           type: object
-          required: [mode, panelHost, adminHost]
+          required: [mode, panelHost, adminHost, accessAud, accessTeamDomain, trustedProxies]
           properties:
             mode: { type: string, enum: [local, reverse-proxy, cloudflare] }
             panelHost: { type: string }
             adminHost: { type: string }
+            accessAud: { type: string, description: "The Cloudflare Access application audience tag the admin console verifies; empty when verification is off." }
+            accessTeamDomain: { type: string, description: "The Cloudflare Access team domain that signs those tokens." }
+            trustedProxies:
+              type: array
+              items: { type: string }
+              description: Reverse-proxy ranges trusted beyond loopback and the cluster nodes.
         storage:
           type: object
           required: [mode]
@@ -1129,6 +1157,13 @@ components:
           type: array
           items: { type: string }
           description: Owner and staff only. Present when the server carries tags.
+        protected:
+          type: boolean
+          description: Present and true when the server is protected by owner-only access rules.
+        accessRole:
+          type: string
+          enum: [owner, admin, manager, operator, readonly]
+          description: Caller's effective access role for this server.
         resumeAfterHostRestart:
           type: boolean
           description: Whether a server that was running starts again after its host restarts, for example after a power loss. System servers always resume.
@@ -1336,6 +1371,8 @@ components:
         cpuMilli: { type: integer, format: int64, minimum: 0, description: Sum over the running servers that have metrics. }
         memoryBytes: { type: integer, format: int64, minimum: 0, description: Sum over the running servers that have metrics. }
         running: { type: integer, minimum: 0, description: Servers that are running and meant to run; those without metrics are counted too. }
+        ioLatencyMs: { type: number, minimum: 0, description: Average host block-device IO wait latency in milliseconds over the last sampling window; absent when unavailable. }
+        ioPressurePct: { type: number, minimum: 0, maximum: 100, description: Linux PSI io some avg10 percentage; absent when unavailable. }
 
     NodeUsage:
       type: object
@@ -1346,6 +1383,8 @@ components:
         cpuMilli: { type: integer, format: int64, minimum: 0 }
         memoryBytes: { type: integer, format: int64, minimum: 0 }
         running: { type: integer, minimum: 1 }
+        ioLatencyMs: { type: number, minimum: 0, description: Average block-device IO wait latency in milliseconds over the last sampling window; absent when unavailable. }
+        ioPressurePct: { type: number, minimum: 0, maximum: 100, description: Linux PSI io some avg10 percentage; absent when unavailable. }
 
     PlatformUsage:
       type: object
@@ -1371,14 +1410,14 @@ components:
           description: >-
             Per online, schedulable node, the memory it can still promise a new server: its allocatable
             memory less what the pods placed on it request. Present only with include=free_memory,
-            and omitted when the host service is absent or does not answer.
+            and omitted when felis-api cannot read the nodes.
           items:
             type: object
             required: [node, bytes]
             properties:
               node: { type: string }
               bytes: { type: integer, format: int64, minimum: 0 }
-              capacity: { type: integer, format: int64, minimum: 0, description: "The node's total memory; absent from an older host service." }
+              capacity: { type: integer, format: int64, minimum: 0, description: "The node's total memory." }
 
     MyServerView:
       type: object
@@ -1401,6 +1440,13 @@ components:
         subdomain: { type: string }
         owned: { type: boolean }
         claimable: { type: boolean }
+        protected:
+          type: boolean
+          description: Present and true when the server is protected by owner-only access rules.
+        accessRole:
+          type: string
+          enum: [owner, admin, manager, operator, readonly]
+          description: Caller's effective access role for this server.
         phase:
           allOf: [{ $ref: '#/components/schemas/Phase' }]
           description: Present only when known.
@@ -1575,6 +1621,9 @@ components:
         former_owner:
           type: string
           description: Present only when the world had an owner at backup time.
+        former_owner_name:
+          type: string
+          description: Username of former_owner, absent when no account matches it.
         size_bytes: { type: integer, format: int64 }
         reason:
           type: string
@@ -2056,6 +2105,15 @@ components:
         context_sha256:
           type: string
           description: Lowercase hex sha256 of the uploaded context tarball; omitted until one is uploaded. Approval must name it.
+        context_uploaded_at:
+          type: string
+          format: date-time
+          description: Timestamp when the current context_sha256 was uploaded; omitted until an upload occurs.
+        reviewed_sha256:
+          type: string
+          description: >-
+            On the admin list only, the context_sha256 the listing admin downloaded most recently;
+            omitted when they have not downloaded this submission's context.
         status:
           type: string
           enum: [pending_review, approved, rejected]
@@ -2302,6 +2360,49 @@ components:
           type: array
           description: The caps the new owner passes; empty when the server fits the quota.
           items: { $ref: '#/components/schemas/QuotaExcess' }
+
+    ServerProtection:
+      type: object
+      required: [name, protected]
+      properties:
+        name: { type: string }
+        protected: { type: boolean }
+
+    ServerCollaborator:
+      type: object
+      required: [server_name, user_id, username, user_role, role, created_at, updated_at]
+      properties:
+        server_name: { type: string }
+        user_id: { type: string }
+        username: { type: string }
+        email: { type: string }
+        user_role: { type: string, enum: [owner, admin, user] }
+        role: { type: string, enum: [operator, manager] }
+        granted_by: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CollaboratorCandidate:
+      type: object
+      required: [id, username, role]
+      properties:
+        id: { type: string }
+        username: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [admin, user] }
+
+    ServerCollaboratorsResponse:
+      type: object
+      required: [server, protected, collaborators, candidates]
+      properties:
+        server: { type: string }
+        protected: { type: boolean }
+        collaborators:
+          type: array
+          items: { $ref: '#/components/schemas/ServerCollaborator' }
+        candidates:
+          type: array
+          items: { $ref: '#/components/schemas/CollaboratorCandidate' }
 
     APIToken:
       type: object
@@ -2789,11 +2890,11 @@ paths:
     post:
       operationId: failOverNode
       tags: [admin-servers]
-      summary: Fail a lost worker over to another node (Owner, fresh reauthentication).
+      summary: Fail a lost worker over to another node (Owner).
       description: >-
         Starts a failover of every server on the node towards targetNode, each from its
-        newest intact backup, and asks the host node service to fence the node (cordon,
-        remove its approval, taint it out of service). A server already failing over keeps
+        newest intact backup, and fences the node (cordon, remove its approval, taint it
+        out of service). A server already failing over keeps
         its failover; one without an intact backup, or that cannot start, is reported in
         skipped and left where it is. confirm must repeat the node's name.
       x-felis-face: [external]
@@ -3339,6 +3440,11 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: player_not_joined — limbo caller requested a code for a UUID without a recent hasJoined.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/v1/internal/account/link/status/{mc_uuid}:
     get:
@@ -3782,6 +3888,63 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
+  /api/v1/internal/host-tasks:
+    get:
+      tags: [account-internal]
+      operationId: internalNodeTasks
+      summary: List host tasks for the felis command inside the cluster (ops token).
+      description: >-
+        The felis command run in the felis-api container reads the task it started
+        here until it finishes, and checks that no host task is running before a
+        world migration.
+      x-felis-face: [internal]
+      x-felis-tier: service
+      x-felis-callers: [ops]
+      security: [{ serviceToken: [] }]
+      responses:
+        '200':
+          description: Current and recent host tasks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tasks]
+                properties:
+                  tasks:
+                    type: array
+                    items: { $ref: '#/components/schemas/NodeControlTask' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { description: Host task execution is unavailable. }
+    post:
+      tags: [account-internal]
+      operationId: internalStartNodeTask
+      summary: Start a host task for the felis command inside the cluster (ops token).
+      description: >-
+        The felis command run in the felis-api container starts converge, approve,
+        fence, domain-check and domain-set here. The task shares the panel's task
+        slot and is audited under platform.host.* or platform.node.* with the actor
+        "command-line".
+      x-felis-face: [internal]
+      x-felis-tier: service
+      x-felis-callers: [ops]
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NodeControlRequest' }
+      responses:
+        '202':
+          description: Task started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NodeControlTask' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: The command line does not start this action (forbidden). }
+        '409': { description: 'Another node task is running (node_operation_busy), or this installation does not run the action (host_action_unsupported).' }
+        '503': { description: Host task execution is unavailable. }
+
   /api/v1/servers/{name}/wake:
     post:
       tags: [servers]
@@ -4101,6 +4264,105 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/v1/servers/{name}/protection:
+    put:
+      tags: [admin-servers]
+      operationId: setServerProtection
+      summary: Toggle protected mode on a server (Owner).
+      x-felis-face: [external]
+      x-felis-tier: owner
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [protected]
+              properties:
+                protected: { type: boolean }
+      responses:
+        '200':
+          description: Updated protection state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServerProtection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/servers/{name}/collaborators:
+    get:
+      tags: [admin-servers]
+      operationId: listServerCollaborators
+      summary: List collaborators and active candidates for a server.
+      x-felis-face: [external]
+      x-felis-tier: admin
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Current collaborators and candidate users.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServerCollaboratorsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/servers/{name}/collaborators/{user_id}:
+    put:
+      tags: [admin-servers]
+      operationId: setServerCollaborator
+      summary: Add or update a server collaborator role.
+      x-felis-face: [external]
+      x-felis-tier: admin
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: user_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [operator, manager] }
+      responses:
+        '200':
+          description: Saved collaborator record.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServerCollaborator' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [admin-servers]
+      operationId: removeServerCollaborator
+      summary: Remove a server collaborator.
+      x-felis-face: [external]
+      x-felis-tier: admin
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: user_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204':
+          description: Collaborator removed.
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /api/v1/servers/{name}/command:
     post:
       tags: [console]
@@ -4118,7 +4380,10 @@ paths:
         command_outcome_unknown and never automatically sends a second command.
         A stdin success confirms submission, not completion; check the console
         log for results. An older Pod without stdin needs a normal restart.
-        RCON passwords are never accepted or returned.
+        RCON passwords are never accepted or returned. op, deop and LuckPerms
+        commands, typed directly or inside execute or return run, need manage
+        access; an operator collaborator gets 403
+        permission_command_needs_manager.
       x-felis-face: [external]
       x-felis-tier: app
       security: [{ sessionCookie: [] }]
@@ -5143,7 +5408,7 @@ paths:
         Second leg of the public passkey door: the caller returns the email (to
         re-select the account) and the raw navigator.credentials.get() assertion. The
         live login challenge whose value the assertion signed (response.clientDataJSON)
-        is consumed atomically and the assertion is verified against it; on success a host-only felis_session cookie is minted. Both players
+        is consumed atomically and the assertion is verified against it; on success a host-only __Host-felis_session cookie is minted. Both players
         and staff may log in this way — a passkey is a two-factor authenticator
         (possession + user verification), strong enough to stand alone without the
         in-game approval op-login requires. User verification is checked per
@@ -5422,7 +5687,8 @@ paths:
         '429':
           description: >-
             This client address called the sign-in doors too often (rate_limited, with Retry-After);
-            or the install-wide mail budget is spent (mail_rate_limited, with Retry-After).
+            or this network spent its hourly share of sign-in codes, or the install-wide mail
+            budget is spent (mail_rate_limited, with Retry-After).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -5438,7 +5704,7 @@ paths:
       summary: Redeem an email-OTP login code into a session (spec §B).
       description: >-
         Public, pre-session: resolves the address to an account, verifies the code
-        under the login purpose, and on success mints a host-only felis_session. An
+        under the login purpose, and on success mints a host-only __Host-felis_session. An
         unknown address, a wrong or expired code, and an attempt-exhausted code all
         return the IDENTICAL 400 invalid_code, so the door is not an existence or
         lockout oracle. The 10th wrong code in 24h locks the door for that account
@@ -5505,9 +5771,10 @@ paths:
         mail, so this never becomes a staff-enumeration oracle. A staff account that
         spent its daily wrong-code budget gets the same neutral 202. One code is mailed
         per recipient per minute: a staff start inside that window opens a real request
-        but mails nothing, and the code already in the inbox finishes it. A start never
-        cancels the codes already mailed (the three newest live codes all work). Gated on
-        local_auth_enabled.
+        but mails nothing, and the code already in the inbox finishes it. The same client
+        asking for the same address again within that minute gets 429 rate_limited, whatever
+        the address. A start never cancels the codes already mailed (the three newest live
+        codes all work). Gated on local_auth_enabled.
       x-felis-face: [external]
       x-felis-tier: public
       security: []
@@ -5550,8 +5817,10 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '429':
           description: >-
-            This client address called the sign-in doors too often (rate_limited, with Retry-After);
-            or the install-wide mail budget is spent (mail_rate_limited, with Retry-After).
+            This client address called the sign-in doors too often, or asked for this address
+            within the last minute (rate_limited, with Retry-After); or this network spent its
+            hourly share of sign-in codes, or the install-wide mail budget is spent
+            (mail_rate_limited, with Retry-After).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -5660,7 +5929,7 @@ paths:
       description: >-
         Public, pre-session first-run door: consumes the one-time setup token minted by
         the felis TUI (stored and looked up by SHA-256 hash, like session cookies),
-        mints a host-only felis_session, and returns the remaining setup steps so the
+        mints a host-only __Host-felis_session, and returns the remaining setup steps so the
         SPA can drive the wizard. An unknown, consumed, or expired token returns a
         uniform 400 setup_token_invalid. Gated on local_auth_enabled. The token is
         spent in the same transaction that stores the session, so a redemption that
@@ -5692,6 +5961,10 @@ paths:
                   email: { type: string }
                   email_verified: { type: boolean }
                   has_passkey: { type: boolean }
+                  has_totp: { type: boolean }
+                  has_password: { type: boolean }
+                  totp_available: { type: boolean }
+                  passkey_available: { type: boolean }
                   setup_required: { type: boolean }
                   mail_available: { type: boolean }
         '400':
@@ -5745,6 +6018,10 @@ paths:
                   email: { type: string }
                   email_verified: { type: boolean }
                   has_passkey: { type: boolean }
+                  has_totp: { type: boolean }
+                  has_password: { type: boolean }
+                  totp_available: { type: boolean }
+                  passkey_available: { type: boolean }
                   setup_required: { type: boolean }
                   mail_available: { type: boolean }
         '401':
@@ -5780,6 +6057,7 @@ paths:
                 required: [owner_bound]
                 properties:
                   owner_bound: { type: boolean }
+                  mode: { type: string, enum: [team, community] }
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
@@ -5860,6 +6138,11 @@ paths:
               schema: { type: string, format: binary }
         '304': { description: The logo is unchanged since the ETag in If-None-Match. }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: Too many branding image requests from this network (rate_limited).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/v1/branding/background:
     get:
@@ -5887,6 +6170,11 @@ paths:
               schema: { type: string, format: binary }
         '304': { description: The image is unchanged since the ETag in If-None-Match. }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429':
+          description: Too many branding image requests from this network (rate_limited).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/v1/auth/logout:
     post:
@@ -6142,7 +6430,11 @@ paths:
                     The world's storage quota. Growth counts against the caller's storage
                     quota; a size at or below the last measured use is refused with 409
                     storage_below_usage.
-                cpu: { type: string, description: The CPU limit; empty removes it. }
+                cpu:
+                  type: string
+                  description: >-
+                    The CPU limit; empty removes it. While a CPU quota is in effect, removing
+                    it or growing a server that has none is 400 cpu_limit_required.
                 software: { $ref: '#/components/schemas/SoftwareRequest' }
                 confirmSoftwareChange: { type: boolean }
                 acceptEula: { type: boolean }
@@ -6186,6 +6478,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ServerQuota' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/v1/software:
     get:
@@ -6284,8 +6577,9 @@ paths:
 
   /api/v1/settings/node-control:
     get:
+      x-felis-setup-allowed: true
       operationId: nodeTasks
-      summary: Read host node-service availability and persistent task history (Owner).
+      summary: Read node-operation availability and persistent task history (Owner).
       tags: [account]
       x-felis-face: [external]
       x-felis-tier: owner
@@ -6300,17 +6594,22 @@ paths:
                 required: [available, tasks]
                 properties:
                   available: { type: boolean }
+                  actions:
+                    description: Present when the installation runs only some actions; starting any other action is refused with host_action_unsupported.
+                    type: array
+                    items: { type: string }
                   tasks: { type: array, items: { $ref: '#/components/schemas/NodeControlTask' } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: Another node task is running or this task cannot be retried. }
-        '503': { description: Host node execution service is unavailable. }
+        '503': { description: Node operations are unavailable. }
   /api/v1/settings/node-control/tasks:
     post:
+      x-felis-setup-allowed: true
       operationId: startNodeTask
-      summary: Execute fixed host node operation (Owner, fresh reauthentication).
-      description: Tasks are serialized, audited and persisted on the controller. The host verifies stopped workloads and SSH trust before enrollment or admission. Bootstrap credentials never cross the external API. Server starts fail closed during node operations and when the configured host service cannot report its state.
+      summary: Execute fixed node operation (Owner).
+      description: Tasks are serialized, audited and persisted on the controller. Bootstrap credentials never cross the external API. Server starts fail closed during node operations and when the node task records cannot be read.
       tags: [account]
       x-felis-face: [external]
       x-felis-tier: owner
@@ -6329,10 +6628,11 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { description: 'Another node task is running, this task cannot be retried, or the update commit is not the one the last update check found (update_target_unchecked).' }
-        '503': { description: Host node execution service is unavailable. }
+        '409': { description: 'Another node task is running, this task cannot be retried, the update commit is not the one the last update check found (update_target_unchecked), or a domain or connection change would move the admin console off the requesting address to a hostname that is unset (console_host_missing), does not resolve (console_host_unresolved), or the caller has no sign-in factor for (console_move_needs_sign_in), or this install does not run the action (host_action_unsupported).' }
+        '503': { description: Node operations are unavailable. }
   /api/v1/settings/node-control/tasks/{id}:
     get:
+      x-felis-setup-allowed: true
       operationId: nodeTask
       summary: Read task stage, terminal error and bounded execution log (Owner).
       tags: [account]
@@ -6352,11 +6652,12 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: Another node task is running or this task cannot be retried. }
-        '503': { description: Host node execution service is unavailable. }
+        '503': { description: Node operations are unavailable. }
   /api/v1/settings/node-control/tasks/{id}/retry:
     post:
+      x-felis-setup-allowed: true
       operationId: retryNodeTask
-      summary: Create a new attempt from a failed task (Owner, fresh reauthentication).
+      summary: Create a new attempt from a failed task (Owner).
       tags: [account]
       x-felis-face: [external]
       x-felis-tier: owner
@@ -6373,13 +6674,14 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { description: Another node task is running or this task cannot be retried. }
-        '503': { description: Host node execution service is unavailable. }
+        '409': { description: 'Another node task is running, this task cannot be retried, or the retried domain or connection change fails the admin console move checks of startNodeTask.' }
+        '503': { description: Node operations are unavailable. }
 
   /api/v1/settings/node-control/tasks/{id}/artifact:
     get:
+      x-felis-setup-allowed: true
       operationId: nodeTaskArtifact
-      summary: Download the file a finished host task produced, such as a support bundle (Owner, fresh reauthentication).
+      summary: Download the file a finished host task produced, such as a support bundle (Owner).
       tags: [account]
       x-felis-face: [external]
       x-felis-tier: owner
@@ -6395,9 +6697,10 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { description: Host node execution service is unavailable. }
+        '503': { description: Node operations are unavailable. }
   /api/v1/platform/host:
     get:
+      x-felis-setup-allowed: true
       operationId: hostOverview
       summary: Read the platform at a glance as the controller host reports it (Owner).
       tags: [account]
@@ -6412,11 +6715,11 @@ paths:
               schema: { $ref: '#/components/schemas/HostOverview' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { description: Host node execution service is unavailable. }
+        '503': { description: Node operations are unavailable. }
   /api/v1/platform/host/quiet:
     post:
       operationId: holdAlerts
-      summary: Hold the watchdog's mail until a time within the next seven days, or lift the hold (Owner, fresh reauthentication).
+      summary: Hold the watchdog's mail until a time within the next seven days, or lift the hold (Owner).
       tags: [account]
       x-felis-face: [external]
       x-felis-tier: owner
@@ -6435,11 +6738,11 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { description: Host node execution service is unavailable. }
+        '503': { description: Node operations are unavailable. }
   /api/v1/platform/host/ignore:
     post:
       operationId: ignoreAlert
-      summary: Ignore one watchdog check, or restore its mail (Owner, fresh reauthentication).
+      summary: Ignore one watchdog check, or restore its mail (Owner).
       description: >-
         An ignored check keeps running and stays listed, but the watchdog mails nothing
         about it and does not count it as open. A restored check that still fires goes
@@ -6464,11 +6767,11 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '503': { description: Host node execution service is unavailable. }
+        '503': { description: Node operations are unavailable. }
   /api/v1/platform/offsite/key:
     post:
       operationId: revealOffsiteKey
-      summary: Read the key that seals the off-site copies, to keep it somewhere other than this host (Owner, fresh reauthentication).
+      summary: Read the key that seals the off-site copies, to keep it somewhere other than this host (Owner).
       tags: [account]
       x-felis-face: [external]
       x-felis-tier: owner
@@ -6486,7 +6789,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '503': { description: Host node execution service is unavailable. }
+        '503': { description: Node operations are unavailable. }
   /api/v1/platform/audit:
     get:
       operationId: listAudit
@@ -6516,7 +6819,7 @@ paths:
   /api/v1/platform/audit-export:
     get:
       operationId: exportAudit
-      summary: Download the audit rows of a period as JSON lines (Owner, fresh reauthentication).
+      summary: Download the audit rows of a period as JSON lines (Owner).
       tags: [account]
       x-felis-face: [external]
       x-felis-tier: owner
@@ -6576,6 +6879,48 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /api/v1/settings/features:
+    get:
+      tags: [account]
+      operationId: getPlatformFeatures
+      summary: Read effective platform mode and optional component toggles.
+      x-felis-face: [external]
+      x-felis-tier: app
+      x-felis-setup-allowed: true
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Current mode, component toggles, and revision.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformFeaturesSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      x-felis-setup-allowed: true
+      tags: [account]
+      operationId: setPlatformFeatures
+      summary: Update platform operating mode and optional components (Owner).
+      x-felis-face: [external]
+      x-felis-tier: owner
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetPlatformFeaturesRequest' }
+      responses:
+        '200':
+          description: Saved platform features and updated revision.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformFeaturesSettings' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Settings changed concurrently or host cannot start lobby. }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
   /api/v1/settings/entry-policy:
     get:
       tags: [account]
@@ -6595,7 +6940,7 @@ paths:
     put:
       tags: [account]
       operationId: setEntryPolicy
-      summary: Save player entry policy (Owner, fresh reauthentication).
+      summary: Save player entry policy (Owner).
       description: Applies to new connections within the proxy's 15-second refresh interval and starts or stops the formal lobby server to match useLobby. Does not change online-mode, autostart authorization or existing players.
       x-felis-face: [external]
       x-felis-tier: owner
@@ -6637,7 +6982,7 @@ paths:
     put:
       tags: [account]
       operationId: setWakePolicy
-      summary: Save platform startup policy (Owner, fresh reauthentication).
+      summary: Save platform startup policy (Owner).
       description: Atomically persists an override shared by all replicas. The admission limit applies to panel, in-game and scheduled starts without restarting. It does not stop existing servers or reserve memory. Wake cooldown applies to panel and in-game wakes.
       x-felis-face: [external]
       x-felis-tier: owner
@@ -6731,7 +7076,7 @@ paths:
     put:
       tags: [account]
       operationId: setBrandingSettings
-      summary: Save the panel name, notice and footer credit (Owner, fresh reauthentication).
+      summary: Save the panel name, notice and footer credit (Owner).
       description: Applies to visitors on their next page load. The name and notice are stored without leading or trailing whitespace.
       x-felis-face: [external]
       x-felis-tier: owner
@@ -6767,7 +7112,7 @@ paths:
     put:
       tags: [account]
       operationId: setBrandingLogo
-      summary: Upload the logo (Owner, fresh reauthentication).
+      summary: Upload the logo (Owner).
       description: >-
         The body is the image itself, sent as image/png or image/webp, at most 256 KiB.
         A PNG may be at most 4096 by 4096 pixels. SVG is not accepted. The file must match
@@ -6808,7 +7153,7 @@ paths:
     delete:
       tags: [account]
       operationId: clearBrandingLogo
-      summary: Remove the logo (Owner, fresh reauthentication).
+      summary: Remove the logo (Owner).
       x-felis-face: [external]
       x-felis-tier: owner
       security: [{ sessionCookie: [] }]
@@ -6825,7 +7170,7 @@ paths:
     put:
       tags: [account]
       operationId: setBrandingBackground
-      summary: Upload the sign-in background image (Owner, fresh reauthentication).
+      summary: Upload the sign-in background image (Owner).
       description: >-
         The body is the image itself, sent as image/png or image/webp, at most 2 MiB.
         A PNG may be at most 4096 by 4096 pixels. SVG is not accepted. The file must match
@@ -6866,7 +7211,7 @@ paths:
     delete:
       tags: [account]
       operationId: clearBrandingBackground
-      summary: Remove the sign-in background image (Owner, fresh reauthentication).
+      summary: Remove the sign-in background image (Owner).
       x-felis-face: [external]
       x-felis-tier: owner
       security: [{ sessionCookie: [] }]
@@ -6947,7 +7292,7 @@ paths:
     put:
       tags: [account]
       operationId: setArchivePolicy
-      summary: Save the backup and audit retention (Owner, fresh reauthentication).
+      summary: Save the backup and audit retention (Owner).
       description: >-
         Overrides felis.toml's [archive] and [audit] keys for felis-api, the backup Job
         and the reaper. It takes effect within seconds on every felis-api replica and on
@@ -6991,7 +7336,7 @@ paths:
     delete:
       tags: [account]
       operationId: clearArchivePolicy
-      summary: Hand the retention back to felis.toml (Owner, fresh reauthentication).
+      summary: Hand the retention back to felis.toml (Owner).
       x-felis-face: [external]
       x-felis-tier: owner
       security: [{ sessionCookie: [] }]
@@ -7029,7 +7374,7 @@ paths:
     put:
       tags: [account]
       operationId: setHeartbeat
-      summary: Save the watchdog heartbeat URL (Owner, fresh reauthentication).
+      summary: Save the watchdog heartbeat URL (Owner).
       description: The watchdog pings it on its next run, in preference to the host file's URL.
       x-felis-face: [external]
       x-felis-tier: owner
@@ -7061,7 +7406,7 @@ paths:
     delete:
       tags: [account]
       operationId: clearHeartbeat
-      summary: Remove the panel's heartbeat URL (Owner, fresh reauthentication).
+      summary: Remove the panel's heartbeat URL (Owner).
       x-felis-face: [external]
       x-felis-tier: owner
       security: [{ sessionCookie: [] }]
@@ -7098,7 +7443,7 @@ paths:
     put:
       tags: [account]
       operationId: setFailoverPolicy
-      summary: Save the failover setting (Owner, fresh reauthentication).
+      summary: Save the failover setting (Owner).
       x-felis-face: [external]
       x-felis-tier: owner
       security: [{ sessionCookie: [] }]
@@ -7148,7 +7493,7 @@ paths:
     put:
       tags: [account]
       operationId: setSelfServiceQuota
-      summary: Save the default quota (Owner, fresh reauthentication).
+      summary: Save the default quota (Owner).
       x-felis-face: [external]
       x-felis-tier: owner
       security: [{ sessionCookie: [] }]
@@ -7183,6 +7528,7 @@ paths:
 
   /api/v1/settings/smtp:
     get:
+      x-felis-setup-allowed: true
       tags: [account]
       operationId: getMailSettings
       summary: Read the mail relay (Owner).
@@ -7203,9 +7549,10 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
     put:
+      x-felis-setup-allowed: true
       tags: [account]
       operationId: setMailSettings
-      summary: Save the mail relay (Owner, fresh reauthentication).
+      summary: Save the mail relay (Owner).
       description: >-
         Proves the relay accepts mail from the sender (a complete transaction delivering
         one self-test message to the sender) and then saves it, overriding felis.toml's
@@ -7233,9 +7580,10 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
     delete:
+      x-felis-setup-allowed: true
       tags: [account]
       operationId: clearMailSettings
-      summary: Hand the mail relay back to felis.toml (Owner, fresh reauthentication).
+      summary: Hand the mail relay back to felis.toml (Owner).
       x-felis-face: [external]
       x-felis-tier: owner
       security: [{ sessionCookie: [] }]
@@ -7252,9 +7600,10 @@ paths:
 
   /api/v1/settings/smtp/test:
     post:
+      x-felis-setup-allowed: true
       tags: [account]
       operationId: testMailSettings
-      summary: Send a test message through an unsaved relay (Owner, fresh reauthentication).
+      summary: Send a test message through an unsaved relay (Owner).
       description: >-
         Sends one message to the caller's verified address, else to the sender itself,
         and spends the install's mail budget like any other mail.
@@ -7303,13 +7652,15 @@ paths:
     put:
       tags: [account]
       operationId: setAuthSources
-      summary: Save authentication sources (Owner, fresh reauthentication).
+      summary: Save authentication sources (Owner).
       description: >-
         Atomically persists an override in platform_settings. It applies to the next
         login and role lookup on every API replica without restarting; existing
         players stay online. Tags identify permanent UUID namespaces: a source left out of
-        sources is deleted and its tag retired, reusable only with the same url. Mojang remains built-in and trusted,
-        while configured sources always remain third-party. Nano remains TOML-only.
+        sources is deleted and its tag retired, reusable only with the same url. Built-in
+        Mojang stays trusted when enabled and may be ordered alongside third-party sources
+        or disabled altogether; configured third-party sources never assert official UUIDs.
+        Nano remains TOML-only.
       x-felis-face: [external]
       x-felis-tier: owner
       security: [{ sessionCookie: [] }]
@@ -7320,8 +7671,9 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [sources, revision]
+              required: [mojang, sources, revision]
               properties:
+                mojang: { $ref: '#/components/schemas/MojangAuthSourceConfig' }
                 sources:
                   type: array
                   maxItems: 32
@@ -7447,10 +7799,10 @@ paths:
       operationId: getDBBackup
       summary: Freshness of the newest control-plane database backup (Owner).
       description: >-
-        What the host's felis-db-backup.timer (or a manual `felis db backup`)
+        What the felis-db-backup CronJob (or a manual `felis db backup`)
         last recorded in platform_settings. last is null before the first
         backup; stale is true then, and whenever the newest daily backup
-        (last.daily_at) is missing or older than max_age_seconds. Read-only: backups run on the host, never through the API.
+        (last.daily_at) is missing or older than max_age_seconds. Read-only.
       x-felis-face: [external]
       x-felis-tier: owner
       security: [{ sessionCookie: [] }]
@@ -7473,8 +7825,7 @@ paths:
       summary: The newest recorded version check of every tracked component (Owner).
       description: >-
         What `felis update --record` last stored in platform_settings; the
-        installer's felis-update-check.timer runs it daily on the host, where the
-        installed versions are readable. report is null before the first check;
+        felis-update-check CronJob runs it daily. report is null before the first check;
         stale is true then, and whenever the check is older than max_age_seconds.
         Read-only: Felis applies no update on its own.
       x-felis-face: [external]
@@ -7567,6 +7918,7 @@ paths:
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: server, in: query, required: false, schema: { type: string }, description: 'Only this server''s backups' }
+        - { name: detached, in: query, required: false, schema: { type: boolean, default: false }, description: 'Only archives whose former owner no longer holds a server of that name, such as those of deleted servers' }
         - { name: limit, in: query, required: false, schema: { type: integer, default: 20, maximum: 100 } }
         - { name: offset, in: query, required: false, schema: { type: integer, default: 0 } }
       responses:
@@ -7655,7 +8007,11 @@ paths:
               properties:
                 backup_id:
                   type: string
-                  description: Which backup to restore; defaults to the latest for the server.
+                  description: >-
+                    Which backup to restore; defaults to the latest for the server.
+                    A detached archive (see GET /backups?detached=true) may be restored
+                    into another server its former owner holds; an administrator may
+                    restore it into any server.
                 safety_snapshot:
                   type: boolean
                   default: true
@@ -7674,7 +8030,7 @@ paths:
                   backup_id: { type: string }
                   safety_snapshot:
                     type: boolean
-                    description: Whether a safety snapshot runs first. False when the request turned it off, or when this install cannot take one.
+                    description: Whether a safety snapshot runs first. False when the request turned it off, when this install cannot take one, or when the server has never started and its world volume is created for the restore.
         '400':
           description: Malformed server name (bad_name) or request body.
           content:
@@ -7694,8 +8050,15 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Another backup or restore of this server started within the cooldown (backup_cooldown).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+        '507':
+          $ref: '#/components/responses/InsufficientStorage'
 
   /api/v1/servers/{name}/backup:
     post:
@@ -8860,6 +9223,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: The account's uploads in flight already hold its staging budget (upload_quota_exceeded); retry once they finish.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
         '504':
@@ -8882,16 +9250,18 @@ paths:
       operationId: beginServerFileUpload
       summary: Begin an upload session for a running or stopped server (owner-or-admin).
       description: >-
-        A file of any size goes up in parts: this begins a session for path and
+        A file up to the staging limit goes up in parts: this begins a session for path and
         the file's size, PUT …/uploads/{id}?offset= sends each part (at most
         part_max_bytes, 32 MiB, so each fits the edge's body limit), and POST
-        …/uploads/{id}/commit lands it. There is no size ceiling but felis-api's
-        staging disk, and room for the whole file is reserved here, so an upload
-        that begins is one the disk can finish (507 upload_staging_full
-        otherwise). A session belongs to the account and server it was begun
-        for, answers no one else, and is dropped after 6 hours untouched. Four
-        sessions per account at a time. Sessions do not survive a felis-api
-        restart.
+        …/uploads/{id}/commit lands it. A single file and each account's staged
+        bytes across all its uploads are each capped at half of felis-api's
+        staging volume, at least 2 GiB (413 upload_too_large / 429
+        upload_quota_exceeded), concurrent sessions are bounded (429
+        too_many_uploads), and free staging disk space is reserved up front
+        (507 upload_staging_full).
+        A session belongs to the account and server it was begun for, answers no
+        one else, expires after 15 minutes with no bytes received, 6 hours
+        untouched, or 24 hours total. Sessions do not survive a felis-api restart.
       x-felis-face: [external]
       x-felis-tier: app
       security: [{ sessionCookie: [] }]
@@ -8936,8 +9306,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '413':
+          description: The file exceeds the per-file upload staging limit (upload_too_large).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '429':
-          description: The account already has 4 uploads in progress (too_many_uploads).
+          description: The account already has 4 uploads in progress (too_many_uploads) or its staged upload budget is full (upload_quota_exceeded).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -9453,8 +9828,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '413':
+          description: The file or unknown-length stream exceeds the upload staging limit (upload_too_large).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '429':
-          description: The account has reached its concurrent upload limit.
+          description: The account has reached its concurrent upload limit (too_many_uploads) or staged upload budget (upload_quota_exceeded).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -9840,7 +10220,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           description: >-
-            Not an owner (forbidden); a change to the caller's own role (self_protected); a role change on the owner account (owner_protected), which only the host's break-glass console (sudo felis break-glass) may make; or a change to the caller's own email without a reauth in the last 5 minutes (reauth_required).
+            Not an owner (forbidden); a change to the caller's own role (self_protected); a role change on the owner account (owner_protected), which only the host's break-glass console (sudo felis break-glass) may make; or a change to the caller's own email or a staff role made with an API key (session_required).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -10059,7 +10439,7 @@ paths:
     delete:
       tags: [users]
       operationId: revokeUserSessions
-      summary: Revoke every live session of a user (admin only).
+      summary: Revoke every live session and API key of a user (admin only).
       x-felis-face: [external]
       x-felis-tier: owner
       security: [{ sessionCookie: [] }]
@@ -10067,7 +10447,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '200':
-          description: All sessions revoked.
+          description: All sessions and API keys revoked.
           content:
             application/json:
               schema:
@@ -10145,7 +10525,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           description: >-
-            Not an owner (forbidden); or unbinding the caller's own passkeys without a reauth in the last 5 minutes (reauth_required).
+            Not an owner (forbidden); or unbinding the caller's own passkeys with an API key (session_required).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -10333,7 +10713,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Role no longer exists. }
-        '409': { description: Role already linked to another user, or reauthentication required. }
+        '409': { description: Role already linked to another user. }
         '502': { description: Source returned an invalid or mismatched profile. }
         '503': { description: Source unavailable. }
 
@@ -10400,8 +10780,90 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Browser session required (session_required).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: Account already linked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Too many failed link attempts for this user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/v1/account/links:
+    get:
+      tags: [account]
+      operationId: listMyLinks
+      summary: List Minecraft accounts linked to the caller's account.
+      x-felis-face: [external]
+      x-felis-tier: app
+      x-felis-setup-allowed: true
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Linked Minecraft accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [links]
+                properties:
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      required: [mc_uuid, auth_source, verified_at]
+                      properties:
+                        mc_uuid: { type: string, format: uuid }
+                        auth_source: { type: string }
+                        verified_at: { type: string, format: date-time }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/account/links/{mc_uuid}:
+    delete:
+      tags: [account]
+      operationId: unlinkMyAccount
+      summary: Unlink a Minecraft account from the caller's own account.
+      x-felis-face: [external]
+      x-felis-tier: app
+      x-felis-setup-allowed: true
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: mc_uuid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Unlinked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, mc_uuid]
+                properties:
+                  ok: { type: boolean, const: true }
+                  mc_uuid: { type: string, format: uuid }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Browser session required (session_required).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Cannot unlink the only Minecraft account without another sign-in method (last_login_method).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -10415,8 +10877,7 @@ paths:
         Generates a one-time code bound to the authenticated principal and the
         supplied address, persists only its hash, and delivers it out of band. The
         code is never returned in the response. A re-request supersedes the prior
-        unconsumed code. Once the account has a passkey or a verified email, the
-        session must have reauthed within 5 minutes (403 reauth_required).
+        unconsumed code.
       x-felis-face: [external]
       x-felis-tier: app
       x-felis-setup-allowed: true
@@ -10449,7 +10910,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ReauthRequired'
+          $ref: '#/components/responses/SessionRequired'
         '429':
           description: >-
             Resend requested before the cooldown elapsed (otp_resend_cooldown); or the
@@ -10475,8 +10936,7 @@ paths:
         new address replaces a different verified one, every other session of the
         caller is signed out: sign-in codes now go to the new address, so a session
         opened through the old one ends; the old address is mailed a notice with the
-        new one masked. A verified code also counts as a reauth for this session.
-        Too many
+        new one masked. Too many
         incorrect attempts lock the code (429 otp_locked); 10 wrong codes in 24h,
         counted across every code, lock the account's email-code door until the
         window ends (429 otp_account_locked with Retry-After). An unknown, expired,
@@ -10534,9 +10994,7 @@ paths:
         Writes the supplied address to the authenticated principal's user row and
         clears email_verified (already false for a fresh Owner). The setup bootstrap
         has no SMTP, so the Owner cannot receive an emailed code; a later Settings/SMTP
-        flow proves control of the address via /account/email/verify. Clearing a
-        verified address strips a factor, so once the account has one the session
-        must have reauthed within 5 minutes (403 reauth_required).
+        flow proves control of the address via /account/email/verify.
       x-felis-face: [external]
       x-felis-tier: app
       x-felis-setup-allowed: true
@@ -10568,7 +11026,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ReauthRequired'
+          $ref: '#/components/responses/SessionRequired'
 
   /api/v1/account/passkey/register/begin:
     post:
@@ -10579,10 +11037,8 @@ paths:
         Mints a credential-creation challenge bound to the authenticated principal,
         stashes the server-side ceremony state under a short TTL, and returns the
         WebAuthn publicKey creation options for navigator.credentials.create(). The
-        challenge is never echoed by the client. Once the account has a passkey or a
-        verified email, the session must have reauthed within 5 minutes (403
-        reauth_required). 503 when the WebAuthn verifier is not configured on this
-        instance.
+        challenge is never echoed by the client. 503 when the WebAuthn verifier is
+        not configured on this instance.
       x-felis-face: [external]
       x-felis-tier: app
       x-felis-setup-allowed: true
@@ -10598,7 +11054,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ReauthRequired'
+          $ref: '#/components/responses/SessionRequired'
         '503':
           description: Passkey subsystem is not configured.
           content:
@@ -10615,9 +11071,8 @@ paths:
         authenticator's attestation against the server-stashed ceremony state, and
         persists the public credential. A missing or expired ceremony is a 400; an
         attestation that fails verification is a 400; a credential already bound to any
-        account is a 409. The verified email is mailed a notice, and the ceremony
-        counts as a reauth for this session. 503 when the WebAuthn verifier is not
-        configured.
+        account is a 409. The verified email is mailed a notice. 503 when the
+        WebAuthn verifier is not configured.
       x-felis-face: [external]
       x-felis-tier: app
       x-felis-setup-allowed: true
@@ -10698,8 +11153,7 @@ paths:
         its email is unverified (409 last_passkey): it is then the account's only
         durable way in. Removing a passkey signs out every other session of the
         caller, so a session opened with that passkey ends with it, and mails the
-        verified email a notice. The session must have reauthed within 5 minutes
-        (403 reauth_required).
+        verified email a notice.
       x-felis-face: [external]
       x-felis-tier: app
       x-felis-setup-allowed: true
@@ -10716,7 +11170,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ReauthRequired'
+          $ref: '#/components/responses/SessionRequired'
         '404':
           description: No such passkey for this caller.
           content:
@@ -10724,204 +11178,6 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: last_passkey — this is the only passkey and the email is unverified.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-
-  /api/v1/account/reauth:
-    get:
-      tags: [account]
-      operationId: reauthStatus
-      summary: Say whether a passkey or email change needs a reauth first, and how to give one.
-      description: >
-        needed is true when the account has a passkey or a verified email and this
-        session has not proven one within the last 5 minutes. until is when the
-        current proof stops counting. factors lists the ways this caller can
-        reauth, best first: passkey (an enrolled passkey), email (a player's
-        verified address), sign_in (an operator signs out and back in through
-        op-login or a passkey).
-      x-felis-face: [external]
-      x-felis-tier: app
-      x-felis-setup-allowed: true
-      security: [{ sessionCookie: [] }]
-      responses:
-        '200':
-          description: Where the caller stands.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [needed, factors]
-                properties:
-                  needed: { type: boolean }
-                  until: { type: string, format: date-time }
-                  factors:
-                    type: array
-                    items: { type: string, enum: [passkey, email, sign_in] }
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-
-  /api/v1/account/reauth/passkey/begin:
-    post:
-      tags: [account]
-      operationId: reauthPasskeyBegin
-      summary: Begin a passkey assertion that reauths this session.
-      description: >
-        Returns WebAuthn assertion request options over the caller's own passkeys,
-        bound to a fresh reauth-purpose challenge.
-      x-felis-face: [external]
-      x-felis-tier: app
-      x-felis-setup-allowed: true
-      security: [{ sessionCookie: [] }]
-      responses:
-        '200':
-          description: WebAuthn assertion request options (PublicKeyCredentialRequestOptions) for navigator.credentials.get.
-          content:
-            application/json:
-              schema: { type: object, description: Opaque WebAuthn PublicKeyCredentialRequestOptions. }
-        '400':
-          description: The caller has no enrolled passkey (no_passkey), or no browser session to mark (no_session).
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
-
-  /api/v1/account/reauth/passkey/finish:
-    post:
-      tags: [account]
-      operationId: reauthPasskeyFinish
-      summary: Finish the passkey assertion and mark this session reauthed for 5 minutes.
-      description: >
-        Verifies the assertion against the reauth challenge with the login door's
-        user-verification and clone checks (a credential or assertion without user
-        verification, or a cloned authenticator, is 400 passkey_login_invalid).
-      x-felis-face: [external]
-      x-felis-tier: app
-      x-felis-setup-allowed: true
-      security: [{ sessionCookie: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [assertion]
-              properties:
-                assertion:
-                  type: object
-                  description: The navigator.credentials.get() PublicKeyCredential assertion.
-      responses:
-        '200':
-          $ref: '#/components/responses/Reauthed'
-        '400':
-          description: Assertion invalid, challenge stale, no user verification, or a cloned authenticator (passkey_login_invalid); no browser session (no_session).
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
-
-  /api/v1/account/reauth/email/start:
-    post:
-      tags: [account]
-      operationId: reauthEmailStart
-      summary: Mail a reauth code to the caller's verified address.
-      description: >
-        For players with a verified email. Operators reauth with a passkey or by
-        signing in again (403 staff_reauth).
-      x-felis-face: [external]
-      x-felis-tier: app
-      x-felis-setup-allowed: true
-      security: [{ sessionCookie: [] }]
-      responses:
-        '202':
-          description: Code minted and dispatched.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [sent, expires_at]
-                properties:
-                  sent: { type: boolean, const: true }
-                  expires_at: { type: string, format: date-time }
-        '400':
-          description: No browser session to mark (no_session).
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Operators cannot reauth by email (staff_reauth).
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '409':
-          description: The account has no verified email (no_step_up_factor).
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '429':
-          description: >-
-            Resend requested before the cooldown elapsed (otp_resend_cooldown); or the
-            account's daily wrong-code budget is spent (otp_account_locked, with
-            Retry-After); or the install-wide mail budget is spent
-            (mail_rate_limited, with Retry-After).
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '502':
-          $ref: '#/components/responses/MailUndeliverable'
-        '503':
-          $ref: '#/components/responses/MailUnavailable'
-
-  /api/v1/account/reauth/email/verify:
-    post:
-      tags: [account]
-      operationId: reauthEmailVerify
-      summary: Redeem the reauth code and mark this session reauthed for 5 minutes.
-      x-felis-face: [external]
-      x-felis-tier: app
-      x-felis-setup-allowed: true
-      security: [{ sessionCookie: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [code]
-              properties:
-                code: { type: string }
-      responses:
-        '200':
-          $ref: '#/components/responses/Reauthed'
-        '400':
-          description: Invalid or expired code (invalid_code), or no browser session (no_session).
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          description: Operators cannot reauth by email (staff_reauth).
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '409':
-          description: The account has no verified email (no_step_up_factor).
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '429':
-          description: >-
-            Too many incorrect attempts on this code (otp_locked), or the account's
-            daily wrong-code budget is spent (otp_account_locked, with Retry-After).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -10981,6 +11237,11 @@ paths:
                     description: True when the revoked session was the caller's own, which is now signed out.
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: session_required — API keys cannot revoke browser sessions.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '404':
           description: session_not_found — not a live session of the caller.
           content:
@@ -10991,7 +11252,7 @@ paths:
     post:
       tags: [account]
       operationId: revokeMyOtherSessions
-      summary: Sign out every session of the caller except the one making this request.
+      summary: Sign out every session of the caller except the one making this request, and revoke every API key of the caller.
       x-felis-face: [external]
       x-felis-tier: app
       security: [{ sessionCookie: [] }]
@@ -11009,6 +11270,11 @@ paths:
                     description: How many sessions were signed out.
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: session_required — API keys cannot revoke browser sessions.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/v1/account/api-tokens:
     get:
@@ -11045,10 +11311,9 @@ paths:
       operationId: createMyAPIToken
       summary: Create a personal API key and return it once.
       description: >
-        A key lasts at most 365 days, or without an expiry when expires_at is
-        omitted. An admin key needs staff on the operator console, a confirmation
-        of identity from the last few minutes and an expiry within 90 days.
-        Managed from a signed-in session only.
+        Every key needs an expiry within 365 days and a confirmation of identity
+        from the last few minutes. An admin key also needs staff on the operator
+        console and an expiry within 90 days. Managed from a signed-in session only.
       x-felis-face: [external]
       x-felis-tier: app
       security: [{ sessionCookie: [] }]
@@ -11058,7 +11323,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name]
+              required: [name, expires_at]
               properties:
                 name: { type: string, minLength: 1, maxLength: 64, description: A single-line label. }
                 expires_at: { type: string, format: date-time }
@@ -11080,8 +11345,7 @@ paths:
         '403':
           description: >-
             api_tokens_disabled — API keys are turned off; session_required — the
-            request used an API key; reauth_required — an admin key needs a recent
-            confirmation of identity; forbidden — only staff on the operator console
+            request used an API key; forbidden — only staff on the operator console
             create admin keys.
           content:
             application/json:
@@ -12388,8 +12652,8 @@ paths:
                   type: string
                   description: >-
                     The context_sha256 the admin reviewed: the X-Felis-Context-Sha256 header of
-                    the context they downloaded, or the listed one. A context uploaded again since
-                    answers 409 context_changed.
+                    the context they downloaded. It must be the current context and the one this
+                    admin account downloaded most recently.
       responses:
         '200':
           description: The approved submission, with the linked build id.
@@ -12406,8 +12670,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: >-
-            The submission has already been reviewed (already_reviewed), or its context was
-            uploaded again after the reviewed digest (context_changed).
+            The submission has already been reviewed (already_reviewed), the context was
+            uploaded again after this admin's latest download (context_changed), or this
+            admin has never downloaded it (context_not_reviewed).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -12424,7 +12689,10 @@ paths:
         executed Dockerfile lives inside this tarball (Kaniko runs the context's
         root `Dockerfile`), so without it the human gate would be blind. Streams
         the stored context.tar.gz verbatim with an attachment disposition — the
-        same bytes the build Pod fetches over the internal face. 404 when the
+        same bytes the build Pod fetches over the internal face. A complete,
+        digest-verified GET counts as this admin account's download for approval
+        unless a browser marks it as started by another site (Sec-Fetch-Site
+        cross-site or same-site); HEAD never counts. 404 when the
         submission is unknown or has no uploaded context; 503 when the
         deployment's context store has no implemented transport.
       x-felis-face: [external]
@@ -12519,3 +12787,138 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/totp/login:
+    post:
+      operationId: authTOTPLogin
+      tags: [auth]
+      summary: Sign in with account identifier and 6-digit TOTP authenticator code
+      x-felis-face: [external]
+      x-felis-tier: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: { type: string }
+                code: { type: string }
+      responses:
+        "200":
+          description: Authenticated session created
+  /api/v1/auth/password/login:
+    post:
+      operationId: authPasswordLogin
+      tags: [auth]
+      summary: Sign in with Owner high-risk fallback password (returns 403 when disabled)
+      x-felis-face: [external]
+      x-felis-tier: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        "200":
+          description: Authenticated Owner session created
+        "403":
+          description: Password login disabled by default
+  /api/v1/account/totp:
+    get:
+      operationId: getAccountTOTP
+      tags: [account]
+      summary: Return whether an authenticator app is enrolled for the current account
+      x-felis-face: [external]
+      x-felis-tier: app
+      x-felis-setup-allowed: true
+      responses:
+        "200":
+          description: TOTP enrollment status
+    delete:
+      operationId: deleteAccountTOTP
+      tags: [account]
+      summary: Remove the enrolled authenticator app (refused if last sign-in factor for staff)
+      x-felis-face: [external]
+      x-felis-tier: app
+      x-felis-setup-allowed: true
+      responses:
+        "200":
+          description: TOTP removed
+  /api/v1/account/totp/enroll/begin:
+    post:
+      operationId: beginAccountTOTPEnroll
+      tags: [account]
+      summary: Generate a pending TOTP secret and otpauth URI for the current account
+      x-felis-face: [external]
+      x-felis-tier: app
+      x-felis-setup-allowed: true
+      responses:
+        "200":
+          description: Pending TOTP secret and URI
+  /api/v1/account/totp/enroll/finish:
+    post:
+      operationId: finishAccountTOTPEnroll
+      tags: [account]
+      summary: Verify a 6-digit code to activate the pending TOTP authenticator
+      x-felis-face: [external]
+      x-felis-tier: app
+      x-felis-setup-allowed: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        "200":
+          description: TOTP enabled
+  /api/v1/account/password:
+    get:
+      operationId: getOwnerPasswordStatus
+      tags: [account]
+      summary: Return whether Owner high-risk password fallback is enabled
+      x-felis-face: [external]
+      x-felis-tier: owner
+      x-felis-setup-allowed: true
+      responses:
+        "200":
+          description: Owner password fallback status
+    post:
+      operationId: setOwnerPassword
+      tags: [account]
+      summary: Enable Owner high-risk strong password fallback after explicit risk acknowledgement
+      x-felis-face: [external]
+      x-felis-tier: owner
+      x-felis-setup-allowed: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, acknowledge_risk]
+              properties:
+                password: { type: string }
+                acknowledge_risk: { type: boolean }
+      responses:
+        "200":
+          description: Owner password fallback enabled
+    delete:
+      operationId: disableOwnerPassword
+      tags: [account]
+      summary: Wipe Owner password hash and disable password sign-in
+      x-felis-face: [external]
+      x-felis-tier: owner
+      x-felis-setup-allowed: true
+      responses:
+        "200":
+          description: Owner password fallback disabled

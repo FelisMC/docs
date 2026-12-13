@@ -69,10 +69,10 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 - **Availability**: the Owner must turn API keys on in the platform settings before keys can be created or used. The setting is off by default; see [API keys](/en/guide/administration#api-keys). When it is turned off, every existing key stops working immediately. When it is turned on again, keys that have neither expired nor been revoked work again.
 - **Identity**: a key represents the account that created it. A request that carries both a session cookie and an API key returns `401`.
-- **Operations that require a session**: a key cannot manage keys. Using an API key on `/api/v1/account/api-tokens` returns `403 session_required`. A request made with an API key also cannot pass [reauthentication](#reauthentication), and operations that require reauthentication return `403 session_required` for it.
+- **Operations that require a session**: some operations do not accept an API key and return `403 session_required`; see [Session-only operations](#session-only).
 - **Validity and limit**: every key must have an expiry; an ordinary key can last at most 365 days. Each account can hold up to 10 keys.
 - **Revocation with sessions**: when a user signs out other devices, or the Owner or an Admin revokes all of that user's sessions, every key of the account is revoked as well.
-- **Admin keys**: Admins and the Owner can set `admin: true` when they create a key. An admin key holds administrative permissions only on the operator console domain. It must have a validity period of no more than 90 days, and creating it requires reauthentication.
+- **Admin keys**: Admins and the Owner can set `admin: true` when they create a key. An admin key holds administrative permissions only on the operator console domain. It must have a validity period of no more than 90 days.
 - **Storage and audit**: the creation response returns the plain-text key once; the server stores only its SHA-256 digest. The audit log records the source as `api_key:<prefix>`, where the prefix is the first 18 characters of the key.
 - **Cross-site checks**: requests made with an API key are not subject to the [cross-site write](#common-behaviour) check.
 
@@ -90,16 +90,13 @@ The `x-felis-tier` of each operation takes one of these values:
 
 The operator console is open to staff only: any request from a User session on the operator console hostname returns `403 forbidden`. An Admin or the Owner signed in through the player console hostname has `app`-tier access only. See [Platform administration](/en/guide/administration#roles) for the roles.
 
-### Reauthentication {#reauthentication}
+### Session-only operations {#session-only}
 
-Operations that add, remove or change a way into an account, and the platform task operations that change the platform configuration or read sensitive data (see [Platform task endpoints](#platform-tasks)), require the session to have proven a sign-in factor within the last 5 minutes; otherwise they return `403 reauth_required`. `GET /api/v1/account/reauth` lists the reauthentication methods available to the current account.
+The following operations accept a signed-in session only; a request made with an API key returns `403 session_required`:
 
-- Signing in with a passkey, an email code, staff login or the setup token counts as reauthentication; signing in with a bind code does not.
-- Users reauthenticate with a passkey or an email code.
-- Admins and the Owner reauthenticate with a passkey or by signing in again; an email code alone is not a factor for staff.
-- A request made with an API key cannot pass reauthentication and returns `403 session_required`.
-- Unsuccessful reauthentication attempts are counted per account, up to 15 in 24 hours; beyond that the request returns `429 rate_limited` with a `Retry-After` header.
-- Signing out other devices also clears the account's trusted devices, so it requires reauthentication as well.
+- Managing API keys, that is, the endpoints under `/api/v1/account/api-tokens`.
+- Adding, removing or changing a way into an account, and signing out other devices.
+- Platform administration such as changing platform settings, managing users, starting or retrying platform tasks and exporting the audit log; see [Platform task endpoints](#platform-tasks).
 
 ### Setup lockdown {#setup-lockdown}
 
@@ -143,7 +140,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Sign-in | `/api/v1/auth/…` | `public` | Passkey, email code, staff login, bind code, setup token, sign-out |
 | Current user | `/api/v1/me`, `/api/v1/me/servers`, `/api/v1/me/server-quota` | `app` | Account details, the user's own servers and server quota; creating and changing their own servers within it |
 | Server software | `/api/v1/software…` | `app` | Available cores, game versions, builds and the Java each needs |
-| Account | `/api/v1/account/…` | `app` | Account linking, email, passkeys, reauthentication, sessions, API keys, account migration |
+| Account | `/api/v1/account/…` | `app` | Account linking, email, passkeys, sessions, API keys, account migration |
 | Server actions | `/api/v1/servers/{name}/…` | `app` | Wake, stop, restart, claim, status, retirement, job records |
 | Startup settings | `GET /api/v1/servers/{name}/startup-settings` | `app` | The server owner and Admins read JVM arguments, server arguments, user environment variables and stop commands |
 | Console and players | `/api/v1/servers/{name}/console`, `…/command`, `…/access/…`, `…/allowlist` | `app` | The console event stream and RCON commands; whitelist, bans, kicks, OP, LuckPerms |
@@ -186,14 +183,14 @@ Start and restart endpoints return `409 disk_full` while the quota blocks startu
 
 All platform task endpoints belong to the external face and have the tier `owner`. felis-api runs each task in its own process and changes the cluster through the Kubernetes permissions granted to its ServiceAccount; see [Platform tasks](/en/reference/architecture#platform-tasks). The panel location of each operation is listed in the [Operations overview](/en/operations/#panel-host-operations).
 
-| Method and path | Purpose | Reauthentication |
-| --- | --- | --- |
-| `GET /api/v1/platform/host` | Platform overview: version, root domain, access method and upload storage | Not required |
-| `GET /api/v1/platform/audit-export` | Export the audit log | Required |
-| `GET /api/v1/settings/node-control` | List platform tasks; the `actions` field lists the operations this installation supports | Not required |
-| `POST /api/v1/settings/node-control/tasks` | Start a platform task | Required |
-| `GET /api/v1/settings/node-control/tasks/{id}` | Read a task's stage, error and recent execution log | Not required |
-| `POST /api/v1/settings/node-control/tasks/{id}/retry` | Create a new attempt from a failed task | Required |
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/platform/host` | Platform overview: version, root domain, access method and upload storage |
+| `GET /api/v1/platform/audit-export` | Export the audit log |
+| `GET /api/v1/settings/node-control` | List platform tasks; the `actions` field lists the operations this installation supports |
+| `POST /api/v1/settings/node-control/tasks` | Start a platform task |
+| `GET /api/v1/settings/node-control/tasks/{id}` | Read a task's stage, error and recent execution log |
+| `POST /api/v1/settings/node-control/tasks/{id}/retry` | Create a new attempt from a failed task |
 
 The request body that starts a task has these fields:
 

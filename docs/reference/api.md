@@ -69,10 +69,10 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 - **开启条件**：所有者在平台设置中开启后才可创建与使用密钥，默认关闭，见[API 密钥](/guide/administration#api-keys)。关闭后所有已有密钥立即失效，重新开启后未过期也未撤销的密钥恢复可用。
 - **身份**：密钥代表创建它的账户。同一请求同时带有会话 Cookie 与 API 密钥时返回 `401`。
-- **会话限定的操作**：密钥不能用来管理密钥，使用 API 密钥管理 `/api/v1/account/api-tokens` 时返回 `403 session_required`。使用 API 密钥的请求也不能通过[身份复核](#reauthentication)，要求身份复核的操作同样返回 `403 session_required`。
+- **会话限定的操作**：部分操作不接受 API 密钥，返回 `403 session_required`，见[会话限定的操作](#session-only)。
 - **有效期与数量**：每个密钥都必须设置有效期，普通密钥最长 365 天。每个账户最多 10 个密钥。
 - **随会话撤销**：用户退出其他设备，或所有者、管理员撤销该用户的全部会话时，该账户的全部密钥一并撤销。
-- **管理密钥**：管理员与所有者创建密钥时可设置 `admin: true`。管理密钥只在管理控制台域名下具有管理权限，必须设置不超过 90 天的有效期，创建时须完成身份复核。
+- **管理密钥**：管理员与所有者创建密钥时可设置 `admin: true`。管理密钥只在管理控制台域名下具有管理权限，必须设置不超过 90 天的有效期。
 - **存储与审计**：创建响应返回一次明文密钥，服务端只保存其 SHA-256 摘要。审计日志以 `api_key:<前缀>` 记录来源，前缀是密钥开头的 18 个字符。
 - **跨站检查**：使用 API 密钥的请求不受[跨站写入](#common-behaviour)检查限制。
 
@@ -90,16 +90,13 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 管理控制台只对工作人员开放：普通用户的会话从管理控制台域名发出的任何请求都返回 `403 forbidden`。管理员或所有者经玩家控制台域名登录时，只具有 `app` 等级的权限。角色说明见[平台管理](/guide/administration#roles)。
 
-### 身份复核 {#reauthentication}
+### 会话限定的操作 {#session-only}
 
-增加、删除或更改账户登录方式的操作，以及会改变平台配置或读取敏感数据的平台任务操作（见[平台任务接口](#platform-tasks)），要求会话在最近 5 分钟内证明过一个登录因素，否则返回 `403 reauth_required`。`GET /api/v1/account/reauth` 列出当前账户可用的复核方式。
+以下操作只接受已登录的会话，使用 API 密钥的请求返回 `403 session_required`：
 
-- 以通行密钥、邮箱验证码、管理员登录或设置令牌登录时，会话即视为已复核；以绑定码登录不计入。
-- 普通用户可使用通行密钥或邮箱验证码复核。
-- 管理员和所有者使用通行密钥复核，或重新登录；单独的邮箱验证码对工作人员不构成复核因素。
-- 使用 API 密钥的请求不能通过身份复核，返回 `403 session_required`。
-- 未成功的复核尝试按账户计数，24 小时内最多 15 次，超出后返回 `429 rate_limited` 并附带 `Retry-After`。
-- 退出其他设备同时会清除账户的受信任设备，因此同样要求身份复核。
+- 管理 API 密钥，即 `/api/v1/account/api-tokens` 下的接口。
+- 增加、删除或更改账户的登录方式，以及退出其他设备。
+- 修改平台设置、管理用户、启动或重试平台任务、导出审计日志等平台管理操作，见[平台任务接口](#platform-tasks)。
 
 ### 首次设置锁定 {#setup-lockdown}
 
@@ -143,7 +140,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 登录 | `/api/v1/auth/…` | `public` | 通行密钥、邮箱验证码、管理员登录、绑定码、设置令牌、退出登录 |
 | 当前用户 | `/api/v1/me`、`/api/v1/me/servers`、`/api/v1/me/server-quota` | `app` | 账户信息、本人的服务器与建服配额；在配额内创建与修改本人的服务器 |
 | 服务端软件 | `/api/v1/software…` | `app` | 可选核心、游戏版本、构建与所需 Java 版本 |
-| 账户 | `/api/v1/account/…` | `app` | 账号绑定、邮箱、通行密钥、身份复核、会话管理、API 密钥、账户迁移 |
+| 账户 | `/api/v1/account/…` | `app` | 账号绑定、邮箱、通行密钥、会话管理、API 密钥、账户迁移 |
 | 服务器操作 | `/api/v1/servers/{name}/…` | `app` | 唤醒、停止、重启、认领、状态、退役、任务记录 |
 | 启动设置 | `GET /api/v1/servers/{name}/startup-settings` | `app` | 本服服主与管理员读取 JVM 参数、启动参数、用户环境变量与停止命令 |
 | 控制台与玩家 | `/api/v1/servers/{name}/console`、`…/command`、`…/access/…`、`…/allowlist` | `app` | 控制台事件流与 RCON 命令；白名单、封禁、踢出、OP、LuckPerms |
@@ -186,14 +183,14 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 平台任务接口全部属于外部接口，等级为 `owner`。felis-api 在自身进程中执行任务，通过其 ServiceAccount 获准的 Kubernetes 权限修改集群，执行方式见[平台任务](/reference/architecture#platform-tasks)。面板中的对应位置见[运维概览](/operations/#panel-host-operations)。
 
-| 方法与路径 | 用途 | 身份复核 |
-| --- | --- | --- |
-| `GET /api/v1/platform/host` | 平台概览：版本、根域名、访问方式与上传存储 | 不需要 |
-| `GET /api/v1/platform/audit-export` | 导出审计日志 | 需要 |
-| `GET /api/v1/settings/node-control` | 列出平台任务；`actions` 字段列出本安装支持的操作 | 不需要 |
-| `POST /api/v1/settings/node-control/tasks` | 启动平台任务 | 需要 |
-| `GET /api/v1/settings/node-control/tasks/{id}` | 读取任务阶段、错误和最近的执行日志 | 不需要 |
-| `POST /api/v1/settings/node-control/tasks/{id}/retry` | 以失败任务为基础创建新的尝试 | 需要 |
+| 方法与路径 | 用途 |
+| --- | --- |
+| `GET /api/v1/platform/host` | 平台概览：版本、根域名、访问方式与上传存储 |
+| `GET /api/v1/platform/audit-export` | 导出审计日志 |
+| `GET /api/v1/settings/node-control` | 列出平台任务；`actions` 字段列出本安装支持的操作 |
+| `POST /api/v1/settings/node-control/tasks` | 启动平台任务 |
+| `GET /api/v1/settings/node-control/tasks/{id}` | 读取任务阶段、错误和最近的执行日志 |
+| `POST /api/v1/settings/node-control/tasks/{id}/retry` | 以失败任务为基础创建新的尝试 |
 
 启动任务的请求体包含以下字段：
 

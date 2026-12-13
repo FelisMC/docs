@@ -246,7 +246,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | 转发密钥 | `felis-forwarding-secret` 及其 `minecraft` 副本 | 游戏代理与所有运行中的游戏服务器重启，所有玩家被断开。正在备份、恢复或写入文件的服务器保持运行，任务日志列出这些服务器，须在其操作结束后于面板中停止再启动。 |
 | 数据库密码 | `felis-db-password`，以及两份 `felis.toml` | 数据库角色 `felis` 的密码更换后，面板重启。新密码未能写入 `felis.toml` 时，任务恢复原密码。 |
 
-轮换需要重新验证身份，并以 `platform.host.rotate-token` 记入审计日志。chart 在升级时沿用 Secret 中的现值，因此轮换后的凭据在升级与重新运行安装器后保持不变。
+轮换以 `platform.host.rotate-token` 记入审计日志。chart 在升级时沿用 Secret 中的现值，因此轮换后的凭据在升级与重新运行安装器后保持不变。
 
 ### 数据卷 {#volumes}
 

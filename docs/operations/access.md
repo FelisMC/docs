@@ -55,7 +55,7 @@ Felis 发给玩家和服务器所有者的面板链接随访问方式变化：
 4. 选择 Cloudflare Tunnel 时，先按[在面板中接入隧道](#cloudflare-panel)在 Cloudflare 中创建隧道，再填写：
    - 「Cloudflare Tunnel Token」：隧道的连接令牌。每次应用 Cloudflare Tunnel 访问方式都须重新填写。
    - 「Access 应用 AUD 标签」与「Access 团队域名」：可选，两项同时填写或同时留空，见[为管理控制台添加 Access](#cloudflare-access)。
-5. 选择「应用访问方式」，确认对话框，并完成身份验证。
+5. 选择「应用访问方式」，并确认对话框。
 
 ::: warning 注意
 更改访问方式会重启面板，访问地址可能随之变化。Passkey 与面板域名绑定，更改域名后用户需用邮件验证码登录并重新注册 Passkey。从 Cloudflare Tunnel 切换到直接访问或自有反向代理时，Felis 删除集群中的隧道连接器，并重新开放面板端口。
@@ -160,7 +160,7 @@ chart 在首次安装时生成自签证书，保存在 Secret `felis-api-tls` �
 
 操作步骤：
 
-1. 选择「更换域名」，填写新的根域名，确认对话框并完成身份验证。
+1. 选择「更换域名」，填写新的根域名，并确认对话框。
 2. Felis 更新两个命名空间中的 Secret `felis-config` 并重启 felis-api。felis-api 重新启动后，将新域名同步给游戏代理与登录空间，并重启游戏代理。
 3. 选择「检查当前域名」。检查逐项报告配置 Secret、运行中的 felis-api、登录空间、游戏代理与 DNS 是否已使用新域名；仍有项目落后时任务失败，日志中的每一行 `FAIL` 说明落后的原因。
 
