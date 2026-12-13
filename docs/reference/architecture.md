@@ -18,6 +18,7 @@ Felis 运行在 k3s 上，由 Helm chart `felis` 部署。控制面镜像中的 
 | PostgreSQL | Deployment `felis-postgres`，数据位于卷 `felis-postgres-data` | 保存账户、服务器归属、配额、审计日志和备份索引 |
 | 镜像仓库 | Deployment `registry`，带访问控制边车 `gate` | 存放构建产出的镜像，以及构建工具与 Java 运行时的镜像副本 |
 | 归档服务 | `minecraft` 命名空间中的 Deployment `felis-archive`，数据位于卷 `felis-backups` | 保存世界备份与回收归档 |
+| 节点磁盘采样 | DaemonSet `felis-node-io`，每个节点一个 Pod，不持有任何凭据 | 读取所在节点的 `/proc/diskstats`，向 felis-api 提供磁盘读写计数，面板据此计算磁盘读写延迟 |
 | 游戏代理 | Deployment `felis-velocity`（Velocity + Felis 代理插件），通过 hostPort 在控制节点上监听游戏端口 | 接受玩家连接，验证身份，按域名和玩家进入策略路由，唤醒休眠服务器 |
 | 登录空间 | `minecraft` 命名空间中的系统服 `login`（Limbo + Felis 登录插件） | 为尚未绑定面板账户的玩家完成游戏内登录。见[登录空间镜像](/reference/limbo) |
 | 正式大厅 | 系统服 `lobby`（Paper + Felis 大厅插件 + LuckPerms） | 玩家认证后的中转区，提供服务器菜单。见[大厅镜像](/reference/lobby) |

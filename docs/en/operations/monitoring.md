@@ -37,7 +37,6 @@ checks run as the felis-watchdog CronJob runs them (config /etc/felis/felis.toml
 ✗  PostgreSQL
      critical postgres: PostgreSQL is unreachable: sign-in, the panel and server management fail
               → k3s kubectl -n felis get pods -l app.kubernetes.io/component=postgres; k3s kubectl -n felis logs deploy/felis-postgres --tail=100 (...)
--  game proxy: not checked, no -proxy-addr
 ✓  database backups
 ...
 1 problem(s): 1 critical, 0 warning(s)

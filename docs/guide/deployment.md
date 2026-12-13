@@ -76,6 +76,7 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.s
 - 命名空间 `felis` 中的控制面：PostgreSQL（`felis-postgres`）、Felis API、operator、集群内镜像仓库，以及游戏代理 Velocity（`felis-velocity`，在节点上监听游戏端口 25565）。
 - 登录空间（`login`）与正式大厅（`lobby`）两个系统服务器，由 felis-api 在启动后自动创建。
 - 命名空间 `minecraft` 中的归档服务（`felis-archive`），保存世界备份与回收归档。
+- 每个节点上的磁盘采样服务（DaemonSet `felis-node-io`），供面板显示磁盘读写延迟。
 - 定时任务（Kubernetes CronJob）：数据库每日备份（`felis-db-backup`）、看门狗巡检（`felis-watchdog`，每 5 分钟一次）、版本检查（`felis-update-check`，每天一次）、构建工具同步（`felis-build-tools`，每天一次）与世界回收（`felis-reaper`，每 15 分钟一次）。
 - 网络策略：游戏服务器无法访问主机与各节点的地址。
 - firewalld 已启用时，放行面板端口 30443/tcp 与游戏端口 25565/tcp。

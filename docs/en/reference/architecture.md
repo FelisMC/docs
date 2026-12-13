@@ -18,6 +18,7 @@ Felis runs on k3s and is deployed by the Helm chart `felis`. The `felis` binary 
 | PostgreSQL | The Deployment `felis-postgres`, with its data on the volume `felis-postgres-data` | Stores accounts, server ownership, quotas, the audit log and the backup index |
 | Image registry | The Deployment `registry`, with the access-control sidecar `gate` | Holds the images builds produce, and copies of the build tool images and the Java runtimes |
 | Archive service | The Deployment `felis-archive` in the `minecraft` namespace, with its data on the volume `felis-backups` | Keeps world backups and reclaim archives |
+| Node disk sampler | The DaemonSet `felis-node-io`, one pod per node, holding no credentials | Reads its node's `/proc/diskstats` and serves the disk read and write counters to felis-api, from which the panel computes disk latency |
 | Game proxy | The Deployment `felis-velocity` (Velocity with the Felis proxy plugin), listening on the game port of the controller node through a hostPort | Accepts player connections, verifies identities, routes by hostname and player entry policy, wakes sleeping servers |
 | Login space | The system server `login` in the `minecraft` namespace (Limbo with the Felis login plugin) | Completes the in-game sign-in for players who have not linked a panel account. See [Login space image](/en/reference/limbo) |
 | Lobby | The system server `lobby` (Paper with the Felis lobby plugin and LuckPerms) | The post-authentication hub, with the server menu. See [Lobby image](/en/reference/lobby) |

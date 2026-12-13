@@ -308,4 +308,5 @@ sudo docker compose exec -u 0 felis-nano felis nano setup [-config path] [-publi
 | `registry-gate` | 镜像仓库的访问控制边车 `gate`。 |
 | `install-self`、`install-server`、`launch` | 使用服务端软件的服务器 Pod：复制 felis 二进制、安装服务端、启动服务器。 |
 | `backup`、`restore`、`stage-world`、`files`、`export`、`fetch-context`、`scan-gate`、`push-image` | 控制面创建的 Job 与初始化容器。 |
-| `egress-gate`、`init-forwarding`、`init-volume`、`node-probe` | 初始化容器、边车与准入探测。 |
+| `node-io` | DaemonSet `felis-node-io`：向 felis-api 提供所在节点的磁盘读写计数。 |
+| `egress-gate`、`init-forwarding`、`init-volume` | 初始化容器与边车。 |

@@ -21,6 +21,7 @@ The default installation is a single node: the installer installs k3s on the hos
 | Game proxy (Velocity) | Deployment `felis-velocity` | Accepts player connections on the node's game port and forwards them to the servers |
 | Login space and lobby | MinecraftServer `login` (Limbo) and `lobby` (Paper) in the `minecraft` namespace | Where players arrive after joining |
 | Archive service | Deployment `felis-archive` in the `minecraft` namespace | Keeps world backups and cleanup archives |
+| Node disk sampler | DaemonSet `felis-node-io` on every node | Serves each node's disk read and write counters to felis-api, from which the panel shows disk latency |
 | Game servers | MinecraftServer resources in the `minecraft` namespace | The servers users create |
 | Build jobs | Jobs in the `felis-build` namespace | Build server images from submissions |
 | Cloudflare connector | Deployment `felis-cloudflared` | Present only when the access method is Cloudflare Tunnel |

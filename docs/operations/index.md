@@ -21,6 +21,7 @@ description: Felis 集群中运行的组件、定时任务、日常运维任务�
 | 游戏代理（Velocity） | Deployment `felis-velocity` | 在节点的游戏端口接收玩家连接并转发到各服务器 |
 | 登录空间与大厅 | `minecraft` 命名空间中的 MinecraftServer `login`（Limbo）和 `lobby`（Paper） | 玩家进服后的登录空间和正式大厅 |
 | 归档服务 | `minecraft` 命名空间中的 Deployment `felis-archive` | 保存世界备份与回收归档 |
+| 节点磁盘采样 | 每个节点上的 DaemonSet `felis-node-io` | 向 felis-api 提供各节点的磁盘读写计数，面板据此显示磁盘读写延迟 |
 | 游戏服务器 | `minecraft` 命名空间中的 MinecraftServer | 用户创建的服务器 |
 | 构建任务 | `felis-build` 命名空间中的 Job | 根据投稿构建服务器镜像 |
 | Cloudflare 连接器 | Deployment `felis-cloudflared` | 仅在访问方式为 Cloudflare Tunnel 时存在 |

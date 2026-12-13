@@ -76,6 +76,7 @@ The installation deploys these components on the host:
 - The control plane in the `felis` namespace: PostgreSQL (`felis-postgres`), the Felis API, the operator, the in-cluster image registry and the Velocity game proxy (`felis-velocity`, listening on game port 25565 on the node).
 - Two system servers, the login space (`login`) and the lobby (`lobby`), which felis-api creates once it starts.
 - The archive service (`felis-archive`) in the `minecraft` namespace, which holds world backups and cleanup archives.
+- A disk sampler on every node (the DaemonSet `felis-node-io`), from which the panel shows disk latency.
 - Scheduled tasks (Kubernetes CronJobs): the daily database backup (`felis-db-backup`), the watchdog (`felis-watchdog`, every 5 minutes), the version check (`felis-update-check`, daily), the build tools copy (`felis-build-tools`, daily) and world cleanup (`felis-reaper`, every 15 minutes).
 - Network policies that keep game servers away from the addresses of the host and of every node.
 - When firewalld is active, rules that open panel port 30443/tcp and game port 25565/tcp.

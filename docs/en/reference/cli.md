@@ -308,4 +308,5 @@ The following subcommands are run by the Deployments, CronJobs, Jobs and init co
 | `registry-gate` | The image registry's access-control sidecar `gate`. |
 | `install-self`, `install-server`, `launch` | Pods of servers that use server software: copy the felis binary, install the server software, start the server. |
 | `backup`, `restore`, `stage-world`, `files`, `export`, `fetch-context`, `scan-gate`, `push-image` | Jobs and init containers the control plane creates. |
-| `egress-gate`, `init-forwarding`, `init-volume`, `node-probe` | Init containers, sidecars and admission probes. |
+| `node-io` | The DaemonSet `felis-node-io`: serves its node's disk read and write counters to felis-api. |
+| `egress-gate`, `init-forwarding`, `init-volume` | Init containers and sidecars. |
