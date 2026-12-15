@@ -101,7 +101,7 @@ The setup wizard shows these steps in order. Every step except administrator sig
 | Upload storage | Where persistent data such as build contexts is stored: the local disk or an S3-compatible bucket. Changing the storage type does not migrate existing data; see [Upload storage](/en/operations/storage#upload-storage). |
 | Mode | Team mode limits operation to the administrators; community mode opens panel sign-in, quota claims and image submissions to players. This step also turns optional platform components on or off. |
 | Mail | The SMTP relay that sends sign-in codes, email verification and watchdog alerts. Without mail, the Owner signs in with a passkey or a TOTP code. |
-| Administrator sign-in | At least one sign-in credential for the Owner: a passkey, email codes, a TOTP code or an emergency password. Completing it opens the operations console; credentials can be added or removed at any time on the **Account** page. |
+| Administrator sign-in | At least one sign-in credential for the Owner: a passkey, email codes, a TOTP code or a sign-in password (at least 12 characters). Completing it opens the operations console; credentials can be added or removed at any time on the **Account** page. |
 
 ::: tip
 Passkeys are bound to the panel's domain, and browsers create them only under a trusted certificate. When you reach the panel by IP address or through the default self-signed certificate, no passkey can be created: complete the setup with email codes or a TOTP code instead, or provide a trusted certificate through a reverse proxy or Cloudflare Tunnel. See [Access methods](/en/operations/access#access-methods).

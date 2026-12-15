@@ -49,13 +49,17 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 
 外部接口接受会话 Cookie `felis_session` 或 API 密钥，后者见 [API 密钥](#api-keys)。Cookie 带有 `HttpOnly`、`Secure`、`SameSite=Lax` 属性，并且只对签发它的主机有效，因此管理控制台的会话不会发送到玩家控制台。服务端只保存 Cookie 的 SHA-256 摘要。
 
-会话由以下免密码登录方式签发：
+会话由以下登录方式签发：
 
 - 通行密钥（passkey）登录；
 - 邮箱验证码登录；
+- TOTP 动态口令登录；
+- 所有者账户的密码登录；
 - 游戏内绑定码登录；
 - 管理员登录（在管理控制台发起，由已在游戏内的管理员批准）；
 - 首次设置链接中的设置令牌（用于初始化第一个所有者）。
+
+会话有效期为 12 小时，使用期间自动续期：带会话的请求最多每分钟一次把到期时间延长至此后 12 小时。连续 12 小时未使用的会话失效，需要重新登录。
 
 安装位于 Cloudflare Access 之后时，felis-api 是否校验管理控制台请求的 Access 令牌见 [Cloudflare Tunnel 与 Access](/operations/access#cloudflare)。登录相关接口按来源地址和登录标识分别限流，同一标识无论对应账户是否存在都计入同一额度，超出限制时返回 `429 rate_limited` 并附带 `Retry-After` 响应头。每个来源网络发送登录验证码另有每小时份额，用尽后返回 `429 mail_rate_limited`。
 

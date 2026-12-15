@@ -372,7 +372,7 @@ A `StopNotice` event means the 30-second warning is running.
 1. Wait for the warning period and the shutdown save. **Stopping** changes to **Stopped**
    once the pod is gone.
 2. If the normal stop does not respond, the Owner selects **Emergency stop** in the **Danger zone** of
-   the server's **Settings** tab and types the server's name to confirm. Emergency stop
+   the server's **Settings** tab and confirms. Emergency stop
    saves the stop intent (`desiredState=Stopped`) and then scales the server's StatefulSet to
    zero, bypassing the game's RCON and the operator. The normal termination grace period
    applies and no world is deleted, but changes the game has not saved may be lost. The panel
@@ -743,7 +743,7 @@ and the panel shows a translated message for common codes.
 
 | Panel message | Answer | Cause |
 | --- | --- | --- |
-| **The session has expired. Sign in again.** | `401 unauthorized` | No valid session. Sessions last 12 hours; staff sessions also end after 30 minutes without activity. Signing out on another device or revoking the session ends it too |
+| **The session has expired. Sign in again.** | `401 unauthorized` | No valid session. Sessions last 12 hours, renew while in use, and expire after 12 hours without use. Signing out on another device or revoking the session ends it too |
 | **The current account is not authorized to perform this operation.** | `403 forbidden` | The account's role does not allow the action, or an admin action was requested outside the operator console (see [Admin pages return 403](#admin-console-forbidden)) |
 | **The sign-in service is currently unavailable.** | `503 auth_unavailable` | The session store, PostgreSQL, is unreachable |
 | **The service is currently unavailable. Retry later.** | `5xx` | felis-api, or a component behind it, is down or restarting |
@@ -829,7 +829,8 @@ on the **Access and domain** card in **Platform settings → Access and security
 | **The verification email could not be delivered — …** | `502 mail_undeliverable` | The mail relay refused the message | See [mail problems](#mail-problems) |
 | **Too many incorrect attempts, please request a new verification code.** | `429 otp_locked` | This code has used up its attempts | Request a new code |
 | **Too many wrong codes in 24 hours — email codes for this account are paused. …** | `429 otp_account_locked` | Ten wrong codes for the account within 24 hours | Use a passkey, or see [Email codes are locked for an account](#email-code-locked) |
-| **This is a staff account — use Operator sign-in instead.** | `403 staff_account` | Staff accounts (Admin and Owner) cannot sign in on the player console with an email code | Sign in on the operator console |
+| **This is a staff account — use Operator sign-in instead.** | `403 staff_account` | The Minecraft account behind the bind code belongs to staff (Admin and Owner) and cannot sign in on the player console | Sign in on the operator console |
+| **This staff account has a passkey — sign in with it.** | `403 staff_passkey` | A staff account with a passkey cannot sign in with an email code | Sign in with the passkey; if it is lost, see **Unbind passkeys** in [User details](/en/guide/administration#user-details) |
 | **The sign-in service is currently unavailable.** | `503 auth_unavailable` | PostgreSQL is unreachable | See [The database is unavailable](#database-unavailable) |
 | **Waiting for in-game approval…** does not end | — | Operator sign-in needs approval from an administrator who is online in the game | See [Operator sign-in waits for approval](#operator-sign-in) |
 
@@ -1608,14 +1609,14 @@ felis reaper: evaluated=12 reaped=1 released=0 deleted=0 awaiting_offsite=0 awai
 
 **Cause**
 
-A download runs a `felis-export` Job that streams the archive through felis-api to the browser. A world export needs the server stopped and holds the world until the download ends, so the server cannot start meanwhile.
+A download runs a `felis-export` Job that streams the archive through felis-api to the browser. The panel's **Export world** first takes a new manual backup and then downloads that backup; for failures while taking the backup, see [A world backup is refused or fails](#backup-failures). A direct call to `POST /api/v1/servers/{name}/world/export` needs the server stopped and holds the world until the download ends, so the server cannot start meanwhile.
 
 | Answer or message | Cause |
 | --- | --- |
-| `429 export_busy` | Limits reached: one export per user at a time, two across the platform, six per user per hour. |
+| `429 export_busy` | Limits reached: one export per user at a time, four across the platform, twelve per user per hour. |
 | `410 export_expired` | The Job did not reach felis-api within 10 minutes. |
 | `503 export_unavailable` | felis-api runs without `FELIS_IMAGE` or `FELIS_BACKUP_PVC` and logs `world export disabled` at startup. |
-| `409 not_stopped`, `409 no_world_volume` | A world export needs a stopped server with a world volume. |
+| `409 not_stopped`, `409 no_world_volume` | The world export endpoint needs a stopped server with a world volume. |
 | `409 backup_corrupt` | The archive no longer matches its recorded checksum. The download is cut off short. |
 | `felis-api answered 410 Gone: this export has expired …` | The download was not opened within 90 seconds of being ready (the tab was closed, or the browser blocked the download). |
 | `felis-api answered 410 Gone: the download ended before the archive did …` | The browser cancelled, lost the connection, or took the data too slowly: a single write waited more than 2 minutes, or the total time spent waiting on the browser exceeded 1 minute plus the time the bytes sent so far take at 64 KiB/s. Time spent waiting on the archive source does not count. |

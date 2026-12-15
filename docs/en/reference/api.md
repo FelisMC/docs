@@ -49,13 +49,17 @@ A missing or invalid token returns `401`; a valid token for a caller the operati
 
 The external face accepts the session cookie `felis_session` or an API key; the latter is described in [API keys](#api-keys). The cookie is `HttpOnly`, `Secure` and `SameSite=Lax`, and is valid only for the host that issued it, so an operator console session is never sent to the player console. The server stores only the SHA-256 digest of the cookie.
 
-Sessions are issued by these passwordless sign-in methods:
+Sessions are issued by these sign-in methods:
 
 - passkey sign-in;
 - email code sign-in;
+- TOTP authenticator code sign-in;
+- password sign-in for the Owner account;
 - in-game bind code sign-in;
 - staff login (started on the operator console and approved by a staff member who is in the game);
 - the setup token in the first-run setup link (used to initialize the first Owner).
+
+A session lasts 12 hours and renews while in use: a request carrying the session extends its expiry to 12 hours later, at most once a minute. A session left unused for 12 hours expires and requires signing in again.
 
 When the installation sits behind Cloudflare Access, whether felis-api verifies the Access token on operator console requests is described in [Cloudflare Tunnel and Access](/en/operations/access#cloudflare). The sign-in endpoints are rate-limited per source address and per sign-in identifier; an identifier spends the same quota whether or not an account exists for it. Over the limit they return `429 rate_limited` with a `Retry-After` header. Each source network also has an hourly share of sign-in codes; once it is spent, requests for codes return `429 mail_rate_limited`.
 

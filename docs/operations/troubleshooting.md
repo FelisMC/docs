@@ -274,7 +274,7 @@ sudo k3s kubectl -n minecraft get events --field-selector involvedObject.name=<s
 **解决**
 
 1. 等待提示期和关闭时的保存完成。Pod 退出后，「停止中」变为「已停止」。
-2. 普通停止无响应时，Owner 在服务器「设置」页的「危险操作」中选择「应急停止」，并输入服务器名称确认。应急停止先保存停止意图（`desiredState=Stopped`），再将服务器的 StatefulSet 缩容至零，绕过游戏的 RCON 和 operator。正常的终止宽限期照常适用，不删除任何世界，但游戏尚未保存的更改可能丢失。副本目标仍大于零，或游戏 Pod 仍在运行或退出时，面板显示「停止中」。缩容失败时，停止意图保持已保存状态，面板提示结果未确认。
+2. 普通停止无响应时，Owner 在服务器「设置」页的「危险操作」中选择「应急停止」并确认。应急停止先保存停止意图（`desiredState=Stopped`），再将服务器的 StatefulSet 缩容至零，绕过游戏的 RCON 和 operator。正常的终止宽限期照常适用，不删除任何世界，但游戏尚未保存的更改可能丢失。副本目标仍大于零，或游戏 Pod 仍在运行或退出时，面板显示「停止中」。缩容失败时，停止意图保持已保存状态，面板提示结果未确认。
 3. 控制 API 本身离线时，在服务器页面展开「主机侧应急停止步骤」，在主机上依次执行其中的命令。部署使用其他命名空间时，替换其中的 `minecraft`：
 
    ```bash
@@ -547,7 +547,7 @@ API 以错误码和消息返回错误（`{"error":{"code","message","request_id"
 
 | 面板提示 | 返回 | 原因 |
 | --- | --- | --- |
-| 「会话已过期——请重新登录。」 | `401 unauthorized` | 没有有效会话。会话有效期为 12 小时；工作人员会话无操作 30 分钟后也会结束。在其他设备退出登录或撤销会话同样会结束会话 |
+| 「会话已过期——请重新登录。」 | `401 unauthorized` | 没有有效会话。会话有效期为 12 小时，使用期间自动续期，连续 12 小时未使用后失效。在其他设备退出登录或撤销会话同样会结束会话 |
 | 「当前账户无权执行此操作。」 | `403 forbidden` | 账户角色不允许该操作，或在运维控制台以外请求了管理操作（见[管理页面返回 403](#admin-console-forbidden)） |
 | 「登录服务当前不可用。」 | `503 auth_unavailable` | 会话存储 PostgreSQL 不可达 |
 | 「服务暂时不可用，请稍后重试。」 | `5xx` | felis-api 或其依赖的组件已停止或正在重启 |
@@ -612,7 +612,8 @@ Felis 根据请求的域名识别运维控制台：`admin_hostname`，默认为 
 | 「验证码邮件发送失败——…」 | `502 mail_undeliverable` | 邮件中继拒绝了该邮件 | 见[邮件问题](#mail-problems) |
 | 「验证码错误次数过多，请重新获取验证码。」 | `429 otp_locked` | 当前验证码的尝试次数已用完 | 重新获取验证码 |
 | 「24 小时内验证码错误次数已达上限，此账号的邮箱验证码暂时停用，…」 | `429 otp_account_locked` | 该账户 24 小时内输错验证码 10 次 | 使用 Passkey，或见[账户的邮箱验证码被锁定](#email-code-locked) |
-| 「该账户为管理员账户——请使用管理员登录。」 | `403 staff_account` | 工作人员账户（Admin 和 Owner）不能在玩家控制台使用邮箱验证码登录 | 在运维控制台登录 |
+| 「该账户为管理员账户——请使用管理员登录。」 | `403 staff_account` | 游戏绑定码对应的 Minecraft 账户属于工作人员（Admin 和 Owner），不能用于玩家控制台登录 | 在运维控制台登录 |
+| 「该管理员账户已设置 Passkey，请使用 Passkey 登录。」 | `403 staff_passkey` | 已设置通行密钥的工作人员账户不能使用邮箱验证码登录 | 使用通行密钥登录；密钥丢失时，见[用户详情](/guide/administration#user-details)中的「解绑通行密钥」 |
 | 「登录服务当前不可用。」 | `503 auth_unavailable` | PostgreSQL 不可达 | 见[数据库不可用](#database-unavailable) |
 | 「等待游戏内批准…」一直不结束 | — | 管理员登录需要一位在游戏内在线的管理员批准 | 见[管理员登录等待批准](#operator-sign-in) |
 
@@ -1321,14 +1322,14 @@ felis reaper: evaluated=12 reaped=1 released=0 deleted=0 awaiting_offsite=0 awai
 
 **原因**
 
-下载会启动一个 `felis-export` Job，经 felis-api 将归档流式传输到浏览器。导出世界需要服务器已停止，并在下载结束前一直占用世界，在此期间服务器无法启动。
+下载会启动一个 `felis-export` Job，经 felis-api 将归档流式传输到浏览器。面板的「导出世界」先新建一份手动备份，再下载这份备份，新建备份的失败原因见[世界备份被拒绝或失败](#backup-failures)。直接调用 `POST /api/v1/servers/{name}/world/export` 时须先停止服务器，该接口在下载结束前一直占用世界，在此期间服务器无法启动。
 
 | 返回或消息 | 原因 |
 | --- | --- |
-| `429 export_busy` | 达到限制：每个用户同时只能有一个导出，全平台同时最多两个，每个用户每小时最多六个。 |
+| `429 export_busy` | 达到限制：每个用户同时只能有一个导出，全平台同时最多四个，每个用户每小时最多十二个。 |
 | `410 export_expired` | Job 未在 10 分钟内连接到 felis-api。 |
 | `503 export_unavailable` | felis-api 缺少 `FELIS_IMAGE` 或 `FELIS_BACKUP_PVC`，启动时记录 `world export disabled`。 |
-| `409 not_stopped`、`409 no_world_volume` | 导出世界需要服务器已停止且存在世界卷。 |
+| `409 not_stopped`、`409 no_world_volume` | 世界导出接口需要服务器已停止且存在世界卷。 |
 | `409 backup_corrupt` | 归档与记录的校验和不一致，下载会提前中断。 |
 | `felis-api answered 410 Gone: this export has expired …` | 下载就绪后 90 秒内没有被打开（标签页已关闭，或浏览器阻止了下载）。 |
 | `felis-api answered 410 Gone: the download ended before the archive did …` | 浏览器取消了下载、连接中断，或浏览器接收过慢：单次写入等待超过 2 分钟，或等待浏览器的累计时间超过 1 分钟加上按 64 KiB/s 传完已发送数据所需的时间。等待归档来源的时间不计入。 |

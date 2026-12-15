@@ -135,8 +135,8 @@ When the backup store is at its cap, world cleanup makes room before it archives
 Server owners and admins restore, download and delete backups on the server's page under **Servers → (server) → Backups & restore**. The steps are described in [Managing servers](/en/guide/servers#server-backups). Points that matter to the operator:
 
 - **Restore this backup** stops the server, disconnects its players and overwrites the whole data volume with the backup. With **Take a safety snapshot of the current world first (recommended)**, a pre-restore snapshot is taken first, and the restore runs only if the snapshot succeeds. Restoring that snapshot undoes the restore. A corrupt backup cannot be restored.
-- **Download backup** delivers the archive as a `.tar.gz` file, checked against its recorded sha256; a mismatch cuts the download short. **Export world** packages the current world and requires the server to be stopped; the server cannot start until the download ends.
-- At most one export per user runs at a time, two across the platform, and six per user per hour; beyond that the start answers `429 export_busy` with `Retry-After`. The browser must open the download within 90 seconds of it being ready.
+- **Download backup** delivers the archive as a `.tar.gz` file, checked against its recorded sha256; a mismatch cuts the download short. **Export world** first takes a new manual backup of the current world and then downloads that backup, so running servers can be exported too; the new backup counts toward `manual_keep` and is subject to `manual_cooldown`.
+- At most one export per user runs at a time, four across the platform, and twelve per user per hour; beyond that the start answers `429 export_busy` with `Retry-After`. The browser must open the download within 90 seconds of it being ready.
 - While a restore, backup, export or file change holds a world, every wake and every other world operation on that server answers `409 maintenance_in_progress`.
 
 ::: danger

@@ -26,11 +26,11 @@ Every role has the Dashboard, Servers, My Submissions and Account. The Owner acc
 | Player console | `https://console.<root>` | Users | Bind code from the game, email code, passkey |
 | Operator console | `https://op.console.<root>` | Owner, Admins | Passkey; an email code when the account has no passkey; operator sign-in request |
 
-A staff account that has a passkey must sign in with it. A staff account without a passkey can sign in with a code sent to its verified email address, and every such sign-in sends a security notice to that address.
+A staff account that has a passkey must sign in with it. A staff account without a passkey can sign in with a code sent to its verified email address, and every such sign-in sends a security notice to that address. The Owner account can also set a sign-in password (at least 12 characters) on the **Account** page, then select **Sign in with password** on the sign-in page and sign in with its account name or email address and the password.
 
 An operator sign-in request works like this: on the operator console, select **Operator sign-in**, enter your email address and select **Request operator sign-in**. A code is emailed to you, and an online Admin or Owner with a linked game identity must approve the request in game with `/felis web op approve <code>`. Once it is approved, enter the code from the email to sign in.
 
-Operator sessions end after 30 minutes of inactivity.
+A session lasts 12 hours and renews while in use; after 12 hours without use, sign in again. See [Sessions](/en/reference/api#sessions).
 
 ## Platform resources on the dashboard {#dashboard-overview}
 
@@ -79,7 +79,7 @@ The Owner can give a server directly to a chosen account, without the account cl
 
 Once a server and an account are selected, the dialog first shows the current owner and the change from one owner to another. For a server with no owner, it states that the server will be assigned to the chosen account.
 
-An assignment has the same effect as a claim: the server's wake list, tags, advanced startup settings and extra ports are cleared, the autostart policy resets to **Owner only**, the server counts toward the new owner's quota, and the previous owner no longer owns it. A server that is being given up or deleted cannot be assigned; cancel the request first. See [Giving up and deleting servers](/en/guide/servers#retire).
+An assigned server keeps its settings: the wake list, tags, advanced startup settings, extra ports and autostart policy stay as they were. Collaborators added by the previous owner are removed, and schedules pause until the new owner saves them again. The server counts toward the new owner's quota, and the previous owner no longer owns it. A server that is being given up or deleted cannot be assigned; cancel the request first. See [Giving up and deleting servers](/en/guide/servers#retire).
 
 Before assigning, the dialog checks the new owner's quota. If the assignment would exceed it, the dialog lists the totals after assignment and the limits in warning style, item by item, covering the number of servers, CPU, memory and storage. The Owner must tick **Assign anyway, exceeding the quota** before confirming; until then the confirm button is unavailable. No confirmation is needed when the quota is not exceeded. An excess confirmed this way is handled like a lowered quota: it restricts only the account's later creations, claims and resource changes, and existing servers are not affected. See [Quotas](#quotas).
 
@@ -170,7 +170,7 @@ The submission list shows the review status (Pending Review, Approved, Rejected)
 3. When satisfied, select **Approve**. Approval pins the digest of the current context and starts a Kaniko build and Trivy scan automatically.
 4. To reject, select **Reject** and enter a **Rejection Reason** (up to 1000 characters), which is shown to the submitter.
 
-**Approve** accepts only the context that the approving Admin personally downloaded in full most recently. If that Admin has never downloaded it, or the submitter uploaded the context again after that download, approval is refused; download and review the latest version. Downloads started by another website do not count. A submission without an uploaded context cannot be approved. Select **Delete submission** to remove a submission that is no longer needed.
+The **Approve** dialog fills in the **Context SHA-256** shown on the page, and the platform accepts the approval only while that digest matches the current context. If the submitter uploaded the context again after the page loaded, approval is refused; refresh and review the new version. The dialog also shows whether the current Admin has downloaded this version; downloading is an optional part of the review. A submission without an uploaded context cannot be approved. Select **Delete submission** to remove a submission that is no longer needed.
 
 ## Platform settings {#platform-settings}
 

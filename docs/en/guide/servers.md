@@ -39,7 +39,7 @@ Tags group servers. Server owners and Admins add or remove tags in the **Tags** 
 - A server can have up to 6 tags. Each tag has 1 to 20 characters and cannot contain commas or control characters.
 - Tags that differ only in letter case are treated as the same tag, and the spelling entered first is kept.
 - Tags appear below the server name in the list, and only server owners and Admins can see them.
-- When a server is claimed by another account, its existing tags are cleared.
+- Releasing a given-up server clears its tags; assigning it to another account keeps them.
 - System services, such as the login space and the lobby, cannot have tags.
 
 The **Tags** filter above the list shows every tag that appears in the current list. Select a tag to filter by it, and select it again to clear the filter. When several tags are selected, only servers that carry all of them are shown.
@@ -149,7 +149,7 @@ Server owners and Admins can select **Show startup settings** under **Advanced s
 
 All advanced settings together are limited to 64 KiB, measured in UTF-8 bytes. Environment variables cannot override `FELIS_*` or reserved runtime variables such as `JAVA_MEMORY`, `JAVA_FLAGS`, `JAVA_TOOL_OPTIONS`, `RCON_PASSWORD`, `PATH` and `HOME`. Removing an item and saving removes that value; unchanged settings keep their values.
 
-Saved JVM arguments, server arguments and environment variables take effect on the next start or restart. Saving while the server is running or starting does not immediately restart it. On the next normal stop or explicit restart, stop commands are attempted over RCON in order after the world save attempt and before the process shuts down; the group has a total time limit of 30 seconds. Unavailable RCON, a command failure or a timeout does not prevent shutdown. Commands may run again after a failed attempt is retried. Force stop, emergency stop and automatic retries after a failed start skip these commands. Releasing, claiming or assigning the server clears its advanced startup settings; account migration preserves them.
+Saved JVM arguments, server arguments and environment variables take effect on the next start or restart. Saving while the server is running or starting does not immediately restart it. On the next normal stop or explicit restart, stop commands are attempted over RCON in order after the world save attempt and before the process shuts down; the group has a total time limit of 30 seconds. Unavailable RCON, a command failure or a timeout does not prevent shutdown. Commands may run again after a failed attempt is retried. Force stop, emergency stop and automatic retries after a failed start skip these commands. Releasing a given-up server clears its advanced startup settings; assigning it to another account or account migration preserves them.
 
 ### Additional TCP and UDP ports {#extra-ports}
 
@@ -203,6 +203,8 @@ While the server starts, its console page shows the current stage and diagnostic
 
 Select **Stop** at the top of the server page. If players are online, the server sends them an in-game notice and disconnects them 30 seconds later before stopping; starting the server again within that window calls the stop off. When the online count cannot be read, the panel warns that players may still be connected and asks for confirmation.
 
+Entering `stop` (or `/stop` or `minecraft:stop`) in the console does not send the command to the game; the platform runs the same stop sequence as **Stop**. When the process exits normally after an in-game `/stop`, the server stays stopped and the exit is not counted as a crash; see [Automatic restart after a crash](#crash-restart).
+
 ### Idle handling {#idle}
 
 A server whose online count stays at zero for the configured time hibernates or stops automatically, as selected; the next join wakes it according to the autostart policy. New servers hibernate after 600 seconds without players. Server owners and Admins turn **Idle handling** off on the **Settings** tab, choose how long the server waits without players, or choose the behaviour under **Idle action**. The online count is read over RCON; while it cannot be read, idle handling pauses and resumes once the count is readable again. The login space and the lobby never hibernate or stop when idle.
@@ -250,7 +252,7 @@ After the request is accepted, the platform processes the stop and the panel con
 When a normal stop does not respond, the Owner can use an emergency stop:
 
 1. On the server's **Settings** tab, select **Emergency stop** in the **Danger zone**.
-2. Type the server's name and confirm.
+2. Select **Emergency stop** again in the confirmation dialog.
 
 The emergency stop first saves the stop intent, then sets the workload's replicas directly to zero, bypassing the game process and the operator while keeping the normal termination grace period. World data is not deleted; unsaved changes may be lost. An accepted request does not prove that the process has exited: the panel keeps checking the game pod and shows **Stopping** until it has gone.
 
@@ -277,7 +279,7 @@ Admins and server owners set this under **Start and run** on the **Settings** ta
 | Restart after a crash | On | When off, the platform stops the server once it detects that the process exited. The process may already have restarted briefly before the stop. |
 | Restart at most | 3 times | From 1 to 20. |
 
-A server stopped for crashing is not woken by players joining. Its owner or an Admin fixes the cause and selects **Wake** at the top of the server page, which also resets the crash count. Exiting the process with an in-game command such as `/stop` also counts as an unexpected exit; to stop a server, use **Stop** at the top of the server page.
+A server stopped for crashing is not woken by players joining. Its owner or an Admin fixes the cause and selects **Wake** at the top of the server page, which also resets the crash count. When the process exits normally with exit code 0, for example after an in-game `/stop`, the platform stops the server without restarting it and without counting a crash; **Run history** records the normal exit.
 
 The **Activity** list on the server's **Monitoring** tab shows the latest starts, stops, crashes, failed starts and host restarts.
 
@@ -313,7 +315,7 @@ The autostart policy decides who may wake a stopped or hibernated server. The se
 | Public — any player join wakes it | Any player who joins. |
 | Wake list — previous players with wake permission can start the server | The server owner, Admins, and players on the wake list who hold wake permission. |
 
-Server owners and Admins choose the policy under **Autostart policy** on the **Settings** tab. With the **Wake list** policy, a player is added to the list on their first join. The server owner or an Admin selects **Revoke** under **Player management → Wake list** to take the permission away and **Allow again** to restore it. Rejoining does not restore a revoked permission. Releasing, claiming or assigning the server clears the wake list and resets the autostart policy to **Owner only**; account migration clears the wake list and preserves the policy.
+Server owners and Admins choose the policy under **Autostart policy** on the **Settings** tab. With the **Wake list** policy, a player is added to the list on their first join. The server owner or an Admin selects **Revoke** under **Player management → Wake list** to take the permission away and **Allow again** to restore it. Rejoining does not restore a revoked permission. Releasing a given-up server clears the wake list and resets the autostart policy to **Owner only**; assigning it to another account keeps both; account migration clears the wake list and preserves the policy.
 
 A player without permission to wake the server is told in game that they cannot start it. When the platform is at its running server limit, the player is told to try again later.
 
@@ -329,7 +331,7 @@ The server's console page shows the live log and offers:
 
 Enter a single-line command and press Enter or select **Send command**. The command is written to the server's standard input, as if typed on the server's own terminal: the log first shows the command echoed with a leading `>`, and its output follows in the same log stream without any RCON session entries. When standard input is unavailable and the command has not been delivered, the platform runs it over RCON instead, and the reply also appears in the log. Before the log starts, the panel shows **Command sent. Check the console log for the result.** above the input.
 
-If the connection fails after sending begins, the panel reports an uncertain outcome and retains the input. Check the log before deciding whether to send it again; commands are never retried automatically. Input is unavailable before startup or during shutdown; send requests are refused during maintenance such as backups, restores and migrations.
+If the connection fails after sending begins, the panel reports an uncertain outcome and retains the input. Check the log before deciding whether to send it again; commands are never retried automatically. Input is unavailable before startup or during shutdown; send requests are refused during maintenance such as backups, restores and migrations. Entering `stop` runs the platform stop sequence; see [Stopping](#stop).
 
 Servers already running before an upgrade enable standard input at their next start or restart. The upgrade does not restart the game process for this change. Older instances can continue to use RCON when it is available.
 
@@ -383,7 +385,7 @@ Restart the server to apply uploads, enables, disables and deletions made while 
 
 The **Server Files** page browses and repairs files in the world volume, for the server owner and Admins. It is available while the server is running or fully stopped; wait for startup or shutdown to finish during a transition. A new server that has not started yet can use it as well, for example to put a modpack, a world or a custom jar in place before its first start.
 
-During live access, the page warns that world changes may be overwritten by the server and that plugin and configuration changes usually take effect after a restart. Select the additional risk acknowledgement before modifying `world`, `world_nether`, `world_the_end` or the world directory named by `level-name` in `server.properties`. Extracting an archive while running also requires this acknowledgement. It applies only to the current page and resets after reopening the page or a change in running state.
+During live access, the page warns that world changes may be overwritten by the server and that plugin and configuration changes usually take effect after a restart. Select the additional risk acknowledgement before modifying `world`, `world_nether`, `world_the_end` or the world directory named by `level-name` in `server.properties`. Extracting an archive while running also requires this acknowledgement. Once acknowledged, this browser no longer asks again for that server; clear the acknowledgement in an action dialog to restore the question.
 
 You can:
 
@@ -394,7 +396,7 @@ You can:
 - Upload files or folders using the upload buttons or by dragging them into the list. Folder uploads preserve relative paths, create directories and upload each file in turn. Files up to 64 MiB go up in one request; larger files are sent automatically in 32 MiB parts and resume after an interruption. For a file that already exists, choose **Replace** or **Skip**. An account can have at most 4 large uploads in progress, and an upload session idle for 6 hours is dropped. A single file, and the total staged by all of an account's uploads in progress, are each capped at half of the platform's staging volume, at least 2 GiB; once the total reaches the cap, wait for earlier uploads to finish before continuing.
 - Download a public URL to a chosen server path. Only HTTP and HTTPS without a username or password are accepted. Private, loopback and link-local destinations, including redirects to them, are refused. The file is first fetched onto the platform's staging disk, then written to the server; its size is bounded by available staging space.
 - Pack selected entries into a `.zip` on the server, or extract `.zip`, `.tar`, `.tar.gz` and `.tgz` archives into the current folder. Before extracting, Felis checks containment, links, file/folder conflicts and free space. When existing files would be replaced, the panel lists them for confirmation. Zip archives with file names in GBK encoding extract correctly.
-- Download a file, a folder as a `.zip`, or selected entries together as a `.zip`. Each account may run 2 downloads at a time and 30 per hour; the platform runs at most 4 at a time. PNG, JPG, GIF and WebP images up to 5 MiB can be previewed through the same download channel and count toward these limits.
+- Download a file, a folder as a `.zip`, or selected entries together as a `.zip`. Each account may run 4 downloads at a time and 120 per hour; the platform runs at most 8 at a time. PNG, JPG, GIF and WebP images up to 5 MiB can be previewed directly, and previews do not count toward these limits.
 
 Upload landing, copies, moves, packing and extraction run in the background and continue after you close the page; **Background operations** shows their progress, and each may run for up to 2 hours. URL downloads wait for remote content to reach staging before starting the background landing operation. Backups, restores and migrations block file operations. Writes and downloads on a stopped server hold a maintenance lock that prevents startup until they finish. Live file operations take no admission lock and do not prevent shutdown.
 
@@ -487,7 +489,7 @@ Manual actions:
 - **Back up now**: a stopped server is archived as it is. A running server is backed up live: saving pauses for a few seconds while the world is copied, and players stay connected; a live backup needs the server's RCON. While the server is starting or stopping, wait until it runs or has stopped. By default each server keeps its 5 latest manual backups for 30 days, and two manual backups must be at least 10 minutes apart; Admins are exempt from the interval.
 - **Restore this backup**: stops the server (with a 30-second notice to online players) and overwrites the current world with the chosen backup. Tick **Take a safety snapshot of the current world first (recommended)**: the restore starts only once the snapshot succeeds, and nothing is restored if it fails. To undo a restore, restore the **Pre-restore snapshot**; the last 3 pre-restore snapshots are kept.
 - **Download backup**: downloads a `.tar.gz`, checked during transfer against the sha256 recorded at backup time.
-- **Export world**: stop the server first. The current world is packaged as a `.tar.gz` and downloaded automatically; keep the page open, as the server cannot start until the download ends.
+- **Export world**: creates a new manual backup of the current world and downloads that backup (`.tar.gz`) once it completes. Running servers can be exported in the same way as **Back up now**, and the server can keep running or start during the download. The new backup counts toward the manual backup retention and is subject to the manual backup interval; while the interval has not elapsed, download the newest backup in the list instead.
 - **Delete backup**: the backup leaves the list at once and can no longer be restored. Its archive is removed at the next reclaim run.
 
 A backup that fails read-back verification is marked **Corrupt** and cannot be restored intact. **Recent operations** lists backup, restore and export tasks with the reason for any failure. When the backup store is full, manual backups by server owners are refused.
