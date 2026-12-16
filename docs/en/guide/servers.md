@@ -349,14 +349,26 @@ The platform samples every 15 seconds and retains at most 240 points per server.
 
 ## Player management {#players}
 
-The **Player management** page works over a live connection to the server, so it is available only while the server runs, to the server owner and Admins.
+The **Player management** page is available to the server owner, collaborators (Operator and Manager) and Admins.
 
-- **Whitelist**: enter a player name (1–16 letters, digits or underscores) and select **Add**, or select **Remove**. While the whitelist is turned on in the game (console command `whitelist on`), only listed players can join.
-- **Online players**: see who is online and select **Kick** to disconnect a player.
-- **Bans**: enter a full player name and select **Ban**; the player is kicked and blocked from rejoining. Select **Pardon** in the ban list to lift a ban.
+- **Online players**: see who is online and select **Kick** to disconnect a player. This requires a running server. When the panel cannot parse the server's reply, **View raw server reply** shows the raw output.
+- **Whitelist** and **Bans**: can be managed while the server is running or fully stopped. See [Whitelist and bans](#access-lists). While the server is hibernated, starting or stopping, wait until it is running or fully stopped before making changes; a hibernated server can be woken first.
 - **Wake list**: see [Autostart policy](#autostart).
 
-When the panel cannot parse the server's reply, **View raw server reply** shows the raw output.
+### Whitelist and bans {#access-lists}
+
+The game checks the whitelist and the ban list by the UUID a player joins with. The same name may belong to different people in different authentication sources, so to add a player, first select the account source the player signs in with, then enter the player name (1–16 letters, digits or underscores):
+
+| Account source | Description |
+| --- | --- |
+| Minecraft official | Looks up the Mojang profile and records the official UUID. |
+| Third-party authentication source | Looks up the character through the source's profile lookup API and records the UUID the platform assigns to that source's players. See [Identities, disabling and deleting](/en/guide/players#auth-identities). The option is unavailable when the source cannot look up characters by name. |
+| Players who joined this server | Matches the name against the server's player cache (`usercache.json`) of players who have joined, from any authentication source. |
+
+The lists show each player's in-game name. A third-party player whose name matches an official player's carries the source's name-conflict prefix, for example `WT_Kitty`; see [Adding a source](/en/guide/players#add-auth-source). To remove or pardon a player, select the entry in the list. Entries and fields in the list files that the panel does not recognize are kept unchanged.
+
+- **Whitelist**: applies only when `server.properties` sets `white-list=true`; only listed players can then join. The console command `whitelist on` also turns it on. On a running server, additions and removals take effect immediately; on a stopped server, changes take effect at the next start.
+- **Bans**: banned players cannot join the server. On a stopped server, any player can be banned or pardoned, and the change takes effect at the next start. On a running server, a ban removes the player immediately; only players who joined recently, and whose name does not match another player in the player cache, can be banned or pardoned while it runs. For other players, stop the server first; the panel explains this when it applies.
 
 ### LuckPerms permissions {#luckperms}
 
