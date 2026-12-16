@@ -613,7 +613,7 @@ Felis 根据请求的域名识别运维控制台：`admin_hostname`，默认为 
 | 「验证码错误次数过多，请重新获取验证码。」 | `429 otp_locked` | 当前验证码的尝试次数已用完 | 重新获取验证码 |
 | 「24 小时内验证码错误次数已达上限，此账号的邮箱验证码暂时停用，…」 | `429 otp_account_locked` | 该账户 24 小时内输错验证码 10 次 | 使用 Passkey，或见[账户的邮箱验证码被锁定](#email-code-locked) |
 | 「该账户为管理员账户——请使用管理员登录。」 | `403 staff_account` | 游戏绑定码对应的 Minecraft 账户属于工作人员（Admin 和 Owner），不能用于玩家控制台登录 | 在运维控制台登录 |
-| 「该管理员账户已设置 Passkey，请使用 Passkey 登录。」 | `403 staff_passkey` | 已设置通行密钥的工作人员账户不能使用邮箱验证码登录 | 使用通行密钥登录；密钥丢失时，见[用户详情](/guide/administration#user-details)中的「解绑通行密钥」 |
+| 「该管理员账户已设置 Passkey，请使用 Passkey 登录。」 | `403 staff_passkey` | 已设置 Passkey 的工作人员账户不能使用邮箱验证码登录 | 使用 Passkey 登录；Passkey 丢失时，见[用户详情](/guide/administration#user-details)中的「解绑 Passkey」 |
 | 「登录服务当前不可用。」 | `503 auth_unavailable` | PostgreSQL 不可达 | 见[数据库不可用](#database-unavailable) |
 | 「等待游戏内批准…」一直不结束 | — | 管理员登录需要一位在游戏内在线的管理员批准 | 见[管理员登录等待批准](#operator-sign-in) |
 
