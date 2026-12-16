@@ -1786,7 +1786,7 @@ One mail relay delivers sign-in codes, email verification and identity confirmat
 
 **Resolution**
 
-1. On the **Mail delivery** card, enter the relay and select **Check and save**. Felis delivers one self-test message to the sender address and saves only once the relay has accepted it. The sender must be a plain address without a display name. The relay password is kept in the Secret `felis-smtp`; to change it, enter it again on the card.
+1. On the **Mail delivery** card, enter the relay and select **Check and save**. Felis sends a test message to the sender address and saves only once the relay has accepted it. The sender must be a plain address without a display name. The relay password is kept in the Secret `felis-smtp`; to change it, enter it again on the card.
 2. For a relay without STARTTLS reached over a trusted network, turn off **Require an encrypted connection** on the card.
 3. For alert mail, verify the Owner's email address under **Account → Email Verification**.
 

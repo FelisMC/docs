@@ -118,7 +118,7 @@ To configure the relay in the panel:
 1. Open **Platform settings → Notifications and retention** → **Mail delivery**.
 2. Enter the **Server host**, **Port**, **Sender address**, **User name**, **Password** and **Hourly mail cap**, and review **Require an encrypted connection**.
 3. Optionally select **Send test message**, which sends one message through the relay as typed to the Owner's verified address (or to the sender address when there is none).
-4. Select **Check and save**. Felis first delivers one self-test message to the sender address and saves only once the relay has accepted it; the check cannot be skipped.
+4. Select **Check and save**. Felis first sends a test message to the sender address and saves only once the relay has accepted it; the check cannot be skipped.
 
 | Setting | Rules |
 | --- | --- |
