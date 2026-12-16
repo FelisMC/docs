@@ -115,7 +115,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 - **路由**：不存在的路径返回 `404 not_found`；路径存在但方法不匹配时返回 `405 method_not_allowed`，并附带 `Allow` 响应头。
 - **跨站写入**：浏览器从其他站点发起的 POST、PUT、PATCH、DELETE 请求在认证之前返回 `403 cross_site`。判定依据是 `Sec-Fetch-Site` 为 `same-site` 或 `cross-site`，或 `Origin` 的主机与请求主机不同。不发送这两个头的调用方（如插件和脚本）不受影响。
 - **请求体**：JSON 请求体超过 1 MiB 时返回 `413 too_large`；需要 JSON 请求体的操作收到其他 `Content-Type` 时返回 `415 unsupported_media_type`。请求体必须持续到达：30 秒后平均速度低于 16 KiB/s 时，连接会被关闭。
-- **事件流**：控制台和构建日志使用 Server-Sent Events，每行附带 `id:`（Unix 秒）。客户端在一小时内携带 `Last-Event-ID` 重连时，从该秒继续发送。服务端每分钟重新检查调用方，会话或权限失效时以 `event: revoked` 结束事件流。事件流在 30 分钟后或服务端关闭时断开，客户端随后重连即可。
+- **事件流**：控制台和构建日志使用 Server-Sent Events，每行附带 `id:`（该行的日志时间，Unix 纳秒）。客户端在一小时内携带 `Last-Event-ID` 重连时，从该行之后继续发送。服务端每分钟重新检查调用方，会话或权限失效时以 `event: revoked` 结束事件流。事件流在 30 分钟后或服务端关闭时断开，客户端随后重连即可。
 
 ## 接口分组 {#endpoints}
 

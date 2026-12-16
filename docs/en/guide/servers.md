@@ -529,7 +529,7 @@ A server owner can give up a server; Admins can also delete it:
 1. On the server's **Settings** tab, select **Give up** or **Delete** in the **Danger zone**.
 2. Type the server's name and confirm.
 
-The server then stops and is processed at the next reclaim run; until then it stays stopped and cannot be started. Archives are kept for 90 days by default and are listed on the panel's **Archives** page, where they can be restored into another server or deleted permanently; see [Archives of removed servers](/en/operations/backup#archives). Before the run, select **Cancel request** on the console to withdraw it; a deletion requested by an Admin can be cancelled only by an Admin. A server that was given up counts toward the account's quota until it has been processed.
+The server then stops and is processed at the next reclaim run; until then it stays stopped and cannot be started. Archives are kept for 90 days by default and are listed on the panel's **Archives** page, where they can be restored into another server or deleted permanently; see [Archives of removed servers](/en/operations/backup#archives). Before the run, select **Cancel request** on the console or the **Settings** page to withdraw it; a deletion requested by an Admin can be cancelled only by an Admin. A server that was given up counts toward the account's quota until it has been processed.
 
 With world cleanup enabled, worlds nobody has played for more than 15 days are backed up and then deleted. See [World cleanup](/en/operations/backup#world-cleanup).
 

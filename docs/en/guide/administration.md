@@ -48,7 +48,7 @@ The Owner manages platform accounts under **Platform → Users**. The list can b
 
 ### Creating a user {#create-user}
 
-1. Select **Create User** and enter a username.
+1. Select **Create User**, enter a username and optionally an email address. An email address entered by an administrator must be verified by the user on the Account page after signing in; until then it cannot be used for email-code sign-in or notifications, and the user list and details page mark it **Unverified**.
 2. On the new user's details page, under **Linked Minecraft Accounts**, select **Link Account**, choose the **Auth Source** (Mojang or third-party Yggdrasil) and enter the game identity.
 3. The user runs `/link` in game for a bind code and signs in to the player console. Once they bind an email address or register a passkey, they can also sign in with an email code or a passkey.
 
@@ -294,13 +294,13 @@ The Owner browses every record under **Platform → Audit log**, newest first. E
 | --- | --- |
 | Actor | Contains the text entered, ignoring case |
 | Action | Matches by prefix; for example, `server.` matches every server action |
-| Server | Must match the server name exactly |
+| Target | Must match the target's name exactly; a target can be a server, a node, a mail host and so on |
 | From (inclusive), Until (exclusive) | Read in the browser's time zone; the end time must be later than the start time |
-| Keyword | Ignores case; matches the text of the actor, action, server and action parameters |
+| Keyword | Ignores case; matches the text of the actor, action, target and action parameters |
 
-The list shows the time (in the browser's time zone), the actor, the action and the server; on narrow screens, each record appears as a card. Select a record to open its details, which show every field: the record number, source, actor and the actor's account ID, request ID, client address, User-Agent, and the action's parameters, formatted. Paired parameters `xxx_from` and `xxx_to` (for example `image_from` and `image_to` when an image is changed) are listed above the details as “xxx: old value → new value”. The `fields` of a server settings change are shown as **Fields changed**, naming the settings that the edit changed.
+The list shows the time (in the browser's time zone), the actor, the action and the target; on narrow screens, each record appears as a card. Select a record to open its details, which show every field: the record number, source, actor and the actor's account ID, request ID, client address, User-Agent, and the action's parameters, formatted. Paired parameters `xxx_from` and `xxx_to` (for example `image_from` and `image_to` when an image is changed) are listed above the details as “xxx: old value → new value”. The `fields` of a server settings change are shown as **Fields changed**, naming the settings that the edit changed.
 
-Admins cannot open the audit log page. Exporting is described below. The Owner's dashboard also shows a **Recent actions** card, which lists the time, actor, action and server of the latest 10 records. Select **View all** to open the audit log page.
+Admins cannot open the audit log page. Exporting is described below. The Owner's dashboard also shows a **Recent actions** card, which lists the time, actor, action and target of the latest 10 changes; viewing records such as opening a console or reading build logs are left out. Select **View all** to open the audit log page.
 
 ### Export and retention {#audit-export}
 
