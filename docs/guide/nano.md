@@ -92,7 +92,7 @@ Felis-nano 不包含服务器管理、大厅与登录空间、备份、镜像构
 
 | 变量 | 说明 |
 | --- | --- |
-| `FELIS_TAG` | 镜像 `ghcr.io/felismc/felis` 的标签。`latest` 为最新的发布版，`dev` 为开发版通道。生产环境应固定为具体的版本标签或摘要。 |
+| `FELIS_TAG` | 镜像 `ghcr.io/felismc/felis` 的标签。`latest` 为最新的发布版，`dev` 为开发版通道。生产环境应固定为具体的版本标签，也可写成 `标签@sha256:<摘要>` 的形式。 |
 | `FELIS_DB_PASSWORD` | PostgreSQL 中 `felis` 角色的密码，同时写入 `felis.toml` 的数据库地址。 |
 | `FELIS_SERVICE_TOKEN` | 代理插件调用内部接口所用的令牌，与插件配置中的 `service-token` 相同。未设置时，`/link`、`/felis web` 等命令的调用被拒绝。 |
 | `FELIS_FACTOR_KEY` | 加密账户验证因素的密钥，至少 32 个字符。设置后不应更改。 |

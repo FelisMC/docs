@@ -92,7 +92,7 @@ The container runs as UID 65532 and mounts `felis.toml` and the `certs/` directo
 
 | Variable | Description |
 | --- | --- |
-| `FELIS_TAG` | Tag of the image `ghcr.io/felismc/felis`. `latest` is the newest release and `dev` the development channel. Production deployments should pin a specific version tag or digest. |
+| `FELIS_TAG` | Tag of the image `ghcr.io/felismc/felis`. `latest` is the newest release and `dev` the development channel. Production deployments should pin a specific version tag, optionally written as `tag@sha256:<digest>`. |
 | `FELIS_DB_PASSWORD` | Password of the `felis` role in PostgreSQL, also written into the database URL in `felis.toml`. |
 | `FELIS_SERVICE_TOKEN` | Token the proxy plugin uses for the internal API; the same as `service-token` in the plugin settings. When unset, calls from commands such as `/link` and `/felis web` are refused. |
 | `FELIS_FACTOR_KEY` | Key that encrypts account verification factors, at least 32 characters. Do not change it once set. |
