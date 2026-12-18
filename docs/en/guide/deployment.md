@@ -43,7 +43,7 @@ Only development snapshots exist at present, so pass `--dev` explicitly.
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
    ```
 
-3. Wait for the installation to finish. The installer installs k3s, configures the firewall, installs Helm, deploys Felis with Helm and waits for felis-api to become ready.
+3. Wait for the installation to finish. The installer checks the ports, installs Helm, configures the firewall, installs k3s, deploys Felis with Helm and waits for felis-api to become ready. For hosts that already have k3s, Helm or similar software, see [Hosts with existing software](#existing-software).
 4. The installer ends by printing a one-time setup link. Open it in a browser and complete the [web setup](#setup-wizard).
 
 The install command can be run again. A rerun converges the cluster on the target version with `helm upgrade --install`, keeping the generated secrets, the data volumes and the Helm values set earlier; settings saved in the web setup and the panel are unaffected. For upgrades, see [Upgrade](/en/operations/upgrade#update).
@@ -82,6 +82,21 @@ The installation deploys these components on the host:
 - When firewalld is active, rules that open panel port 30443/tcp and game port 25565/tcp.
 
 Before it finishes, the installer runs the build tools copy, the database backup and the version check once, so the Java runtimes the servers need are available without waiting for the nightly runs. The administrator kubeconfig `/etc/rancher/k3s/k3s.yaml` is readable by root only; use `sudo k3s kubectl` to reach the cluster. For the role and data location of each component, see [Operations overview](/en/operations/#components).
+
+### Hosts with existing software {#existing-software}
+
+When the host already has related software, the installer handles it as follows:
+
+| Already on the host | What the installer does |
+| --- | --- |
+| A k3s server (`k3s.service`) | A controller install uses that k3s, keeps its startup flags, environment and enabled components (such as Traefik and ServiceLB), and deploys Felis into it. A stopped k3s is started first; a missing k3s binary is downloaded again at the pinned version. For updates, see [Updating k3s](/en/operations/upgrade#k3s). A `--worker` install stops, since a worker needs a host of its own. |
+| A k3s worker (`k3s-agent.service`) | A controller install stops; remove the worker first with `sudo /usr/local/bin/k3s-agent-uninstall.sh`. |
+| Helm | Helm 3.14 or newer, including Helm 4, is used as it is. An older Helm stops the installer before it changes the host; update Helm, or remove it so the installer installs its pinned version. |
+| A program listening on 30443/tcp or 25565/tcp | A first install stops and names the program and its process ID. Felis serves these ports through a NodePort and a hostPort, which do not listen on the host and would take over the connections sent to them. Reruns after Felis is installed skip this check. |
+| `/etc/rancher/k3s/registries.yaml` with other mirrors | The file stays as it is, and the installer asks you to add a `registry.felis.svc:5000` entry and restart k3s; until then, game servers cannot start. |
+| Docker | Runs alongside Felis. Docker networks must lie outside the k3s ranges; see [Firewall and network ranges](/en/guide/requirements#firewall). |
+
+When k3s cannot start, for example because `/etc/rancher/k3s/config.yaml` is invalid, the installer stops once the wait for the node times out and prints the last fatal error in the k3s log.
 
 ## Web setup {#setup-wizard}
 

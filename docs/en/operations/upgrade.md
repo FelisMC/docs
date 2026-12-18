@@ -96,6 +96,8 @@ The installer of each Felis version pins one k3s version. When the install comma
 | Older than the pinned version by more than one minor version | Leaves it as it is and prints a warning. Kubernetes moves up one minor version at a time; follow the [k3s documentation](https://docs.k3s.io/upgrades/manual) one minor version at a time, then run the install command again. |
 | The pinned version or newer | Leaves it as it is. |
 
+An update replaces only the k3s binary and restarts the k3s service; the service keeps its startup flags and environment.
+
 Once the controller is updated, the installer lists the workers whose k3s version differs from the controller's and prints the command that updates them. Run it on each worker; for development snapshots, the command is:
 
 ```bash

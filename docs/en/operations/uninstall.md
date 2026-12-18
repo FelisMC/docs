@@ -29,9 +29,9 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 
 | Option | Description |
 | --- | --- |
-| `--purge` | Deletes Felis's namespaces (`felis`, `minecraft`, `felis-build`) with every data volume in them (the database, database bundles, the image registry, uploads, worlds and world archives), the MinecraftServer CRD, and `/var/lib/felis`, including the volume directories an earlier uninstall moved there. When the cluster runs nothing else, k3s is removed as well |
+| `--purge` | Deletes Felis's namespaces (`felis`, `minecraft`, `felis-build`) with every data volume in them (the database, database bundles, the image registry, uploads, worlds and world archives), the MinecraftServer CRD, and `/var/lib/felis`, including the volume directories an earlier uninstall moved there. When k3s holds only Felis, k3s is removed as well, as described below |
 | `--keep-k3s` | Keeps k3s. This is the default without `--purge`; together with `--purge`, it deletes all of Felis's data and keeps k3s |
-| `--remove-k3s` | Runs k3s's own uninstaller, which deletes k3s and every workload in it. Without `--purge`, the volume directories are moved to `/var/lib/felis/retained/` first |
+| `--remove-k3s` | Runs k3s's own uninstaller, which deletes k3s and every workload in it; when k3s also holds anything besides Felis, the script lists it before asking for confirmation. Without `--purge`, the volume directories are moved to `/var/lib/felis/retained/` first |
 | `--no-backup` | Takes no database bundle before the uninstall |
 | `--yes` | Does not ask for confirmation |
 
@@ -49,9 +49,15 @@ Every kind of uninstall removes:
 - the k3s node configuration the installer wrote (`10-felis-*.yaml` in `/etc/rancher/k3s/config.yaml.d/`);
 - the panel port 30443/tcp and the game port 25565/tcp the installer opened in firewalld; k3s's ports, the cluster ranges and the rules `felis node allow-peer` added go only when k3s goes too.
 
-With `--purge` and neither `--keep-k3s` nor `--remove-k3s`, the script decides from the cluster's contents: when the cluster holds nothing but k3s's own namespaces and Felis's namespaces, it removes k3s; when the cluster runs other workloads, k3s stays, and the script deletes Felis's namespaces and CRD, removes the `/etc/rancher/k3s/registries.yaml` the installer wrote and restarts k3s.
+With `--purge` and neither `--keep-k3s` nor `--remove-k3s`, the script decides from the cluster's contents. When k3s holds only Felis, it removes k3s. When k3s holds any of the following, the script lists it and keeps k3s:
 
-When k3s does not answer, the script cannot uninstall the Helm release; it stops and asks you to start k3s (`systemctl start k3s`) or pass `--remove-k3s`. When the cluster has the Helm release `felis` and the host has no `helm` command, the script stops and asks you to install Helm 3.14 or newer first.
+- namespaces other than those of k3s and Felis;
+- objects a user created in the namespace `default`;
+- Helm releases other than `felis`.
+
+When k3s stays, the script deletes Felis's namespaces and CRD. When `/etc/rancher/k3s/registries.yaml` holds only the mirror the installer wrote, the script deletes the file and restarts k3s; when the file also holds other mirrors, it stays as it is, and the script asks you to remove its `registry.felis.svc:5000` entry by hand.
+
+When the k3s service is stopped, the script starts k3s and waits up to two minutes. When k3s still does not answer, the script stops k3s again, prints the last fatal error in the k3s log, and asks you to repair k3s or pass `--remove-k3s`. When the cluster has the Helm release `felis` and the host has no `helm` command, the script stops and asks you to install Helm 3.14 or newer first.
 
 ::: danger
 `--purge` deletes the database, the database bundles, every world and every world archive, irreversibly. Before running it, make sure the data you need has been copied off the host as described in [Saving data before an uninstall](#before-uninstall).
@@ -64,7 +70,7 @@ When k3s does not answer, the script cannot uninstall the Helm release; it stops
 | Felis's namespaces, Secrets and server definitions | Kept in the cluster | Deleted with k3s | Deleted |
 | Data volumes (the database, database bundles, the image registry, uploads, worlds and world archives) | Kept in the cluster with the `Retain` reclaim policy | Once every pod has stopped, the volume directory `/var/lib/rancher/k3s/storage` is moved as a whole to `/var/lib/felis/retained/k3s-storage-<time>/` | Deleted |
 | The database bundle taken before the uninstall | Written to the volume `felis-backups` | Written to the volume `felis-backups`, and moved with the volume directory | Not taken |
-| k3s | Kept | Removed | Removed when the cluster runs nothing else |
+| k3s | Kept | Removed | Removed when k3s holds only Felis |
 | `/var/lib/felis` | Kept | Kept | Deleted |
 | Helm (`/usr/local/bin/helm`) | Kept | Kept | Kept |
 

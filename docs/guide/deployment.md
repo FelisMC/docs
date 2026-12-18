@@ -43,7 +43,7 @@ description: 在 Linux 主机上安装 Felis，完成网页初始化并创建首
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
    ```
 
-3. 等待安装完成。安装器依次安装 k3s、配置防火墙、安装 Helm、以 Helm 部署 Felis，并等待 felis-api 就绪。
+3. 等待安装完成。安装器依次检查端口、安装 Helm、配置防火墙、安装 k3s、以 Helm 部署 Felis，并等待 felis-api 就绪。主机上已有 k3s、Helm 等软件时的处理见[已有软件的主机](#existing-software)。
 4. 安装器最后输出一次性设置链接。在浏览器中打开该链接，完成[网页初始化](#setup-wizard)。
 
 安装命令可以重复执行。重复执行以 `helm upgrade --install` 将集群收敛到目标版本，已生成的密钥、数据卷与此前设置的 Helm 参数继续沿用；网页初始化与面板中保存的设置不受影响。升级流程见[升级](/operations/upgrade#update)。
@@ -82,6 +82,21 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.s
 - firewalld 已启用时，放行面板端口 30443/tcp 与游戏端口 25565/tcp。
 
 安装结束前，安装器立即运行一次构建工具同步、数据库备份与版本检查，服务器所需的 Java 运行时因此无需等到夜间任务即可使用。管理员 kubeconfig `/etc/rancher/k3s/k3s.yaml` 仅 root 可读，使用 `sudo k3s kubectl` 访问集群。各组件的作用与数据位置见[运维概览](/operations/#components)。
+
+### 已有软件的主机 {#existing-software}
+
+主机上已有相关软件时，安装器按下表处理：
+
+| 主机上已有 | 安装器的处理 |
+| --- | --- |
+| k3s 服务器（`k3s.service`） | 安装控制节点时沿用该 k3s，保留其启动参数、环境变量与已启用的组件（例如 Traefik、ServiceLB），并将 Felis 部署在其中。k3s 已停止时先启动它；k3s 程序文件缺失时重新下载固定版本。升级规则见[升级 k3s](/operations/upgrade#k3s)。以 `--worker` 安装时停止，工作节点须使用另一台主机。 |
+| k3s 工作节点（`k3s-agent.service`） | 安装控制节点时停止，须先运行 `sudo /usr/local/bin/k3s-agent-uninstall.sh` 移除。 |
+| Helm | 3.14 或更高版本（包括 Helm 4）直接使用。更早的版本使安装器在改动主机之前停止，须升级 Helm，或删除它以便安装器安装内置版本。 |
+| 监听 30443/tcp 或 25565/tcp 的程序 | 首次安装时停止，并给出该程序的名称与进程号。Felis 通过 NodePort 与 hostPort 提供这两个端口，它们不在主机上监听，会接管发往这两个端口的连接。已安装 Felis 后重复执行安装命令时不再检查。 |
+| 含其他镜像源的 `/etc/rancher/k3s/registries.yaml` | 保持该文件不变，并提示加入 `registry.felis.svc:5000` 一项后重启 k3s；加入之前，游戏服务器无法启动。 |
+| Docker | 与 Felis 共存。Docker 网络须位于 k3s 网段之外，见[防火墙与网段](/guide/requirements#firewall)。 |
+
+k3s 无法启动时，例如 `/etc/rancher/k3s/config.yaml` 有误，安装器在等待节点就绪超时后停止，并打印 k3s 日志中最近一条致命错误。
 
 ## 网页初始化 {#setup-wizard}
 

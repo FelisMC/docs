@@ -96,6 +96,8 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
 | 早于固定版本，且相差超过一个小版本 | 保持现有版本并打印警告。Kubernetes 只支持逐个小版本升级，须按 [k3s 文档](https://docs.k3s.io/upgrades/manual)逐个小版本升级，再重新运行安装命令。 |
 | 等于或晚于固定版本 | 保持现有版本。 |
 
+升级时，安装器只替换 k3s 程序文件并重启 k3s 服务，服务的启动参数与环境变量保持不变。
+
 主控升级完成后，安装器列出 k3s 版本与主控不同的工作节点，并打印升级命令。在每个工作节点上运行该命令，开发快照的命令如下：
 
 ```bash

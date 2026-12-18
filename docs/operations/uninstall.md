@@ -29,9 +29,9 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 
 | 选项 | 说明 |
 | --- | --- |
-| `--purge` | 删除 Felis 的命名空间（`felis`、`minecraft`、`felis-build`）及其中全部数据卷（数据库、数据库备份包、镜像仓库、上传文件、世界与世界归档）、MinecraftServer CRD，以及 `/var/lib/felis`（包括之前卸载时移出的卷目录）。集群中没有其他工作负载时同时卸载 k3s |
+| `--purge` | 删除 Felis 的命名空间（`felis`、`minecraft`、`felis-build`）及其中全部数据卷（数据库、数据库备份包、镜像仓库、上传文件、世界与世界归档）、MinecraftServer CRD，以及 `/var/lib/felis`（包括之前卸载时移出的卷目录）。k3s 中只有 Felis 时同时卸载 k3s，见下文 |
 | `--keep-k3s` | 保留 k3s。不带 `--purge` 时这是默认行为；与 `--purge` 一起使用时，删除 Felis 的全部数据并保留 k3s |
-| `--remove-k3s` | 运行 k3s 自带的卸载程序，删除 k3s 及其中的全部工作负载。不带 `--purge` 时，数据卷目录先移至 `/var/lib/felis/retained/` |
+| `--remove-k3s` | 运行 k3s 自带的卸载程序，删除 k3s 及其中的全部工作负载；k3s 中还有 Felis 以外的内容时，确认前逐项列出。不带 `--purge` 时，数据卷目录先移至 `/var/lib/felis/retained/` |
 | `--no-backup` | 卸载前不创建数据库备份包 |
 | `--yes` | 不要求确认 |
 
@@ -49,9 +49,15 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 - 安装器写入的 k3s 节点配置（`/etc/rancher/k3s/config.yaml.d/` 中的 `10-felis-*.yaml`）；
 - 安装器在 firewalld 中开放的面板端口 30443/tcp 与游戏端口 25565/tcp；k3s 的端口、集群网段与 `felis node allow-peer` 添加的规则只在卸载 k3s 时移除。
 
-带 `--purge` 而不指定 `--keep-k3s` 或 `--remove-k3s` 时，脚本按集群内容决定是否卸载 k3s：集群中除 k3s 自身的命名空间外只有 Felis 的命名空间时，卸载 k3s；还运行其他工作负载时，保留 k3s，删除 Felis 的命名空间与 CRD，并移除安装器写入的 `/etc/rancher/k3s/registries.yaml` 后重启 k3s。
+带 `--purge` 而不指定 `--keep-k3s` 或 `--remove-k3s` 时，脚本按集群内容决定是否卸载 k3s。k3s 中只有 Felis 时，卸载 k3s。出现以下任一内容时，脚本列出这些内容并保留 k3s：
 
-k3s 无法响应时，脚本无法卸载 Helm 发布，会停止并提示启动 k3s（`systemctl start k3s`）或指定 `--remove-k3s`。集群中存在 Helm 发布 `felis` 而主机上没有 `helm` 命令时，脚本停止并提示先安装 Helm 3.14 或更高版本。
+- k3s 与 Felis 以外的命名空间；
+- 命名空间 `default` 中由用户创建的对象；
+- `felis` 以外的 Helm 发布。
+
+保留 k3s 时，脚本删除 Felis 的命名空间与 CRD。`/etc/rancher/k3s/registries.yaml` 只含安装器写入的镜像源时，脚本删除该文件并重启 k3s；该文件还含其他镜像源时保持不变，脚本提示手动删除其中 `registry.felis.svc:5000` 一项。
+
+k3s 服务已停止时，脚本先启动 k3s，并最多等待两分钟。k3s 仍无法响应时，脚本重新停止 k3s，打印 k3s 日志中最近一条致命错误，并提示修复 k3s 或指定 `--remove-k3s`。集群中存在 Helm 发布 `felis` 而主机上没有 `helm` 命令时，脚本停止并提示先安装 Helm 3.14 或更高版本。
 
 ::: danger 危险
 `--purge` 删除数据库、数据库备份包、所有世界和世界归档，无法恢复。执行前确认已按[卸载前保存数据](#before-uninstall)将需要的数据复制到主机之外。
@@ -64,7 +70,7 @@ k3s 无法响应时，脚本无法卸载 Helm 发布，会停止并提示启动 
 | Felis 的命名空间、Secret 与服务器配置 | 保留在集群中 | 随 k3s 删除 | 删除 |
 | 数据卷（数据库、数据库备份包、镜像仓库、上传文件、世界与世界归档） | 保留在集群中，回收策略为 `Retain` | 停止全部 Pod 后，卷目录 `/var/lib/rancher/k3s/storage` 整体移至 `/var/lib/felis/retained/k3s-storage-<时间>/` | 删除 |
 | 卸载前的数据库备份包 | 写入卷 `felis-backups` | 写入卷 `felis-backups`，随卷目录移动 | 不创建 |
-| k3s | 保留 | 卸载 | 集群中没有其他工作负载时卸载 |
+| k3s | 保留 | 卸载 | k3s 中只有 Felis 时卸载 |
 | `/var/lib/felis` | 保留 | 保留 | 删除 |
 | Helm（`/usr/local/bin/helm`） | 保留 | 保留 | 保留 |
 
