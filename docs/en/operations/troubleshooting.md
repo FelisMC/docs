@@ -1818,7 +1818,8 @@ The **Server Files** page is available to the server's owner and administrators 
 | `502` | `download_failed` | The remote download failed, timed out or returned an unsuccessful status. | Check the source is available, then retry. |
 | `507` | `upload_staging_full` | Staging the upload would leave felis-api's staging filesystem under 10% free. | Free space on the uploads volume. |
 | `507` | `volume_full` | The world volume is full. The old file is unchanged. | Delete files the server no longer needs, or grow the volume. |
-| `504` | `files_timeout` | felis-api stopped waiting after 90 seconds. | The Job may still finish (below). |
+| `504` | `files_timeout` | felis-api stopped waiting after 90 seconds. | A Job that had started may still finish (below). |
+| `503` | `files_no_room` | The server's node has no memory or CPU left to run the file Job; the operation did not run. | Retry once a backup or another file operation has finished; if it persists, lower the memory or CPU of servers on that node. |
 | `503` | `files_unavailable` | felis-api runs without the file Job runner, or without upload staging. | Check felis-api's startup log. |
 | `404` | `upload_not_found` | A large upload's session is gone: cancelled, finished, idle for 6 hours, or felis-api restarted. | Upload the file again. |
 | `429` | `too_many_uploads` | The account already has 4 large uploads in progress. | Finish or cancel one. |
@@ -1840,7 +1841,7 @@ A finished Job and its log are kept for two minutes; a large upload or extractio
 
 **Resolution**
 
-Act on the code in the table. After `files_timeout`, the Job runs on to its own two-minute deadline and may still apply the change; it holds the world until it ends. Select **Refresh** once the Job is gone to see whether the change landed. Large uploads and extractions run up to 2 hours in the background and continue when the page is closed; a failure there shows the code above, or `job_failed` with the Job's condition (`DeadlineExceeded` after 2 hours).
+Act on the code in the table. After `files_timeout`, a change whose Job had not started is cancelled; a Job that had started runs on to its own two-minute deadline and may still apply the change, holding the world until it ends. Select **Refresh** once the Job is gone to see whether the change landed. Large uploads and extractions run up to 2 hours in the background and continue when the page is closed; a failure there shows the code above, or `job_failed` with the Job's condition (`DeadlineExceeded` after 2 hours).
 
 ### A scheduled task is skipped, missed or failed {#schedule-errors}
 

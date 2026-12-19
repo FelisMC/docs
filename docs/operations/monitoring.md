@@ -60,6 +60,7 @@ checks run as the felis-watchdog CronJob runs them (config /etc/felis/felis.toml
 | 登录空间应运行而未处于 `Running` | 10 分钟 | 严重 |
 | 其他系统服务器（大厅）应运行而未处于 `Running` | 10 分钟 | 警告 |
 | 用户服务器处于 `Failed` | 5 分钟 | 警告 |
+| 运行中的服务器没有近期成功的磁盘用量扫描，其磁盘配额暂不生效（例如所在节点暂无资源运行扫描；见[磁盘用量与配额](/guide/servers#disk-quota)） | 15 分钟 | 警告 |
 | 最近 24 小时内有备份、恢复或世界清理任务失败 | 立即，仅一次 | 警告 |
 | 世界清理 CronJob 超过 26 小时没有成功运行 | 立即 | 警告 |
 | 节点 `NotReady`，或 kubelet 报告磁盘、内存或 PID 压力 | 5 分钟（压力为 2 分钟） | 严重 |

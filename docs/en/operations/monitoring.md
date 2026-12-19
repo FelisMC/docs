@@ -60,6 +60,7 @@ The watchdog runs from the CronJob `felis-watchdog`, every 5 minutes by default;
 | The login space should run and is not `Running` | 10 min | Critical |
 | Another system server (the lobby) should run and is not `Running` | 10 min | Warning |
 | A user server is in `Failed` | 5 min | Warning |
+| A running server has no recent successful disk usage scan, so its disk quota is not enforced (for example because its node has no room to run a scan; see [Disk usage and quota](/en/guide/servers#disk-quota)) | 15 min | Warning |
 | A backup, restore or world cleanup job failed in the last 24 hours | At once, once | Warning |
 | The world cleanup CronJob last succeeded more than 26 hours ago | At once | Warning |
 | A node is `NotReady`, or the kubelet reports disk, memory or PID pressure | 5 min (pressure: 2 min) | Critical |

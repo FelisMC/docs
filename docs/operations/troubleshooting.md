@@ -1529,7 +1529,8 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=offsite --tail=100
 | `502` | `download_failed` | 远程下载失败、超时或返回非成功状态。 | 检查源地址可用性后重试。 |
 | `507` | `upload_staging_full` | 暂存该上传会使 felis-api 的暂存文件系统剩余空间低于 10%。 | 释放上传卷的空间。 |
 | `507` | `volume_full` | 世界卷已满，原文件保持不变。 | 删除服务器不再需要的文件，或扩容存储卷。 |
-| `504` | `files_timeout` | felis-api 等待 90 秒后停止等待。 | Job 可能仍会完成（见下文）。 |
+| `504` | `files_timeout` | felis-api 等待 90 秒后停止等待。 | 已开始运行的 Job 可能仍会完成（见下文）。 |
+| `503` | `files_no_room` | 服务器所在节点暂无内存或 CPU 运行文件 Job，操作未执行。 | 等备份或其他文件操作结束后重试；持续出现时降低该节点上服务器的内存或 CPU 配置。 |
 | `503` | `files_unavailable` | felis-api 未配置文件 Job 执行器或上传暂存。 | 检查 felis-api 的启动日志。 |
 | `404` | `upload_not_found` | 大文件上传会话已不存在：已取消、已完成、闲置 6 小时，或 felis-api 已重启。 | 重新上传该文件。 |
 | `429` | `too_many_uploads` | 该账户已有 4 个大文件上传正在进行。 | 完成或取消其中一个。 |
@@ -1551,7 +1552,7 @@ sudo k3s kubectl -n minecraft logs job/<job>
 
 **解决**
 
-按表中的错误码处理。出现 `files_timeout` 后，Job 会继续运行到自身两分钟的期限，修改仍可能完成，并在结束前一直占用世界。Job 消失后选择「刷新」，确认修改是否已生效。大文件上传和解压在后台运行，最长 2 小时，关闭页面后仍会继续；失败时显示上表中的错误码，或显示 `job_failed` 及 Job 的状态（超过 2 小时为 `DeadlineExceeded`）。
+按表中的错误码处理。出现 `files_timeout` 时，尚未开始运行的修改会被取消；已开始运行的 Job 会继续运行到自身两分钟的期限，修改仍可能完成，并在结束前一直占用世界。Job 消失后选择「刷新」，确认修改是否已生效。大文件上传和解压在后台运行，最长 2 小时，关闭页面后仍会继续；失败时显示上表中的错误码，或显示 `job_failed` 及 Job 的状态（超过 2 小时为 `DeadlineExceeded`）。
 
 ### 计划任务被跳过、错过或失败 {#schedule-errors}
 
