@@ -25,7 +25,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=update-check --tai
 | 组件 | 升级时的处理 |
 | --- | --- |
 | felis-api、felis-operator、游戏代理、登录空间、大厅、PostgreSQL、镜像仓库、cloudflared | 使用目标版本 chart 按摘要固定的镜像。PostgreSQL 更换大版本时见[PostgreSQL 大版本](#postgresql-major)。 |
-| 服务器使用的 Java 运行时、kaniko 与 Trivy | 由 CronJob `felis-build-tools` 每天复制到集群内镜像仓库，安装器在安装结束前另外运行一次。kaniko 与 Trivy 仅在启用「自定义容器镜像」时复制，开启该功能时立即复制一次。 |
+| 服务器使用的 Java 运行时、kaniko 与 Trivy | 由 CronJob `felis-build-tools` 每天复制到集群内镜像仓库，安装器在安装结束前另外运行一次。kaniko 与 Trivy 仅在启用[自定义容器镜像](/guide/administration#runtime-mode)时复制，开启该功能时立即复制一次。 |
 | k3s | 升级到安装器固定的版本，每次最多升一个小版本，见[升级 k3s](#k3s)。 |
 | Helm | 已安装时保持现有版本。Helm 须为 3.14 或更高版本，较旧时安装器停止并提示升级。 |
 

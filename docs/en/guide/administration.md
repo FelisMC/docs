@@ -180,13 +180,24 @@ Under **Platform → Platform settings**, the Owner manages platform-wide settin
 
 | Tab | Cards |
 | --- | --- |
-| Player entry | Player entry policy (see [Player entry policy](/en/guide/players#entry-policy)), Startup and wake policy, Default interface language |
+| General | Runtime mode and optional components, Default interface language, Branding (Panel name, Logo, Sign-in background image, Sign-in notice, Show “Powered by Felis”; see [Branding](#branding)) |
+| Player entry | Player entry policy (see [Player entry policy](/en/guide/players#entry-policy)), Startup and wake policy |
 | Notifications and retention | Mail delivery, Monitoring heartbeat, Backup and audit retention |
-| Access and security | Access and domain, Upload storage, API keys, System server completion |
+| Access and security | Access and domain, Upload storage, Credential rotation, API keys, Game proxy, System server completion |
 | Distributed | Execution nodes, Failover (see [Multi-node deployment](/en/guide/distributed#node-operations)) |
-| Branding | Panel name, Logo, Sign-in background image, Sign-in notice, Show “Powered by Felis” (see [Branding](#branding)) |
 
 A setting is saved against the current revision; if someone changed the same setting in the meantime, the save is refused and you reload before editing again. Settings saved in the panel take precedence over the install-time settings. See [Panel settings precedence](/en/reference/configuration#panel-settings-precedence).
+
+### Runtime mode and optional components {#runtime-mode}
+
+Under **General → Runtime mode and optional components**, set the platform's runtime mode and optional components. Changes take effect immediately, and the ownership and quota records of existing servers are preserved.
+
+| Setting | Description |
+| --- | --- |
+| Runtime mode | **Team operations** suits a staff team running shared servers: there are no quotas or claiming, and regular players do not use the panel. **Community hosting** lets players sign in to the panel, create servers within their quota, claim servers and submit images for review. When switching, in-game mandatory account linking and member image submissions can be changed along with the mode. |
+| Dedicated lobby server | When on, a dedicated lobby hosts the player lobby and startup waits; when off, only the lightweight login space is used. It cannot be turned on when the lobby component was not deployed at installation. |
+| Custom container images | When on, whitelisted images, the [build pipeline](#build-pipeline) and [submission review](#submissions) are available. Turning it on copies kaniko and Trivy into the in-cluster registry at once, and builds started meanwhile begin once the images are ready. When off, servers already on custom images keep running, and their settings other than the image remain editable. |
+| Allow member submissions | When on, signed-in members can upload modpack build contexts, which are built after an administrator approves them. |
 
 ### Startup and wake policy {#wake-policy}
 
@@ -199,7 +210,7 @@ The running limit is an admission check, so concurrent requests can briefly exce
 
 ### Default interface language {#default-language}
 
-Under **Player entry → Default interface language**, choose the default interface language of the panel: **Follow browser language**, **简体中文** or **English**. The setting applies to new visitors and to users who have not chosen a language in the panel. A language a user selects in the panel takes precedence over the default.
+Under **General → Default interface language**, choose the default interface language of the panel: **Follow browser language**, **简体中文** or **English**. The setting applies to new visitors and to users who have not chosen a language in the panel. A language a user selects in the panel takes precedence over the default.
 
 With **Follow browser language**, the panel uses the language of the visitor's browser and shows English when that language is not supported. After saving, the setting takes effect the next time a visitor loads the panel. A visitor who saved a language in the browser earlier keeps that language; after the site's browser data is cleared, the default applies. Notification emails are always bilingual and are not affected by this setting.
 
@@ -264,7 +275,7 @@ On **Access and security → API keys**, the Owner decides whether users can cre
 
 ### Branding {#branding}
 
-On the **Branding** tab, set how the panel presents itself to visitors: its name, logo, sign-in background and notice, and the credit line. Saved settings apply the next time a visitor loads the panel.
+Under **General → Branding**, set how the panel presents itself to visitors: its name, logo, sign-in background and notice, and the credit line. Saved settings apply the next time a visitor loads the panel.
 
 | Setting | Description |
 | --- | --- |
