@@ -109,7 +109,7 @@ The setup wizard and the panel's access method change write these keys. When the
 | `username` | — | Authentication user. Empty means the relay needs no authentication. |
 | `password_ref` | — | Environment variable that holds the relay password, whose value comes from the Secret `felis-smtp`. |
 | `max_per_hour` | `120` | Install-wide cap on the mail the API sends per hour. Keep it at or below the relay's own limit. |
-| `require_tls` | On | Refuse a relay on a port other than 465 that does not offer STARTTLS. |
+| `require_tls` | On | Refuse a relay on a port other than 465 that does not offer STARTTLS, and a relay whose certificate does not verify. When off, the connection is still encrypted when the relay supports it, and a self-signed certificate is accepted. |
 
 A relay saved in the setup wizard or on **Platform settings → Notifications and retention → Mail delivery** takes precedence over `[smtp]`. See [Mail relay](/en/operations/monitoring#mail-relay).
 

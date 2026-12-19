@@ -124,7 +124,7 @@ To configure the relay in the panel:
 | --- | --- |
 | Port | 25, 465, 587 (STARTTLS, recommended) and 2525 only. felis-api reaches the relay from inside the cluster, and any other port is refused |
 | Sender address | A plain address without a display name. It must be a sending identity your mail provider has authorized, or the provider rejects the mail at delivery |
-| Require an encrypted connection | On by default. When on, a relay on a port other than 465 that does not offer STARTTLS is refused. Turn it off only for a server reached over a trusted internal network |
+| Require an encrypted connection | On by default. When on, a relay on a port other than 465 that does not offer STARTTLS is refused, and so is a relay whose certificate does not verify. When off, the connection is still encrypted when the relay supports it, and a self-signed certificate is accepted. Turn it off only for a server reached over a trusted internal network |
 | Hourly mail cap | The installation-wide mail budget; 0 means the default of 120, and up to a quarter of it may go out at once. Keep it at or below your mail provider's limit |
 | Password | Never sent back to the panel and never written to the audit log; the card shows only that one is saved, and an empty field keeps it unless the server, port or user name changes, which requires entering it again. The password is stored in the database, so it travels in the database bundles |
 

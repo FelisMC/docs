@@ -109,7 +109,7 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
 | `username` | — | 认证用户名。留空表示中继无需认证。 |
 | `password_ref` | — | 保存中继密码的环境变量名，其值来自 Secret `felis-smtp`。 |
 | `max_per_hour` | `120` | API 每小时发送邮件的全局上限，应不高于中继自身的限额。 |
-| `require_tls` | 开启 | 中继端口不是 465 且不提供 STARTTLS 时拒绝发送。 |
+| `require_tls` | 开启 | 中继端口不是 465 且不提供 STARTTLS 时，或中继证书无法验证时拒绝发送。关闭时仍在中继支持时加密连接，并接受自签名证书。 |
 
 在网页初始化或「平台设置 → 通知与保留 → 邮件服务」中保存的中继优先于 `[smtp]`。另见[邮件中继](/operations/monitoring#mail-relay)。
 

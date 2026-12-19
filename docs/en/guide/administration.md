@@ -213,7 +213,7 @@ Mail delivery sends sign-in codes, identity confirmations, alerts and [server ev
 | Sender address | Must be a sending identity your mail provider has authorized; otherwise the provider rejects mail at delivery. |
 | User name, Password | Credentials for the relay. Leave a saved password empty to keep it; enter it again when the server, port or user name changes. The user name and password are not sent over an unencrypted connection. |
 | Hourly mail cap | `0` uses the default cap of 120 messages per hour. Keep it at or below your provider's limit. |
-| Require an encrypted connection | When on, mail is refused if the server does not offer STARTTLS. Turn it off only for a server reached over a trusted internal network. |
+| Require an encrypted connection | When on, mail is refused unless the server offers an encrypted connection whose certificate verifies. When off, the connection is still encrypted when the server offers STARTTLS, and a self-signed certificate is accepted. Turn it off only for a server reached over a trusted internal network. |
 
 **Check and save** first sends a test message to the sender address and saves only once it has been sent. **Send test message** checks the configuration at any time. The saved settings override `[smtp]` in `felis.toml` and apply at once to the API, the watchdog, idle cleanup and break-glass sign-in, without a restart. **Revert to install-time settings** returns to the installation configuration; if none was configured then, sign-in codes cannot be mailed. For mail problems, see [Mail relay](/en/operations/monitoring#mail-relay).
 

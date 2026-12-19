@@ -1500,7 +1500,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=offsite --tail=100
 **解决**
 
 1. 在「邮件服务」卡片中填写中继，选择「检查并保存」。Felis 会先向发件地址发送一封测试邮件，中继接受后才保存。发件人须为不带显示名称的纯邮箱地址。中继密码保存在 Secret `felis-smtp` 中，修改时在卡片中重新输入。
-2. 通过可信网络访问且不支持 STARTTLS 的中继，在卡片上关闭「要求加密连接」。
+2. 通过可信网络访问、不支持 STARTTLS 或使用自签名证书的中继，在卡片上关闭「要求加密连接」。
 3. 如需接收告警邮件，在「账户 → 邮箱验证」中验证所有者的邮箱地址。
 
 登录限流和账户锁定见[登录问题](#sign-in-problems)。邮件中继、看门狗和心跳的说明见[邮件中继](/operations/monitoring#mail-relay)、[看门狗](/operations/monitoring#watchdog)和[心跳](/operations/monitoring#heartbeat)。
