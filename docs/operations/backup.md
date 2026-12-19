@@ -257,8 +257,9 @@ sudo k3s kubectl -n minecraft logs job/<the failed felis-reaper-… Job>
 | --- | --- |
 | `MANIFEST.json` | 版本、数据库架构版本、`pg_dump --version`、各成员的 sha256。 |
 | `db.dump` | `felis` 数据库的 `pg_dump --format=custom` 导出。 |
+| `k8s/minecraftservers.json`、`k8s/felis-factor-key` | 仅见于[异地副本](#offsite)同步生成的备份包：MinecraftServer 资源与 TOTP 密钥，供[重建](#rebuild)使用。 |
 
-按标签分别保留：`daily` 默认 14 份（可在[每日备份计划](#daily-schedule)中修改），`pre-migrate` 10 份，`pre-restore` 5 份；`manual` 备份包全部保留，直至在面板中删除。备份包不包含 Kubernetes Secret 与 MinecraftServer 资源。
+按标签分别保留：`daily` 默认 14 份（可在[每日备份计划](#daily-schedule)中修改），`pre-migrate` 10 份，`pre-restore` 5 份；`manual` 备份包全部保留，直至在面板中删除。其余备份包不包含 Kubernetes Secret 与 MinecraftServer 资源。
 
 ::: danger 危险
 备份包包含账户、会话与审计记录等全部数据库内容，复制到主机之外后应妥善保管。
@@ -432,7 +433,7 @@ Job 的 ServiceAccount 只能调整 felis-api 与 felis-operator 的副本数，
 
 1. 从存储桶取回数据库备份包。
 2. 将用户镜像推送回镜像仓库；使用本机上传卷时，将投稿上传内容放回该卷。
-3. 将 felis-api 与 felis-operator 缩容到 0，以备份包替换数据库，再恢复为 1 个副本；felis-api 启动时将数据库架构升级到当前版本，并创建登录空间与正式大厅。
+3. 将 felis-api 与 felis-operator 缩容到 0，以备份包替换数据库，并将备份包中原安装的 TOTP 密钥写入 Secret `felis-factor-key`，再恢复为 1 个副本；felis-api 启动时将数据库架构升级到当前版本，并创建登录空间与正式大厅。
 4. 按备份包中的记录重新创建用户服务器，全部处于停止状态。
 5. 取回世界归档，并将每台服务器恢复到其最新备份。
 6. 开启「完成后接管存储桶」时，使本安装成为存储桶的写入方。
@@ -442,6 +443,7 @@ Job 的 ServiceAccount 只能调整 felis-api 与 felis-operator 的副本数，
 ### 重建后的检查 {#rebuild-checks}
 
 - **域名**：新安装使用自己的地址。要继续使用原域名，将域名解析到新主机，并按[更换根域名](/operations/access#change-domain)修改。地址改变后，在原地址注册的 Passkey 无法使用，用户以邮箱验证码登录后重新添加。
+- **TOTP 动态口令**：任务日志提示备份包不含 TOTP 密钥时，原安装绑定的验证器应用无法继续使用。相关用户改用 Passkey 或邮箱验证码登录后，在「账户」页重新绑定；所有者没有其他登录方式时，在主机上执行 `sudo felis setup-link -new-link`，用新的设置链接重新绑定。
 - **Cloudflare Tunnel**：原主机通过 Tunnel 提供面板时，按[在面板中接入隧道](/operations/access#cloudflare-panel)重新连接。
 - **接管存储桶**：重建时未开启「完成后接管存储桶」、且新安装将永久替代原主机时，在「异地副本」卡片中选择「接管存储桶」，见[写入主机与接管](#take-over)。
 - **启动服务器**：服务器恢复后处于停止状态，确认世界完整后再启动。

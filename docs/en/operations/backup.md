@@ -257,8 +257,9 @@ Bundles are written to the volume `felis-backups` in the `felis` namespace. Each
 | --- | --- |
 | `MANIFEST.json` | The version, the database schema version, `pg_dump --version`, and the sha256 of each member. |
 | `db.dump` | A `pg_dump --format=custom` export of the `felis` database. |
+| `k8s/minecraftservers.json`, `k8s/felis-factor-key` | Only in bundles taken by the [off-site copy](#offsite) sync: the MinecraftServer resources and the TOTP key, used by a [rebuild](#rebuild). |
 
-Each label is kept separately: 14 `daily` bundles by default (changeable in the [Daily backup schedule](#daily-schedule)), 10 `pre-migrate` bundles and 5 `pre-restore` bundles; `manual` bundles are all kept until they are deleted in the panel. Bundles do not contain Kubernetes Secrets or MinecraftServer resources.
+Each label is kept separately: 14 `daily` bundles by default (changeable in the [Daily backup schedule](#daily-schedule)), 10 `pre-migrate` bundles and 5 `pre-restore` bundles; `manual` bundles are all kept until they are deleted in the panel. Other bundles do not contain Kubernetes Secrets or MinecraftServer resources.
 
 ::: danger
 A bundle contains the whole database, including accounts, sessions and audit records. Keep copies taken off the host safe.
@@ -432,7 +433,7 @@ The panel starts the Job `felis-offsite-rebuild-<task ID>`, which runs as the Se
 
 1. Fetches the database bundle from the bucket.
 2. Pushes the user images back into the registry and, when the local uploads volume is used, puts the submission uploads back on it.
-3. Scales felis-api and felis-operator to 0, replaces the database with the bundle, and scales them back to 1 replica; felis-api brings the database schema up to the current version as it starts and creates the login space and the lobby.
+3. Scales felis-api and felis-operator to 0, replaces the database with the bundle, writes the original installation's TOTP key from the bundle into the Secret `felis-factor-key`, and scales them back to 1 replica; felis-api brings the database schema up to the current version as it starts and creates the login space and the lobby.
 4. Recreates the user servers recorded in the bundle, all stopped.
 5. Fetches the world archives and restores each server to its newest backup.
 6. With **Take over the bucket afterwards** on, makes this installation the bucket's writer.
@@ -442,6 +443,7 @@ The panel is unavailable while the database is restored. Reopen the page and sig
 ### Checks after a rebuild {#rebuild-checks}
 
 - **Domain**: the new installation answers at its own address. To keep the original domain, point it at the new host and change it as described in [Changing the root domain](/en/operations/access#change-domain). Once the address changes, passkeys registered on the old address stop working; users sign in with an email code and add a new passkey.
+- **TOTP codes**: when the task log reports that the bundle holds no TOTP key, the authenticator apps enrolled on the original installation no longer work. The affected users sign in with a passkey or an email code and enroll the app again on the **Account** page; an Owner with no other sign-in method runs `sudo felis setup-link -new-link` on the host and enrolls again through the new setup link.
 - **Cloudflare Tunnel**: if the original host served the panel through a tunnel, reconnect it as described in [Connecting the tunnel from the panel](/en/operations/access#cloudflare-panel).
 - **Bucket take-over**: if **Take over the bucket afterwards** was off and the new installation permanently replaces the original host, choose **Take over the bucket** on the **Off-site copy** card; see [Writer host and take-over](#take-over).
 - **Starting servers**: the servers come back stopped; start them once their worlds are confirmed complete.
