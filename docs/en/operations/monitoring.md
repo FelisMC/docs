@@ -126,7 +126,7 @@ To configure the relay in the panel:
 | Sender address | A plain address without a display name. It must be a sending identity your mail provider has authorized, or the provider rejects the mail at delivery |
 | Require an encrypted connection | On by default. When on, a relay on a port other than 465 that does not offer STARTTLS is refused. Turn it off only for a server reached over a trusted internal network |
 | Hourly mail cap | The installation-wide mail budget; 0 means the default of 120, and up to a quarter of it may go out at once. Keep it at or below your mail provider's limit |
-| Password | Never sent back to the panel and never written to the audit log; the card shows only that one is saved, and an empty field keeps it. The password is stored in the database, so it travels in the database bundles |
+| Password | Never sent back to the panel and never written to the audit log; the card shows only that one is saved, and an empty field keeps it unless the server, port or user name changes, which requires entering it again. The password is stored in the database, so it travels in the database bundles |
 
 A failed check names its stage: `smtp_unreachable`, `smtp_tls`, `smtp_auth`, `smtp_sender_refused`, `smtp_recipient_refused`, otherwise `smtp_failed`. The relay's own text is written to the felis-api log only. felis-api refuses to connect to link-local, unspecified and multicast addresses (checked after DNS resolution); such a relay answers `smtp_unreachable`.
 
@@ -151,6 +151,7 @@ The URL's path is the check's key, so the panel and the log show only its scheme
 | --- | --- |
 | Its alerts reached the Owners (mailed, or nothing due) | `GET <url>` |
 | An alert is open and reaches no one (no relay or no verified address), the mail failed, or the state did not save | `POST <url>/fail`, with the reason and the findings in the body |
+| The previous row's case while [alert mail is paused](#alerts-in-panel) | `GET <url>` |
 
 A URL with a query string (`?`) has no `/fail` endpoint, so a failing run sends no ping and the service alerts once the grace time runs out. A ping that times out (10 seconds) or gets a non-2xx answer logs `felis watchdog: heartbeat: ...`; the run's exit status stays that of its checks and its mail.
 

@@ -62,7 +62,7 @@ PostgreSQL 以 `felis-postgres` Deployment 运行在 k3s 中，数据保存在�
 
 游戏代理（Velocity）每位玩家所需内存很少，其堆内存上限默认为 `512M`。代理日志（`sudo k3s kubectl -n felis logs deploy/felis-velocity`）出现较长的垃圾回收停顿或 `OutOfMemoryError` 时，应调高该值。
 
-所有者在「平台设置 → 访问与安全」的「游戏代理」中修改内存上限，格式为 `<n>M` 或 `<n>G`，取值 256M 至 64G。修改以 `platform.host.host-settings` 记入审计日志。在面板中设置的值优先于 Helm 参数 `velocity.xmx`（见[Helm 参数](/reference/configuration#helm-values)），升级与重新运行安装器后保留。
+所有者在「平台设置 → 访问与安全」的「游戏代理」中修改内存上限，格式为 `<n>M` 或 `<n>G`，取值 256M 至 4G。修改以 `platform.host.host-settings` 记入审计日志。在面板中设置的值优先于 Helm 参数 `velocity.xmx`（见[Helm 参数](/reference/configuration#helm-values)），升级与重新运行安装器后保留。
 
 ::: warning 注意
 修改内存上限会重启游戏代理，所有在线玩家都会被断开。请在玩家较少时操作。
@@ -120,7 +120,7 @@ Felis 的全部服务都位于同一个根域名下，根域名在网页初始�
 
 ## 固定地址 {#static-address}
 
-安装与主机的地址绑定：k3s 节点使用安装时的地址；安装器把主机与各节点的全部地址写入游戏服务器的出站拒绝列表，使游戏服务器无法访问主机。安装前应为主机设置静态地址或 DHCP 保留。主机地址变化后，重新运行安装命令，使出站拒绝列表包含新地址。k3s 节点名在安装时固定，修改主机名不受影响。
+安装与主机的地址绑定：k3s 节点使用安装时的地址；安装器把主机与各节点的全部地址写入游戏服务器的出站拒绝列表，使游戏服务器无法访问主机。安装前应为主机设置静态地址或 DHCP 保留。主机地址变化后，重新运行安装命令，使出站拒绝列表包含新地址。安装器将 k3s 节点名固定为安装时的主机名（`/etc/rancher/k3s/config.yaml.d/05-node-name.yaml`），此后修改主机名不影响节点。主机名已修改而节点名尚未固定时，重新运行安装命令：单控制节点的安装恢复使用原节点名，并删除以新主机名注册的节点。
 
 ## 公网地址 {#public-address}
 

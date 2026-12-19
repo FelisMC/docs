@@ -62,7 +62,7 @@ On a "2 GB" cloud host that reports about 1.6 GiB, the memory left after the idl
 
 The game proxy (Velocity) needs little memory per player. Its heap ceiling defaults to `512M`. Raise it when the proxy's log (`sudo k3s kubectl -n felis logs deploy/felis-velocity`) shows long garbage-collection pauses or `OutOfMemoryError`.
 
-The Owner changes the ceiling under **Game proxy** on **Platform settings → Access and security**, written as `<n>M` or `<n>G` from 256M to 64G. The change is recorded in the audit log as `platform.host.host-settings`. A value set in the panel takes precedence over the Helm value `velocity.xmx` (see [Helm values](/en/reference/configuration#helm-values)) and is kept across upgrades and installer reruns.
+The Owner changes the ceiling under **Game proxy** on **Platform settings → Access and security**, written as `<n>M` or `<n>G` from 256M to 4G. The change is recorded in the audit log as `platform.host.host-settings`. A value set in the panel takes precedence over the Helm value `velocity.xmx` (see [Helm values](/en/reference/configuration#helm-values)) and is kept across upgrades and installer reruns.
 
 ::: warning
 Changing the heap ceiling restarts the game proxy, which disconnects every player online. Make the change at a quiet hour.
@@ -120,7 +120,7 @@ With a domain of your own, create records that lead to the host for `<root>`, `*
 
 ## Static address {#static-address}
 
-An installation is bound to the host's address: the k3s node uses the address it was installed with, and the installer writes every address of the host and of each node into the game servers' egress deny list, so game servers cannot reach the host. Give the host a static address or a DHCP reservation before installing. After the host's address changes, run the install command again so the deny list includes the new address. The k3s node name is pinned at installation, so changing the hostname is harmless.
+An installation is bound to the host's address: the k3s node uses the address it was installed with, and the installer writes every address of the host and of each node into the game servers' egress deny list, so game servers cannot reach the host. Give the host a static address or a DHCP reservation before installing. After the host's address changes, run the install command again so the deny list includes the new address. The installer pins the k3s node name to the hostname at installation (`/etc/rancher/k3s/config.yaml.d/05-node-name.yaml`), so a later hostname change does not affect the node. When the hostname has changed before the node name was pinned, run the install command again: an installation with a single controller returns to its original node name and removes the node registered under the new hostname.
 
 ## Public address {#public-address}
 

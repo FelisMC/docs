@@ -190,7 +190,7 @@ A setting is saved against the current revision; if someone changed the same set
 
 | Setting | Description |
 | --- | --- |
-| Running server limit (0–10000) | `0` means unlimited. New starts count servers already running or requested to run; system services can always start. The limit applies to panel starts, in-game wakes and scheduled starts; lowering it stops no running server. |
+| Running server limit (0–10000) | `0` means unlimited. New starts count servers already running or requested to run; system services are not counted and can always start. The limit applies to panel starts, in-game wakes and scheduled starts; lowering it stops no running server. |
 | Wake cooldown (0–3600 seconds) | Minimum interval between two accepted wake requests for the same server; `0` disables the cooldown. |
 
 The running limit is an admission check, so concurrent requests can briefly exceed it; whether Kubernetes can schedule a server still depends on the nodes' free memory. After **Save and apply**, the policy is active on every API replica at once, without a restart.
@@ -209,7 +209,7 @@ Mail delivery sends sign-in codes, identity confirmations, alerts and [server ev
 | --- | --- |
 | Server host, Port | Your provider's SMTP relay. The port is 587 (STARTTLS, recommended), 465 (SSL/TLS), 25 or 2525. |
 | Sender address | Must be a sending identity your mail provider has authorized; otherwise the provider rejects mail at delivery. |
-| User name, Password | Credentials for the relay. Leave a saved password empty to keep it. |
+| User name, Password | Credentials for the relay. Leave a saved password empty to keep it; enter it again when the server, port or user name changes. The user name and password are not sent over an unencrypted connection. |
 | Hourly mail cap | `0` uses the default cap of 120 messages per hour. Keep it at or below your provider's limit. |
 | Require an encrypted connection | When on, mail is refused if the server does not offer STARTTLS. Turn it off only for a server reached over a trusted internal network. |
 
