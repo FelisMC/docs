@@ -25,7 +25,7 @@ How an upgrade handles each component:
 | Component | During an upgrade |
 | --- | --- |
 | felis-api, felis-operator, the game proxy, the login space, the lobby, PostgreSQL, the image registry, cloudflared | Use the images the target chart pins by digest. For a change of PostgreSQL major version, see [PostgreSQL major versions](#postgresql-major). |
-| The Java runtimes servers use, kaniko and Trivy | Copied into the in-cluster registry daily by the CronJob `felis-build-tools`; the installer also runs it once before it finishes. |
+| The Java runtimes servers use, kaniko and Trivy | Copied into the in-cluster registry daily by the CronJob `felis-build-tools`; the installer also runs it once before it finishes. kaniko and Trivy are copied only while "Custom container images" is enabled, and once immediately when the feature is turned on. |
 | k3s | Updated to the version the installer pins, at most one minor version at a time; see [Updating k3s](#k3s). |
 | Helm | An installed version stays as it is. Helm must be 3.14 or newer; with an older one, the installer stops and asks for an upgrade. |
 
