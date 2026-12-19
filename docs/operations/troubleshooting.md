@@ -612,6 +612,7 @@ Felis 根据请求的域名识别运维控制台：`admin_hostname`，默认为 
 | 「验证码邮件发送失败——…」 | `502 mail_undeliverable` | 邮件中继拒绝了该邮件 | 见[邮件问题](#mail-problems) |
 | 「验证码错误次数过多，请重新获取验证码。」 | `429 otp_locked` | 当前验证码的尝试次数已用完 | 重新获取验证码 |
 | 「24 小时内验证码错误次数已达上限，此账号的邮箱验证码暂时停用，…」 | `429 otp_account_locked` | 该账户 24 小时内输错验证码 10 次 | 使用 Passkey，或见[账户的邮箱验证码被锁定](#email-code-locked) |
+| 「…该账号的错误尝试次数过多，新浏览器上的此登录方式已暂停。…」 | `429 rate_limited` | 同一登录名 24 小时内在新浏览器上尝试 TOTP 动态口令或登录密码 5 次 | 见[TOTP 与密码登录被暂停](#factor-sign-in-paused) |
 | 「该账户为管理员账户——请使用管理员登录。」 | `403 staff_account` | 游戏绑定码对应的 Minecraft 账户属于工作人员（Admin 和 Owner），不能用于玩家控制台登录 | 在运维控制台登录 |
 | 「该管理员账户已设置 Passkey，请使用 Passkey 登录。」 | `403 staff_passkey` | 已设置 Passkey 的工作人员账户不能使用邮箱验证码登录 | 使用 Passkey 登录；Passkey 丢失时，见[用户详情](/guide/administration#user-details)中的「解绑 Passkey」 |
 | 「登录服务当前不可用。」 | `503 auth_unavailable` | PostgreSQL 不可达 | 见[数据库不可用](#database-unavailable) |
@@ -664,6 +665,27 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep 'sign-in rate limit keys 
    sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U postgres felis -c \
      "DELETE FROM otp_failure_windows WHERE user_id = (SELECT id FROM users WHERE username = '<name>');"
    ```
+
+### TOTP 与密码登录被暂停 {#factor-sign-in-paused}
+
+登录页提示「该账号的错误尝试次数过多，新浏览器上的此登录方式已暂停」，接口返回 `429 rate_limited`，`Retry-After` 给出暂停剩余的秒数。剩余时间不足 1 小时时，登录页只显示限流提示。
+
+**原因**
+
+TOTP 动态口令登录与所有者的登录密码登录按登录名计数。在未登录过该账户的浏览器上，同一登录名 24 小时内尝试 5 次后，该登录方式在所有新浏览器上暂停，直到首次尝试后满 24 小时。用户名与邮箱分别计数，不区分大小写；登录名不存在时同样计数，因此暂停不会透露账户是否存在。曾登录过该账户的浏览器单独计数：每个浏览器 10 分钟内最多 5 次，该账户的全部此类浏览器 24 小时内合计最多 15 次。登录成功后，对应的计数清零。
+
+**解决**
+
+1. 使用 Passkey 登录，或在曾经登录过该账户的浏览器上登录。
+2. 普通用户与管理员：所有者在[用户详情](/guide/administration#user-details)中生成登录链接交给本人。通过链接登录后，该账户用户名与邮箱的暂停随即解除。
+3. 所有者：确认是本人误操作后，删除该登录名的计数即可提前解除，登录名使用小写：
+
+   ```bash
+   sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U postgres felis -c \
+     "DELETE FROM auth_factor_attempts WHERE bucket_key IN ('totp-login:anon:<登录名>', 'pw-login:anon:<登录名>');"
+   ```
+
+   也可以执行 `sudo felis break-glass` 重置所有者，并通过其打印的登录链接登录（见[应急访问](/operations/access#break-glass)）。重置会移除所有者的身份验证器与登录密码。
 
 ### 查找登录失败记录 {#sign-in-audit}
 
@@ -1528,7 +1550,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=offsite --tail=100
 | `400` | `bad_url` | 网址格式不支持、包含凭据，或目标及重定向解析到非公开地址。 | 使用公开的 HTTP 或 HTTPS 下载地址。 |
 | `502` | `download_failed` | 远程下载失败、超时或返回非成功状态。 | 检查源地址可用性后重试。 |
 | `507` | `upload_staging_full` | 暂存该上传会使 felis-api 的暂存文件系统剩余空间低于 10%。 | 释放上传卷的空间。 |
-| `507` | `volume_full` | 世界卷已满，原文件保持不变。 | 删除服务器不再需要的文件，或扩容存储卷。 |
+| `507` | `volume_full` | 世界卷已满，或写入后会超出服务器的存储配额，原文件保持不变。 | 删除服务器不再需要的文件，提高服务器的存储容量，或扩容存储卷。 |
 | `504` | `files_timeout` | felis-api 等待 90 秒后停止等待。 | 已开始运行的 Job 可能仍会完成（见下文）。 |
 | `503` | `files_no_room` | 服务器所在节点暂无内存或 CPU 运行文件 Job，操作未执行。 | 等备份或其他文件操作结束后重试；持续出现时降低该节点上服务器的内存或 CPU 配置。 |
 | `503` | `files_unavailable` | felis-api 未配置文件 Job 执行器或上传暂存。 | 检查 felis-api 的启动日志。 |
@@ -1536,7 +1558,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=offsite --tail=100
 | `429` | `too_many_uploads` | 该账户已有 4 个大文件上传正在进行。 | 完成或取消其中一个。 |
 | `429` | `export_busy` | 下载限制：每个用户同时两个，全平台同时四个，每个用户每小时 30 个。 | 稍后重试。 |
 
-分片上传过程中出现的 `upload_offset_mismatch`、`upload_busy` 和 `409 upload_incomplete` 由面板自动处理并续传。解压 `.zip`、`.tar`、`.tar.gz` 或 `.tgz` 时，会在写入目标位置前检查条目：`archive_unsafe` 表示条目超出目标文件夹，`archive_symlink` 表示条目是链接，`type_conflict` 表示文件与文件夹同名，`archive_invalid` 表示内容损坏或大小与声明不符，`volume_full` 表示空间不足。复制、粘贴或解压会覆盖已有文件时，`file_exists` 附带冲突列表，面板会显示该列表供确认。上传文件夹会保留目录结构，无须先压缩。网址下载同样受暂存盘空间与并发上传限额约束。
+分片上传过程中出现的 `upload_offset_mismatch`、`upload_busy` 和 `409 upload_incomplete` 由面板自动处理并续传。解压 `.zip`、`.tar`、`.tar.gz` 或 `.tgz` 时，会在写入目标位置前检查条目：`archive_unsafe` 表示条目超出目标文件夹、是设备文件，或使用平台文件操作保留的临时名称（如 `.felis-edit-` 加 12 位十六进制字符），`archive_symlink` 表示条目是链接，`type_conflict` 表示文件与文件夹同名，`archive_invalid` 表示内容损坏或大小与声明不符，`volume_full` 表示文件系统余量或存储配额剩余不足。复制、粘贴或解压会覆盖已有文件时，`file_exists` 附带冲突列表，面板会显示该列表供确认。上传文件夹会保留目录结构，无须先压缩。网址下载同样受暂存盘空间与并发上传限额约束。
 
 后台操作报告 `rollback_incomplete` 时，先检查提示中的保留目录与原目标内容，再决定是否重试。并发新增的文件不会被覆盖，普通保留内容可通过文件管理器恢复；受保护的备份保留在内部目录，须由主机管理员处理。
 

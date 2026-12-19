@@ -14,7 +14,7 @@ felis-api is served by the `felis` binary and runs two faces at once:
 | Face | Callers | Where it is reached | Authentication |
 | --- | --- | --- | --- |
 | Internal face | The game proxy, the login space, image build jobs, file and export jobs, some `felis` commands on the host | The in-cluster ClusterIP Service `felis-api-internal`, port `8081`, plain HTTP | A per-caller service token; one-time tokens for job transfers |
-| External face | The web panel and clients that use a session | The panel hostnames: the player console `console.<root_domain>` and the operator console `op.console.<root_domain>` | The `felis_session` session cookie or an API key |
+| External face | The web panel and clients that use a session | The panel hostnames: the player console `console.<root_domain>` and the operator console `op.console.<root_domain>` | The `__Host-felis_session` session cookie or an API key |
 
 The external face is served through the NodePort Service `felis-api` (port `443`), behind the access method chosen at install time; the panel pages and the API share the same host. The internal face is never wrapped in Zero Trust and is never published on a node's external address. The network policies of game servers block access to it, with the login space as the only exception; image build jobs reach it through their own egress policy; the game proxy reaches it from the host through the ClusterIP. See [Access and domains](/en/operations/access#access-methods) for the access methods.
 
@@ -47,7 +47,7 @@ A missing or invalid token returns `401`; a valid token for a caller the operati
 
 ### Sessions {#sessions}
 
-The external face accepts the session cookie `felis_session` or an API key; the latter is described in [API keys](#api-keys). The cookie is `HttpOnly`, `Secure` and `SameSite=Lax`, and is valid only for the host that issued it, so an operator console session is never sent to the player console. The server stores only the SHA-256 digest of the cookie.
+The external face accepts the session cookie `__Host-felis_session` or an API key; the latter is described in [API keys](#api-keys). The cookie is `HttpOnly`, `Secure` and `SameSite=Lax`, and its `__Host-` prefix keeps it valid only for the host that issued it, so an operator console session is never sent to the player console. The server stores only the SHA-256 digest of the cookie.
 
 Sessions are issued by these sign-in methods:
 

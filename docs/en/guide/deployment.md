@@ -106,7 +106,7 @@ The one-time setup link the installer prints creates the first Owner. If the lin
 sudo felis setup-link
 ```
 
-Once an Owner exists, the command prints only the panel address; run `sudo felis setup-link -new-link` for a new setup link. If no Owner can sign in, recover with [Break-glass access](/en/operations/access#break-glass).
+Once an Owner exists, the command prints only the panel address. While the Owner has no sign-in method yet, run `sudo felis setup-link -new-link` for a new setup link; once the Owner has a sign-in method that no longer works, the command creates no link, and [Break-glass access](/en/operations/access#break-glass) recovers the account.
 
 The setup wizard shows these steps in order. Every step except administrator sign-in can be skipped and changed at any time under **Platform settings** in the panel:
 
@@ -114,7 +114,7 @@ The setup wizard shows these steps in order. Every step except administrator sig
 | --- | --- |
 | Access | The panel's network entry (direct, reverse proxy or Cloudflare Tunnel) and the root domain. Passkeys and external access depend on the domain set here; see [Access methods](/en/operations/access#access-methods). |
 | Upload storage | Where persistent data such as build contexts is stored: the local disk or an S3-compatible bucket. Changing the storage type does not migrate existing data; see [Upload storage](/en/operations/storage#upload-storage). |
-| Mode | Team mode limits operation to the administrators; community mode opens panel sign-in, quota claims and image submissions to players. This step also turns optional platform components on or off; see [Runtime mode and optional components](/en/guide/administration#runtime-mode). |
+| Mode | In team mode the administrators operate the platform, and regular users can sign in to the panel only once added as collaborators; community mode opens panel sign-in, quota claims and image submissions to players. This step also turns optional platform components on or off; see [Runtime mode and optional components](/en/guide/administration#runtime-mode). |
 | Mail | The SMTP relay that sends sign-in codes, email verification and watchdog alerts. Without mail, the Owner signs in with a password, a passkey or a TOTP code. |
 | Administrator sign-in | At least one sign-in credential for the Owner: a passkey, email codes, a TOTP code or a sign-in password (at least 12 characters). Completing it opens the operations console; credentials can be added or removed at any time on the **Account** page. |
 

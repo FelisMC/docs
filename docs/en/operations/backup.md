@@ -89,7 +89,7 @@ A live backup is otherwise an ordinary backup: the same Job, cooldown, cap, keep
 
 ## Daily restore points {#restore-points}
 
-A world played every day never becomes idle, so world cleanup never archives it. felis-api therefore takes a scheduled backup of every owned world that somebody joined since the owner's last intact scheduled backup, once that backup is `scheduled_every` old. Running worlds are backed up live, so a server that runs around the clock still receives its daily point.
+A world played every day never becomes idle, so world cleanup never archives it. felis-api therefore takes a scheduled backup of every owned world that somebody joined since the owner's last intact scheduled backup, once that backup is `scheduled_every` old. Running worlds are backed up live, so a server that runs around the clock still receives its daily point. In team mode, servers without an owner also receive scheduled backups under the same rules.
 
 | `[archive]` key | Default | Effect |
 | --- | --- | --- |
@@ -206,7 +206,7 @@ Every run:
 
 ### Removing idle worlds {#idle-worlds}
 
-Idle-world removal is on whenever world cleanup is. An installation with the Helm value `backups.enabled=false` has no archive store, so the run evaluates no server and its summary shows `evaluated=0`; with `cronjobs.reaper.enabled=false`, no cleanup job is deployed.
+Idle-world removal is on whenever world cleanup is. An installation with the Helm value `backups.enabled=false` has no archive store, so the run evaluates no server and its summary shows `evaluated=0`; with `cronjobs.reaper.enabled=false`, no cleanup job is deployed. In team mode idle worlds are never removed, and only release and delete requests remove a world; a run that cannot read the runtime mode also keeps idle worlds.
 
 Idle-world removal follows these rules:
 

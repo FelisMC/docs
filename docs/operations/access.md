@@ -190,7 +190,7 @@ chart 在首次安装时生成自签证书，保存在 Secret `felis-api-tls` �
 
 只有输入正确的验证码，本次操作才以 `recovery` 记入该账号名下。其他情况（账号不存在、没有已验证邮箱、没有可用中继、发信失败、验证码过期或输错 5 次，或在验证码提示处主动跳过）都须输入 `OVERRIDE` 才能继续，审计记录会注明原因。在任一界面按 Esc 会重新开始并发送新的验证码。
 
-创建或重置所有者后，控制台退出时打印一次性设置链接，在浏览器中打开即可验证邮箱并注册 Passkey，随后打印管理控制台地址。
+创建或重置所有者后，控制台退出时打印一次性登录链接（未设置域名时使用本机 IP 地址），随后打印管理控制台地址。在浏览器中打开该链接即以所有者身份登录，随后可添加 Passkey、身份验证器或邮箱。重置会清除所有者的密码并移除其身份验证器，已注册的 Passkey 保留；填写的邮箱与原邮箱不同时须重新验证。通过该链接登录后，所有者在新浏览器上因错误尝试过多而暂停的登录方式随即恢复。
 
 审计记录为 `break_glass.recovery`、`break_glass.root_override` 或 `break_glass.operator_create`（新增管理员），来源为 `break-glass`。只有经验证码证明的操作 `verified` 为 true，并带有 `verified_by: email_otp` 和 `code_sent_to`；`OVERRIDE` 的记录带有 `otp_skipped`（`unknown_admin`、`no_verified_email`、`no_relay`、`send_failed`、`code_expired`、`code_rejected`、`operator_skipped`），失败时另有 `otp_skip_detail`。主机的 root 用户可以事后修改这些记录，因此它们只用于归属，不构成证明。查询最近的应急操作：
 

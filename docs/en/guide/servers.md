@@ -82,7 +82,7 @@ A new server hibernates after 600 seconds with nobody online; see [Idle handling
 
 The memory that can still be allocated is the node's allocatable memory less the memory already requested on it, and less a further 256 MiB. The requested memory covers the login space, the lobby, the control plane components and other servers; the 256 MiB holds, at the same time, one backup or file operation, one disk usage scan and the file browser that the platform runs beside its servers. A game server requests its full memory limit, so a server whose memory exceeds that figure can still be created, but it may fail to start until memory is freed, and backups and file operations may fail to run; the field says so in a warning style. In a multi-node deployment the figure belongs to the selected node, or, before a node is selected, to the node with the most memory left. When the platform cannot read the figure, the memory defaults to 4 and the field does not show it.
 
-A server with an owner gets scheduled restore points while it is in use, and its owner is warned before the world is reclaimed for inactivity; see [World cleanup](/en/operations/backup#world-cleanup). A server without an owner gets no scheduled restore points until it is claimed, and has no account to warn. An owner chosen when an Admin creates the server is not limited by their quota; the server counts toward the owner's quota usage, with the same effect as [Assigning a server](/en/guide/administration#assign-server). A server created without an owner charges no user's quota; quotas are charged when the server is claimed. A name that matches the leftover world volume of a deleted server is refused until that volume is removed or another name is chosen.
+A server with an owner gets scheduled restore points while it is in use, and its owner is warned before the world is reclaimed for inactivity; see [World cleanup](/en/operations/backup#world-cleanup). A server without an owner gets no scheduled restore points until it is claimed, and has no account to warn; in team mode, such servers receive scheduled restore points as usual, and no server is reclaimed for inactivity. An owner chosen when an Admin creates the server is not limited by their quota; the server counts toward the owner's quota usage, with the same effect as [Assigning a server](/en/guide/administration#assign-server). A server created without an owner charges no user's quota; quotas are charged when the server is claimed. A name that matches the leftover world volume of a deleted server is refused until that volume is removed or another name is chosen.
 
 ### Self-service creation {#self-service}
 
@@ -134,6 +134,8 @@ Admins and server owners change the following directly on the server's **Setting
 - Email notifications. See [Email notifications](#notifications).
 - JVM arguments, server arguments, environment variables and stop commands. See [Advanced startup settings](#startup-settings).
 
+Saving settings while the server is running or hibernating does not restart it: changes to memory, CPU, server software, image, idle handling and advanced startup settings take effect on the next start or restart, and the bottom of the page says so. Saving these changes while the server is starting restarts it with the new settings at once.
+
 Raising the CPU, memory or storage of an owned server must fit the server owner's quota; lowering them is never held to it. The login space and the lobby are system services, which Admins manage under **Login & lobby**. See [Customizing the login space and lobby](/en/guide/players#customize-login-lobby).
 
 ### Advanced startup settings {#startup-settings}
@@ -149,7 +151,7 @@ Server owners and Admins can select **Show startup settings** under **Advanced s
 
 All advanced settings together are limited to 64 KiB, measured in UTF-8 bytes. Environment variables cannot override `FELIS_*` or reserved runtime variables such as `JAVA_MEMORY`, `JAVA_FLAGS`, `JAVA_TOOL_OPTIONS`, `RCON_PASSWORD`, `PATH` and `HOME`. Removing an item and saving removes that value; unchanged settings keep their values.
 
-Saved JVM arguments, server arguments and environment variables take effect on the next start or restart. Saving while the server is running or starting does not immediately restart it. On the next normal stop or explicit restart, stop commands are attempted over RCON in order after the world save attempt and before the process shuts down; the group has a total time limit of 30 seconds. Unavailable RCON, a command failure or a timeout does not prevent shutdown. Commands may run again after a failed attempt is retried. Force stop, emergency stop and automatic retries after a failed start skip these commands. Releasing a given-up server clears its advanced startup settings; assigning it to another account or account migration preserves them.
+Saved JVM arguments, server arguments and environment variables take effect on the next start or restart. Saving while the server is running or hibernating does not restart it; saving while it is starting restarts it with the new settings at once. On the next normal stop or explicit restart, stop commands are attempted over RCON in order after the world save attempt and before the process shuts down; the group has a total time limit of 30 seconds. Unavailable RCON, a command failure or a timeout does not prevent shutdown. Commands may run again after a failed attempt is retried. Force stop, emergency stop and automatic retries after a failed start skip these commands. Releasing a given-up server clears its advanced startup settings; assigning it to another account or account migration preserves them.
 
 ### Additional TCP and UDP ports {#extra-ports}
 
@@ -169,7 +171,7 @@ At 90% of the quota, the console displays a warning. Server owners with problem 
 
 The platform schedules read-only volume scans serially every minute. Updates may take longer with more servers, slow volume mounts or large directory trees. Protection takes effect after periodic detection, so writes may continue during measurement and normal shutdown. A failed, timed-out or incomplete scan preserves the last successful result. Measurements older than three minutes are marked stale. Three consecutive scans that fail while reading the world volume are treated as usage reaching the quota. A scan that cannot start, for example because its node has no room to run it, does not count as a failure; the disk quota is not enforced meanwhile, and the watchdog alerts administrators when a running server has had no successful scan for 15 minutes. After cleanup, even a new measurement below the quota may still await confirmation. During this period, its timestamp is retained, current usage is shown as unavailable, and the startup restriction remains in effect. Usage without a successful measurement is unavailable rather than zero. Sampling failures do not release an existing full-disk startup block.
 
-The file listing's available space is the free space on the underlying filesystem, separate from the server quota. Writes can fail when the underlying storage is full even if the server remains below its quota.
+The file listing's available space is the smaller of the underlying filesystem's free space and what remains of the quota (the quota minus the latest measured usage). Uploads, extractions and copies check the space they need against this value before writing; when it is insufficient, the operation does not run and returns `507 volume_full`. The quota remainder follows the latest measurement, and only the filesystem's free space is checked before the first measurement. Writes can still fail when the underlying storage is full even if the server remains below its quota.
 
 ## Start, stop and hibernation {#power}
 
@@ -235,7 +237,7 @@ A frozen process exists only in the node's memory and swap. After a node restart
 
 Hibernation relies on swap on the node. The installer creates a `/swapfile` as large as physical memory on nodes without swap; see [What the platform uses](/en/guide/requirements#platform-usage). When the node's free swap cannot hold a server's memory, that server stops when idle instead.
 
-A server that hibernates runs with the game's own hang watchdog turned off (`max-tick-time` set to `-1`, and Paper's watchdog disabled), so that the jump in time after resuming is not taken for a hang. The platform detects hangs instead: a server that does not answer RCON for 90 seconds is treated as crashed and handled according to [Restarting after a crash](#crash-restart).
+A server that hibernates runs with the game's own hang watchdog turned off (`max-tick-time` set to `-1`, and Paper's watchdog disabled), so that the jump in time after resuming is not taken for a hang. The platform records the previous `max-tick-time` before turning it off and restores that value at the next start once the server no longer hibernates (idle handling turned off or set to stop). The platform detects hangs instead: a server that does not answer RCON for 90 seconds is treated as crashed and handled according to [Restarting after a crash](#crash-restart).
 
 ### Restarting {#restart}
 
@@ -430,17 +432,19 @@ The editor hides `rcon.password` and `forwarding-secrets`. Saving retains the cu
 
 `bukkit.yml`, `spigot.yml`, `config/paper-world-defaults.yml` and `purpur.yml` also offer form and text modes. Each form lists existing common settings with compatible types, without inserting defaults or creating world overrides. Edits preserve comments, order and unknown data, although formatting may be normalized; unchanged files retain their source. Use text mode for complex structures such as anchors, aliases or multiple documents.
 
-`config/paper-global.yml` uses a restricted form for existing common fields with compatible types, without inserting defaults; proxy forwarding and authentication remain managed by the platform. The form receives only editable fields and saves only those you change, retaining other settings and comments. After a conflict, **Overwrite anyway** reads the latest version before applying those changes.
+`config/paper-global.yml` uses a restricted form for existing common fields with compatible types, without inserting defaults; proxy forwarding and authentication remain managed by the platform. The form receives only editable fields and saves only those you change, retaining other settings and comments. After a conflict, **Overwrite anyway** reads the latest version before applying those changes. The form cannot open a file that is not valid YAML; at the server's next start the platform moves it to `config/paper-global.yml.invalid` (with the forwarding secret removed) and writes a fresh file, and treats `paper.yml` on older server software the same way. Deleting the file also makes the next start write a fresh one.
 
 If another process changed the file before saving, choose **Load latest** or **Overwrite anyway**. Configuration saved while running usually requires a restart to take effect; the existing file access and world-directory acknowledgement rules apply.
 
 ### Importing a world {#import-world}
 
 1. Back up and stop the server.
-2. Compress the world folder into a `.zip` and upload it to the root folder under **Server Files**.
+2. Compress the world folder into a `.zip`, `.tar`, `.tar.gz` or `.tgz` and upload it to the root folder under **Server Files**.
 3. Extract the archive and confirm that the world folder directly contains `level.dat`.
 4. In `server.properties`, set `level-name` to the name of the world folder.
 5. Start the server.
+
+Extracting into an existing folder of the same name overwrites files the archive contains and keeps existing files the archive lacks. To replace a world entirely, delete or rename the old world folder before extracting, so that old and new chunks and player data do not mix.
 
 For refused file operations, see [File manager errors](/en/operations/troubleshooting#file-manager-errors).
 
@@ -545,7 +549,7 @@ While the [player entry policy](/en/guide/players#entry-policy) uses a server as
 
 The server then stops and is processed at the next reclaim run; until then it stays stopped and cannot be started. Archives are kept for 90 days by default and are listed on the panel's **Archives** page, where they can be restored into another server or deleted permanently; see [Archives of removed servers](/en/operations/backup#archives). Before the run, select **Cancel request** on the console or the **Settings** page to withdraw it; a deletion requested by an Admin can be cancelled only by an Admin. A server that was given up counts toward the account's quota until it has been processed.
 
-With world cleanup enabled, worlds nobody has played for more than 15 days are backed up and then deleted. See [World cleanup](/en/operations/backup#world-cleanup).
+With world cleanup enabled, worlds nobody has played for more than 15 days are backed up and then deleted, except in team mode. See [World cleanup](/en/operations/backup#world-cleanup).
 
 ## Quotas {#quotas}
 

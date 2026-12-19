@@ -52,7 +52,7 @@ The Owner manages platform accounts under **Platform → Users**. The list can b
 
 1. Select **Create User**, enter a username and optionally an email address. An email address entered by an administrator must be verified by the user on the Account page after signing in; until then it cannot be used for email-code sign-in or notifications, and the user list and details page mark it **Unverified**.
 2. On the new user's details page, under **Linked Minecraft Accounts**, select **Link Account**, choose the **Auth Source** (Mojang or third-party Yggdrasil) and enter the game identity.
-3. The user runs `/link` in game for a bind code and signs in to the player console. Once they bind an email address or register a passkey, they can also sign in with an email code or a passkey.
+3. A regular user runs `/link` in game for a bind code and signs in to the player console; in team mode, only regular users added as collaborators can enter the player console. An admin cannot sign in with a bind code: the Owner creates a sign-in link on the admin's details page and hands it over, and the admin opens it on the operator console to add sign-in methods. Once a user binds an email address or registers a passkey, they can also sign in with an email code or a passkey.
 
 Accounts have no password. Players can also create their own account with a bind code from the game. See [Account linking](/en/guide/players#account-linking).
 
@@ -65,6 +65,7 @@ Select **Details** in the user list to:
 - **Quotas**: see [Quotas](#quotas).
 - **Assign server**: give a server to this user; see [Assigning a server](#assign-server).
 - **Sessions**: revoke a single session, or select **Revoke All** to sign the user out of every device and revoke every API key of the user.
+- **Sign-in link**: select **Create link** for a one-time sign-in link valid for 24 hours. Opening it signs in as the user, who can then add a passkey, TOTP or an email on the **Account** page. A new link invalidates the earlier one; signing in through the link also lifts the pause that too many wrong attempts placed on the user's sign-in in new browsers. The Owner's own link is created on the host; see [Web setup](/en/guide/deployment#setup-wizard).
 - **Danger Zone**:
   - **Disable User** prevents sign-in and revokes every session at once; **Enable User** allows sign-in again.
   - **Unbind passkeys** removes every passkey of the account, for lost or compromised authenticators; other sign-in methods, including email codes and in-game approval, remain available.
@@ -81,7 +82,7 @@ The Owner can give a server directly to a chosen account, without the account cl
 
 Once a server and an account are selected, the dialog first shows the current owner and the change from one owner to another. For a server with no owner, it states that the server will be assigned to the chosen account.
 
-An assigned server keeps its settings: the wake list, tags, advanced startup settings, extra ports and autostart policy stay as they were. Collaborators added by the previous owner are removed, and schedules pause until the new owner saves them again. The server counts toward the new owner's quota, and the previous owner no longer owns it. A server that is being given up or deleted cannot be assigned; cancel the request first. See [Giving up and deleting servers](/en/guide/servers#retire).
+An assigned server keeps its settings: the wake list, tags, advanced startup settings, extra ports and autostart policy stay as they were. All of the server's collaborators are removed, and schedules pause until the new owner saves them again. The server counts toward the new owner's quota, and the previous owner no longer owns it. A server that is being given up or deleted cannot be assigned; cancel the request first. See [Giving up and deleting servers](/en/guide/servers#retire).
 
 Before assigning, the dialog checks the new owner's quota. If the assignment would exceed it, the dialog lists the totals after assignment and the limits in warning style, item by item, covering the number of servers, CPU, memory and storage. The Owner must tick **Assign anyway, exceeding the quota** before confirming; until then the confirm button is unavailable. No confirmation is needed when the quota is not exceeded. An excess confirmed this way is handled like a lowered quota: it restricts only the account's later creations, claims and resource changes, and existing servers are not affected. See [Quotas](#quotas).
 
@@ -194,7 +195,7 @@ Under **General → Runtime mode and optional components**, set the platform's r
 
 | Setting | Description |
 | --- | --- |
-| Runtime mode | **Team operations** suits a staff team running shared servers: there are no quotas or claiming, and regular players do not use the panel. **Community hosting** lets players sign in to the panel, create servers within their quota, claim servers and submit images for review. When switching, in-game mandatory account linking and member image submissions can be changed along with the mode. |
+| Runtime mode | **Team operations** suits a staff team running shared servers: there are no quotas or claiming, and regular users can enter the panel only once added as collaborators. **Community hosting** lets players sign in to the panel, create servers within their quota, claim servers and submit images for review. When switching, in-game mandatory account linking and member image submissions can be changed along with the mode. |
 | Dedicated lobby server | When on, a dedicated lobby hosts the player lobby and startup waits; when off, only the lightweight login space is used. It cannot be turned on when the lobby component was not deployed at installation. |
 | Custom container images | When on, whitelisted images, the [build pipeline](#build-pipeline) and [submission review](#submissions) are available. Turning it on copies kaniko and Trivy into the in-cluster registry at once, and builds started meanwhile begin once the images are ready. When off, servers already on custom images keep running, and their settings other than the image remain editable. |
 | Allow member submissions | When on, signed-in members can upload modpack build contexts, which are built after an administrator approves them. |

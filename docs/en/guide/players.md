@@ -11,7 +11,7 @@ This page explains how players join servers through the game proxy and link thei
 
 Players connect with Minecraft Java Edition. The client version they need is shown on the panel's **Account** page under **Prepare to enter Minecraft**. The login space and the lobby use that version; a target server may need another version or mods, as its owner announces.
 
-Each server is reached at `<subdomain>.<root>`, which can be copied from the panel's **Servers** list. When the game proxy listens on a non-default port, the address includes the port.
+Each server is reached at `<subdomain>.<root>`, which can be copied from the panel's **Servers** list. When the game proxy listens on a non-default port, the address includes the port. An installation without a root domain has no per-server addresses: players connect to the host's address, and every connection follows the [Player entry policy](#entry-policy) rule for unmatched addresses.
 
 With the default player entry policy, joining works like this:
 
@@ -156,7 +156,7 @@ On standard installations, **Use lobby server** controls whether the lobby syste
 | --- | --- |
 | Lobby | The lobby, where the player chooses a server (available when **Use lobby server** is enabled). |
 | Direct to main server | The selected **Main server**, whatever hostname the player connected with. The main server's autostart policy still decides who may start it. |
-| Route by hostname | The server matching the connection hostname. **Default destination (optional)** handles unmatched hostnames; without one, connections that require web sign-in enter the lobby when the lobby is enabled, or are told after sign-in to reconnect using a server's address when the lobby is disabled, and all others are refused. |
+| Route by hostname | The server matching the connection hostname. **Default destination (optional)** handles unmatched hostnames; without one, connections enter the lobby when the lobby is enabled; when it is disabled, connections that require web sign-in are told after sign-in to reconnect using a server's address, and the others are refused. |
 
 With **Require panel account linking** on, players must complete web sign-in in the login space. With it off, game identity is still verified, and players can link a panel account separately with `/link`.
 
@@ -167,6 +167,8 @@ When the destination is offline:
 | Start automatically and wait | Applies the usual wake permission, maintenance, running limit and cooldown checks. Choose a running **Startup waiting space**: the login space (Limbo) or the lobby; with web sign-in required, the lobby is used when enabled, otherwise the login space. An unlinked player can start the destination only if its autostart policy permits their game identity; being the main server grants no startup right. If the start fails or times out, the player is told why, and a connection waiting in the login space is then disconnected. |
 | Enter a fallback server | Sends the player to another running **Fallback server**. The proxy never starts the fallback server itself, and refuses the connection when neither destination is available. |
 | Reject with an explanation | Refuses the connection with an explanation; no waiting space is needed. |
+
+When a player in game is disconnected from a server, the proxy follows the same policy. While the server is coming back (the connection was lost, or the server is not stopped but no longer ready), **Start automatically and wait** sends the player to the startup waiting space and back in once the server is ready, and **Enter a fallback server** sends the player to the fallback server while it is running. When the server kicked the player, has stopped or gave up starting, or the destination above is unavailable, a platform with the lobby enabled sends the player back to the lobby and otherwise disconnects them; the message says that the server has stopped, or carries the reason the server gave.
 
 Until a policy is first saved, a fresh installation with the lobby left off uses the default: lobby disabled, route by hostname, require panel account linking, start automatically and wait in the login space; an installation that enabled the lobby at install time or an existing deployment keeps the lobby enabled and waits in the lobby.
 

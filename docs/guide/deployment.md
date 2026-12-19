@@ -106,7 +106,7 @@ k3s 无法启动时，例如 `/etc/rancher/k3s/config.yaml` 有误，安装器�
 sudo felis setup-link
 ```
 
-所有者已创建后，该命令只输出面板地址；需要新的设置链接时，执行 `sudo felis setup-link -new-link`。所有者无法登录时，使用[应急访问](/operations/access#break-glass)恢复。
+所有者已创建后，该命令只输出面板地址。所有者尚未配置登录方式时，执行 `sudo felis setup-link -new-link` 生成新的设置链接；所有者已有登录方式但无法登录时，该命令不生成链接，使用[应急访问](/operations/access#break-glass)恢复。
 
 打开链接后，初始化向导依次显示以下步骤。除管理员认证外，各步骤均可跳过，并可在面板「平台设置」中随时更改：
 
@@ -114,7 +114,7 @@ sudo felis setup-link
 | --- | --- |
 | 访问方式 | 面板的网络入口（直连、反向代理或 Cloudflare Tunnel）与根域名。Passkey 与外部访问均依赖此处的域名设置，见[访问方式](/operations/access#access-methods)。 |
 | 上传存储 | 构建上下文等持久化数据的存储位置：本机磁盘或 S3 兼容存储桶。更改存储类型不迁移已有数据，见[上传存储](/operations/storage#upload-storage)。 |
-| 运行模式 | 团队模式仅限管理组运维；社区模式向玩家开放面板登录、配额认领与镜像投稿。此步骤还可启用或停用可选平台组件，见[运行模式与可选组件](/guide/administration#runtime-mode)。 |
+| 运行模式 | 团队模式由管理组运维，普通用户只有被添加为协作者后才能登录面板；社区模式向玩家开放面板登录、配额认领与镜像投稿。此步骤还可启用或停用可选平台组件，见[运行模式与可选组件](/guide/administration#runtime-mode)。 |
 | 邮件服务 | SMTP 中继，用于发送登录验证码、邮箱验证与看门狗告警。不配置邮件服务时，所有者须使用登录密码、Passkey 或 TOTP 动态口令登录。 |
 | 管理员认证 | 为所有者配置至少一种登录凭据：Passkey、邮箱验证码、TOTP 动态口令或登录密码（至少 12 个字符）。完成后进入运维控制台，凭据可在「账户」页随时增删。 |
 

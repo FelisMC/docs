@@ -14,7 +14,7 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 | 接口面 | 调用方 | 访问位置 | 认证方式 |
 | --- | --- | --- | --- |
 | 内部接口 | 游戏代理、登录空间、镜像构建任务、文件与导出任务、主机上的部分 `felis` 命令 | 集群内 ClusterIP Service `felis-api-internal`，端口 `8081`，明文 HTTP | 按调用方分配的服务令牌；任务传输使用一次性令牌 |
-| 外部接口 | Web 面板及使用会话的客户端 | 面板域名：玩家控制台 `console.<root_domain>` 与管理控制台 `op.console.<root_domain>` | `felis_session` 会话 Cookie 或 API 密钥 |
+| 外部接口 | Web 面板及使用会话的客户端 | 面板域名：玩家控制台 `console.<root_domain>` 与管理控制台 `op.console.<root_domain>` | `__Host-felis_session` 会话 Cookie 或 API 密钥 |
 
 外部接口通过 NodePort Service `felis-api`（端口 `443`）提供，前面是安装时选择的访问方式，面板页面与 API 同域。内部接口不经过零信任认证，也不发布到节点的外部地址。游戏服务器的网络策略禁止访问它，只有登录空间例外；镜像构建任务通过自己的出站策略访问它；游戏代理在主机上通过 ClusterIP 连接。访问方式见[访问与域名](/operations/access#access-methods)。
 
@@ -47,7 +47,7 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 
 ### 会话 {#sessions}
 
-外部接口接受会话 Cookie `felis_session` 或 API 密钥，后者见 [API 密钥](#api-keys)。Cookie 带有 `HttpOnly`、`Secure`、`SameSite=Lax` 属性，并且只对签发它的主机有效，因此管理控制台的会话不会发送到玩家控制台。服务端只保存 Cookie 的 SHA-256 摘要。
+外部接口接受会话 Cookie `__Host-felis_session` 或 API 密钥，后者见 [API 密钥](#api-keys)。Cookie 带有 `HttpOnly`、`Secure`、`SameSite=Lax` 属性，`__Host-` 前缀使其只对签发它的主机有效，因此管理控制台的会话不会发送到玩家控制台。服务端只保存 Cookie 的 SHA-256 摘要。
 
 会话由以下登录方式签发：
 

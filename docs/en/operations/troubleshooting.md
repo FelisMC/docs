@@ -829,6 +829,7 @@ on the **Access and domain** card in **Platform settings → Access and security
 | **The verification email could not be delivered — …** | `502 mail_undeliverable` | The mail relay refused the message | See [mail problems](#mail-problems) |
 | **Too many incorrect attempts, please request a new verification code.** | `429 otp_locked` | This code has used up its attempts | Request a new code |
 | **Too many wrong codes in 24 hours — email codes for this account are paused. …** | `429 otp_account_locked` | Ten wrong codes for the account within 24 hours | Use a passkey, or see [Email codes are locked for an account](#email-code-locked) |
+| **… This account has had too many wrong attempts, so this sign-in method is paused in new browsers. …** | `429 rate_limited` | Five TOTP or sign-in password attempts for the same sign-in name in new browsers within 24 hours | See [TOTP and password sign-in are paused](#factor-sign-in-paused) |
 | **This is a staff account — use Operator sign-in instead.** | `403 staff_account` | The Minecraft account behind the bind code belongs to staff (Admin and Owner) and cannot sign in on the player console | Sign in on the operator console |
 | **This staff account has a passkey — sign in with it.** | `403 staff_passkey` | A staff account with a passkey cannot sign in with an email code | Sign in with the passkey; if it is lost, see **Unbind passkeys** in [User details](/en/guide/administration#user-details) |
 | **The sign-in service is currently unavailable.** | `503 auth_unavailable` | PostgreSQL is unreachable | See [The database is unavailable](#database-unavailable) |
@@ -906,6 +907,27 @@ Each lock is recorded in the audit log as `auth.otp.locked` and counted in
    sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U postgres felis -c \
      "DELETE FROM otp_failure_windows WHERE user_id = (SELECT id FROM users WHERE username = '<name>');"
    ```
+
+### TOTP and password sign-in are paused {#factor-sign-in-paused}
+
+The sign-in page reports that this account has had too many wrong attempts and that this sign-in method is paused in new browsers; the API returns `429 rate_limited` with `Retry-After` set to the seconds left in the pause. When less than an hour is left, the sign-in page shows only the rate-limit message.
+
+**Cause**
+
+TOTP sign-in and the Owner's sign-in password are counted per sign-in name. In browsers that have not signed in to the account, five attempts for the same sign-in name within 24 hours pause that method in every new browser until 24 hours after the first attempt. Usernames and email addresses are counted separately and without regard to case, and a sign-in name with no account is counted the same way, so a pause never reveals whether an account exists. Browsers that have signed in to the account before are counted on their own: at most five attempts per browser within 10 minutes, and at most 15 across all of the account's such browsers within 24 hours. A successful sign-in resets the matching count.
+
+**Resolution**
+
+1. Sign in with a passkey, or from a browser that has signed in to the account before.
+2. Regular users and admins: the Owner creates a sign-in link on the [user's details page](/en/guide/administration#user-details) and hands it over. Signing in through the link lifts the pause on the account's username and email address.
+3. The Owner: once you have confirmed that you locked yourself out, delete the sign-in name's counts to lift the pause early, writing the sign-in name in lower case:
+
+   ```bash
+   sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U postgres felis -c \
+     "DELETE FROM auth_factor_attempts WHERE bucket_key IN ('totp-login:anon:<sign-in name>', 'pw-login:anon:<sign-in name>');"
+   ```
+
+   Alternatively, run `sudo felis break-glass` to reset the Owner and sign in through the link it prints (see [Break-glass access](/en/operations/access#break-glass)). A reset removes the Owner's authenticator app and sign-in password.
 
 ### Find failed sign-ins {#sign-in-audit}
 
@@ -1817,7 +1839,7 @@ The **Server Files** page is available to the server's owner and administrators 
 | `400` | `bad_url` | The URL is unsupported, contains credentials, or resolves to a non-public destination, including after a redirect. | Use a public HTTP or HTTPS download URL. |
 | `502` | `download_failed` | The remote download failed, timed out or returned an unsuccessful status. | Check the source is available, then retry. |
 | `507` | `upload_staging_full` | Staging the upload would leave felis-api's staging filesystem under 10% free. | Free space on the uploads volume. |
-| `507` | `volume_full` | The world volume is full. The old file is unchanged. | Delete files the server no longer needs, or grow the volume. |
+| `507` | `volume_full` | The world volume is full, or the write would exceed the server's storage quota. The old file is unchanged. | Delete files the server no longer needs, raise the server's storage, or grow the volume. |
 | `504` | `files_timeout` | felis-api stopped waiting after 90 seconds. | A Job that had started may still finish (below). |
 | `503` | `files_no_room` | The server's node has no memory or CPU left to run the file Job; the operation did not run. | Retry once a backup or another file operation has finished; if it persists, lower the memory or CPU of servers on that node. |
 | `503` | `files_unavailable` | felis-api runs without the file Job runner, or without upload staging. | Check felis-api's startup log. |
@@ -1825,7 +1847,7 @@ The **Server Files** page is available to the server's owner and administrators 
 | `429` | `too_many_uploads` | The account already has 4 large uploads in progress. | Finish or cancel one. |
 | `429` | `export_busy` | Download limits: two per user at a time, four across the install, 30 per user per hour. | Retry later. |
 
-`upload_offset_mismatch`, `upload_busy` and `409 upload_incomplete` during a multi-part upload are handled by the panel, which resumes on its own. Extracting `.zip`, `.tar`, `.tar.gz` or `.tgz` checks entries before writing into the destination: `archive_unsafe` means an entry leaves the folder, `archive_symlink` means an entry is a link, `type_conflict` means a file conflicts with a folder, `archive_invalid` means corrupt content or a size mismatch, and `volume_full` means insufficient space. Copies, pastes and extractions that would replace existing files report `file_exists` with a conflict list for confirmation. Folder uploads preserve the directory structure without requiring an archive. URL downloads share the staging-space and concurrent-upload limits.
+`upload_offset_mismatch`, `upload_busy` and `409 upload_incomplete` during a multi-part upload are handled by the panel, which resumes on its own. Extracting `.zip`, `.tar`, `.tar.gz` or `.tgz` checks entries before writing into the destination: `archive_unsafe` means an entry leaves the folder, is a device file, or uses a temporary name the platform reserves for its file operations (such as `.felis-edit-` followed by 12 hexadecimal characters), `archive_symlink` means an entry is a link, `type_conflict` means a file conflicts with a folder, `archive_invalid` means corrupt content or a size mismatch, and `volume_full` means the filesystem's free space or the storage quota's remainder is insufficient. Copies, pastes and extractions that would replace existing files report `file_exists` with a conflict list for confirmation. Folder uploads preserve the directory structure without requiring an archive. URL downloads share the staging-space and concurrent-upload limits.
 
 When a background operation reports `rollback_incomplete`, review the listed retained directories and the original destination before retrying. Concurrently created files are not overwritten. Ordinary retained content can be recovered through the file manager; protected backups stay in an internal directory for the host administrator to recover.
 
