@@ -58,7 +58,7 @@ On a stopped server, the backup Job archives the world volume as it is. On a run
 | `manual_keep` | `5` | Manual backups kept per server. After each backup the Job removes older ones and prints `removed older backup …`. |
 | `manual_cooldown` | `10m` | One owner-started backup per server per window. The next one answers `429 backup_cooldown` with `Retry-After`. `0s` disables the cooldown. |
 
-While the present backups add up to the backup store cap (`max_local_bytes`) or more, owner-started backups answer `507 backup_store_full`. Admins and the emergency console are exempt from the cooldown and the cap. Whoever starts it, a backup Job refuses to write an archive that would leave less than 10% of the archive filesystem free, and fails with `not enough free disk for the archive`. A failed backup or restore shows the error under **Recent operations** on the server's backup page.
+While the present backups add up to the backup store cap (`max_local_bytes`) or more, owner-started backups answer `507 backup_store_full`. Restores are exempt from the cooldown; the safety snapshot before a restore still counts against the cap. Admins and the emergency console are exempt from the cooldown and the cap. Whoever starts it, a backup Job refuses to write an archive that would leave less than 10% of the archive filesystem free, and fails with `not enough free disk for the archive`. A failed backup or restore shows the error under **Recent operations** on the server's backup page.
 
 ## Live backups {#live-backups}
 
@@ -67,7 +67,7 @@ A backup of a running server leaves the server running. **Back up now** on a run
 1. felis-api admits the backup only for a server that is running and ready, and whose world no other operation holds.
 2. Over RCON, it turns saving off (`save-off`) and writes everything in memory to disk (`save-all flush`, allowed up to 2 minutes on a large world).
 3. The backup Job copies the world into a scratch volume on the same node. On XFS and Btrfs each file is cloned by reflink, which makes the copy near-instant regardless of the world's size. The copy does not start when the scratch volume has less free space than the world occupies.
-4. felis-api turns saving back on (`save-on`) as soon as the copy finishes. The archive, its sha256 and the read-back run from the copy while the game keeps running.
+4. felis-api turns saving back on (`save-on`) as soon as the copy finishes, and the backup releases the world: the console, restarts, the file manager and wake-ups are available again. The archive, its sha256 and the read-back run from the copy while the game keeps running.
 
 Players stay connected. Saving pauses only for the copy, typically a few seconds for a few GB, and for at most 5 minutes: a copy still running then is dropped and saving is turned back on. A server whose saving was already off before the backup keeps it off afterwards.
 
@@ -123,18 +123,20 @@ The Owner sets backup and audit retention on **Platform settings → Notificatio
 | **Store and audit**: **Days audit rows are kept** | `[audit] retention` | 0 (keep every row), or 30–3650 days |
 
 - Select **Save retention settings** to apply. felis-api applies a save at once; the backup Job reads the policy when it starts, and world cleanup on its next run.
+- A longer retention also moves the expiry of backups and archives already kept to their creation time plus the new period. A shorter retention applies only to backups created afterwards; existing backups keep their original expiry.
 - Until a policy is saved, the card shows the values from `felis.toml`, rounded to the card's units. **Restore install-time settings** discards the saved values, and `felis.toml` applies again.
 - `warn_before`, the warning offsets of world cleanup, is set only in `felis.toml`.
 - When the saved policy cannot be read, `felis.toml` stays in force: felis-api logs `felis.toml stands`, and the backup Job and world cleanup log `the panel's retention policy is unreadable, [archive] stands`.
 - A save against a policy that changed since the card loaded answers `409 conflict`. The audit actions are `platform.archive_policy` and `platform.archive_policy.clear`.
 
-When the backup store is at its cap, world cleanup makes room before it archives an idle world by removing the owners' manual backups, oldest first. The archive of a removed world is kept until its retention expires. When there is still no room, the idle world is kept.
+When the backup store is at its cap, world cleanup makes room before it archives an idle world by removing owners' backups, starting with the owner who uses the most space, oldest first. Archives of removed worlds are never removed this way and are kept until their retention expires. When there is still no room, the idle world is kept.
 
 ## Restoring and exporting worlds {#restore-worlds}
 
 Server owners and admins restore, download and delete backups on the server's page under **Servers → (server) → Backups & restore**. The steps are described in [Managing servers](/en/guide/servers#server-backups). Points that matter to the operator:
 
-- **Restore this backup** stops the server, disconnects its players and overwrites the whole data volume with the backup. With **Take a safety snapshot of the current world first (recommended)**, a pre-restore snapshot is taken first, and the restore runs only if the snapshot succeeds. Restoring that snapshot undoes the restore. A corrupt backup cannot be restored.
+- **Restore this backup** stops the server, disconnects its players and overwrites the whole data volume with the backup. The panel first confirms that the restore can proceed, then stops the server; when the restore is refused, for example because the backup store is full, the server keeps running. With **Take a safety snapshot of the current world first (recommended)**, a pre-restore snapshot is taken first, and the restore runs only if the snapshot succeeds. Restoring that snapshot undoes the restore. A corrupt backup cannot be restored.
+- When a restore stops partway, for example on a full disk, a timeout or an evicted pod, the world may be partly old and partly restored. The world root then keeps the marker file `.felis-restore-incomplete`, and the server refuses to start with a start failure that names the cause. Restoring a backup again clears the marker; to start the world as it is, delete the file in the file manager.
 - **Download backup** delivers the archive as a `.tar.gz` file, checked against its recorded sha256; a mismatch cuts the download short. **Export world** first takes a new manual backup of the current world and then downloads that backup, so running servers can be exported too; the new backup counts toward `manual_keep` and is subject to `manual_cooldown`.
 - At most one export per user runs at a time, four across the platform, and twelve per user per hour; beyond that the start answers `429 export_busy` with `Retry-After`. The browser must open the download within 90 seconds of it being ready; if the download never starts or the browser leaves partway, the export ends without a failure alert and can simply be started again.
 - While a restore, backup, export or file change holds a world, every wake and every other world operation on that server answers `409 maintenance_in_progress`.
@@ -163,7 +165,7 @@ An archive written by world cleanup can be the only remaining copy of a removed 
 
 After a server is deleted, released or reclaimed for idleness, the archive world cleanup wrote for it is listed on the panel's **Archives** page until its `retention` ends (90 days by default). Owners see every archive; other users see the archives of servers they once owned. Each archive shows its former server, former owner, creation time, size and expiry.
 
-- **Restore**: choose a server under **Restore into** and select **Restore this backup**. The archive overwrites that server's current world, so stop the server first; a server that has never started needs no safety snapshot. Users can restore only into servers they own; admins into any server. If no server is offered, create one first.
+- **Restore**: choose a server under **Restore into** and select **Restore this backup**. The archive overwrites that server's current world, and a running server is stopped first; a server that has never started needs no safety snapshot. Users can restore only into servers they own; admins into any server. If no server is offered, create one first.
 - **Delete permanently**: select **Delete backup**. The rules of [Deleting a backup](#delete-backup) apply. The archive file is removed at the next cleanup run and cannot be recovered afterwards.
 
 A corrupt or expired archive cannot be restored.
