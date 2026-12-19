@@ -138,7 +138,7 @@ Raising the CPU, memory or storage of an owned server must fit the server owner'
 
 ### Advanced startup settings {#startup-settings}
 
-Server owners and Admins can select **Show startup settings** under **Advanced startup settings** on the **Settings** tab to read and change that server's JVM arguments, server arguments, environment variables and stop commands. Admins manage the login space and the lobby. Advanced startup settings are excluded from public server status and do not include platform-managed environment variables.
+Server owners and Admins can select **Show startup settings** under **Advanced startup settings** on the **Settings** tab to read and change that server's JVM arguments, server arguments, environment variables and stop commands. Admins manage the login space and the lobby; only the platform Owner can change the login space's advanced startup settings. Advanced startup settings are excluded from public server status and do not include platform-managed environment variables.
 
 | Setting | Input and limits |
 | --- | --- |
