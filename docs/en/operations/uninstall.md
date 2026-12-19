@@ -74,7 +74,7 @@ When the k3s service is stopped, the script starts k3s and waits up to two minut
 | `/var/lib/felis` | Kept | Kept | Deleted |
 | Helm (`/usr/local/bin/helm`) | Kept | Kept | Kept |
 
-The volume directories moved to `/var/lib/felis/retained/` are only for retrieving files by hand; a reinstall does not use them. Delete that directory once you are sure you no longer need it.
+The volume directories moved to `/var/lib/felis/retained/` are only for retrieving files by hand; a reinstall does not use them. Delete that directory once you are sure you no longer need it. For a controller high-availability cluster, see [High-availability clusters](#uninstall-ha).
 
 ### Uninstalling a worker node {#uninstall-worker}
 
@@ -91,6 +91,14 @@ The volume directories moved to `/var/lib/felis/retained/` are only for retrievi
    sudo k3s kubectl delete node <node name>
    sudo felis node revoke-peer <worker IP>
    ```
+
+### High-availability clusters {#uninstall-ha}
+
+A controller high-availability cluster keeps the database and worlds on Longhorn volumes replicated across the controllers. When the uninstall script runs on any controller:
+
+- The default uninstall and `--purge` act on the whole cluster: the default uninstall removes the Helm release `felis` and keeps the volumes in the cluster; `--purge` deletes Felis's namespaces and every volume, including the Longhorn replicas on the other controllers. The Longhorn the installer deployed (namespace `longhorn-system` and Helm release `longhorn`) belongs to Felis and does not count as content other than Felis.
+- `--remove-k3s` without `--purge` takes only this controller out of the cluster: Felis and its volumes keep running on the other controllers, and the script creates no database bundle. Afterwards, follow the script's prompt to delete the node and revoke its rules on any remaining controller; see [Removing a controller](/en/guide/distributed#controller-ha-remove). When no other controller is online, the script refuses, because the Longhorn replicas cannot be read once k3s is removed; use the default uninstall to keep the data, or copy the data off the host first and then use `--purge`.
+- When `--purge` removes k3s from this host, the script first deletes Felis's volumes through the cluster, then removes k3s and deletes `/var/lib/longhorn` on this host. Then run the uninstall script with `--purge` on each remaining controller. The last controller cannot answer because the cluster has lost its majority, so it needs `--purge --remove-k3s`.
 
 ### Removing host packages {#remove-packages}
 

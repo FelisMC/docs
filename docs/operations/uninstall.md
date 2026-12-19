@@ -74,7 +74,7 @@ k3s 服务已停止时，脚本先启动 k3s，并最多等待两分钟。k3s �
 | `/var/lib/felis` | 保留 | 保留 | 删除 |
 | Helm（`/usr/local/bin/helm`） | 保留 | 保留 | 保留 |
 
-移至 `/var/lib/felis/retained/` 的卷目录仅供手动取回文件，重新安装不会使用它们。确认不再需要后删除该目录。
+移至 `/var/lib/felis/retained/` 的卷目录仅供手动取回文件，重新安装不会使用它们。确认不再需要后删除该目录。主控高可用集群的处理方式见[高可用集群](#uninstall-ha)。
 
 ### 卸载工作节点 {#uninstall-worker}
 
@@ -91,6 +91,14 @@ k3s 服务已停止时，脚本先启动 k3s，并最多等待两分钟。k3s �
    sudo k3s kubectl delete node <节点名>
    sudo felis node revoke-peer <工作节点 IP>
    ```
+
+### 高可用集群 {#uninstall-ha}
+
+主控高可用集群的数据库与世界保存在各控制节点之间复制的 Longhorn 卷上。在任一控制节点上运行卸载脚本时：
+
+- 默认卸载与 `--purge` 作用于整个集群：默认卸载移除 Helm 发布 `felis` 并将数据卷保留在集群中；`--purge` 删除 Felis 的命名空间与全部数据卷，包括其他控制节点上的 Longhorn 副本。安装器部署的 Longhorn（命名空间 `longhorn-system` 与 Helm 发布 `longhorn`）属于 Felis，不计入 Felis 以外的内容。
+- `--remove-k3s` 不带 `--purge` 时，只将本控制节点移出集群：Felis 与数据卷继续在其余控制节点上运行，脚本不创建数据库备份包。完成后按脚本提示，在其余任一控制节点上删除该节点并收回放行，见[移除控制节点](/guide/distributed#controller-ha-remove)。没有其他在线控制节点时，脚本拒绝执行，因为卸载 k3s 后 Longhorn 副本无法再读取；此时改用默认卸载保留数据，或先将数据复制到主机之外再使用 `--purge`。
+- `--purge` 卸载本主机的 k3s 时，脚本先通过集群删除 Felis 的数据卷，再卸载 k3s 并删除本主机的 `/var/lib/longhorn`。随后在其余每台控制节点上以 `--purge` 运行卸载脚本。最后一台控制节点因集群已失去多数成员而无法响应，须使用 `--purge --remove-k3s`。
 
 ### 清理主机软件包 {#remove-packages}
 

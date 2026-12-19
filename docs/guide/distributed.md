@@ -224,7 +224,7 @@ sudo felis node revoke-peer <工作节点地址>
 
 ### 移除控制节点 {#controller-ha-remove}
 
-永久移除一台控制节点时，先在该节点上停止 k3s，再在其余任一控制节点上删除其节点对象，k3s 随之将其移出 etcd；然后在其余每台控制节点上收回放行：
+永久移除一台控制节点时，先在该节点上停止 k3s，或在该节点上以 `--remove-k3s` 运行卸载脚本，卸载其上的 k3s 并让 Felis 继续在其余控制节点上运行，见[高可用集群](/operations/uninstall#uninstall-ha)。再在其余任一控制节点上删除其节点对象，k3s 随之将其移出 etcd；然后在其余每台控制节点上收回放行：
 
 ```bash
 sudo k3s kubectl delete node <节点名称>

@@ -224,7 +224,7 @@ The steps are those of [Adding worker nodes](#add-workers), with two differences
 
 ### Removing a controller {#controller-ha-remove}
 
-To remove a controller permanently, stop k3s on it, then delete its node object on any other controller, which makes k3s remove it from etcd; then revoke its access on each remaining controller:
+To remove a controller permanently, stop k3s on it, or run the uninstall script on it with `--remove-k3s`, which removes k3s from that host and leaves Felis running on the other controllers (see [High-availability clusters](/en/operations/uninstall#uninstall-ha)). Then delete its node object on any other controller, which makes k3s remove it from etcd, and revoke its access on each remaining controller:
 
 ```bash
 sudo k3s kubectl delete node <node name>
