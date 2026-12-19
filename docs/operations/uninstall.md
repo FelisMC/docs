@@ -78,7 +78,7 @@ k3s 服务已停止时，脚本先启动 k3s，并最多等待两分钟。k3s �
 
 ### 卸载工作节点 {#uninstall-worker}
 
-1. 将该节点上的服务器迁移到其他节点，见[停服迁移](/guide/distributed#migrate-server)。
+1. 将该节点上的服务器迁移到其他节点，见[停服迁移](/guide/distributed#migrate-server)。节点已无法恢复上线时，改用[手动故障切换](/guide/distributed#manual-failover)，并跳过第 2 步。
 2. 在工作节点上运行卸载脚本。工作节点无法查询集群，须指定 `--remove-k3s`：
 
    ```bash

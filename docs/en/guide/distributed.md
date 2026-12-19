@@ -129,6 +129,8 @@ Once started, each server records a failover operation, holds its world lock, an
 
 Each server then passes through these stages: waiting for the node to be fenced, restoring and verifying the backup on the target, switching to the target, and restored on the target. After the switch, the original desired state is restored. The original world volume remains on the lost node's disk.
 
+When a node object has been deleted from the cluster while servers remain on it, the **Execution nodes** list keeps showing the node, marked **Removed from cluster**. A failover from that node follows the same procedure; the entry disappears once all of its servers have been failed over.
+
 ### Automatic failover {#automatic-failover}
 
 The **Failover** card stores these settings:
@@ -139,7 +141,7 @@ The **Failover** card stores these settings:
 | Minutes lost before an automatic failover | 10–1440 | 15 |
 | World replica interval (minutes) | 0 (off) or 15–1440 | 60 |
 
-With automatic failover on, felis-api checks every 30 seconds. It fails a node's worlds over only when exactly one node is lost, that node is not fenced yet, the controller is online, and the node has been lost for longer than the set time. The target is the least-loaded online node: fewest user servers first, and on a tie, the controller. Several nodes lost at once more likely means a network fault on the controller itself, so the system then waits for the Owner. Servers whose automatic failover fails stay stopped and are left to the Owner; the system does not retry automatically.
+With automatic failover on, felis-api checks every 30 seconds. The lost time counts from the later of the loss recorded in the node's status and the moment felis-api first observed the loss, so the count restarts when felis-api restarts, and a step in the host clock cannot shorten the wait. A node deleted from the cluster while servers remain on it also counts as lost. It fails a node's worlds over only when exactly one node is lost, that node is not fenced yet, the controller is online, and the node has been lost for longer than the set time. The target is the least-loaded online node: fewest user servers first, and on a tie, the controller. Several nodes lost at once more likely means a network fault on the controller itself, so the system then waits for the Owner. Servers whose automatic failover fails stay stopped and are left to the Owner; the system does not retry automatically.
 
 A shorter wait fails over sooner, and a brief network outage is more likely to set it off.
 

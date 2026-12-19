@@ -78,7 +78,7 @@ The volume directories moved to `/var/lib/felis/retained/` are only for retrievi
 
 ### Uninstalling a worker node {#uninstall-worker}
 
-1. Migrate the servers on the node to other nodes; see [Stopped-server migration](/en/guide/distributed#migrate-server).
+1. Migrate the servers on the node to other nodes; see [Stopped-server migration](/en/guide/distributed#migrate-server). If the node cannot come back online, use a [manual failover](/en/guide/distributed#manual-failover) instead and skip step 2.
 2. Run the uninstall script on the worker. A worker cannot query the cluster, so pass `--remove-k3s`:
 
    ```bash
