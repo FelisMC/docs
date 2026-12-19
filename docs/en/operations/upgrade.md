@@ -138,7 +138,7 @@ After the move, only the new version can read the data. Rolling back to a revisi
 
 ## When an upgrade fails {#failed-update}
 
-When an upgrade fails, Helm marks the release as failed, and the components already started keep running. Once the cause is fixed, run the same install command again, and the installer continues the upgrade on the failed release. When the previous run was interrupted while Helm was working, the next run deals with the interrupted release first: an unfinished first installation is removed and installed again, and an unfinished upgrade or rollback is rolled back to the previous revision before the upgrade continues.
+When an upgrade fails, Helm marks the release as failed, and the components already started keep running. Once the cause is fixed, run the same install command again, and the installer continues the upgrade on the failed release. When the previous run was interrupted while Helm was working, the next run deals with the interrupted release first: an unfinished first installation is removed and installed again, and an unfinished upgrade or rollback is discarded, and the installer continues the upgrade from the latest revision.
 
 | Symptom | Cause | What to do |
 | --- | --- | --- |
@@ -157,5 +157,7 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm rollback felis <revision> -n feli
 ```
 
 A rollback restores that revision's chart, images and Helm values; the data volumes, the Secret `felis-config` and the settings saved in the panel keep their current content.
+
+Helm writes the system-generated credentials only when they are missing, so a rollback keeps their current values, including credentials rotated in the panel. The first installation's revision and revisions created by early chart versions record the credential values of their time; after rolling back to such a revision, rotate the database password and the tokens again under **Platform settings → Access and security → Credential rotation**. See [Rotating credentials](/en/reference/configuration#rotate-credentials).
 
 Database migrations only run forward. When the target revision's felis-api does not know a migration the database has already applied, its init container `migrate` fails with `database schema is newer than this felis build`, and felis-api cannot start. Roll back to the newest revision with `helm rollback`, or run the install command again. The `pre-migrate` bundle taken before the upgrade is kept on the volume `felis-backups` and can be restored in the panel, see [Restoring the database](/en/operations/backup#restore-database); felis-api brings the database schema up to the current version again as it starts after the restore.

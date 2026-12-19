@@ -138,7 +138,7 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- rm -rf /var/
 
 ## 升级失败时 {#failed-update}
 
-升级失败时，Helm 将该次发布标记为失败，已经启动的组件继续运行。排除原因后重新运行同一条安装命令，安装器在失败的发布上继续升级。上一次运行在 Helm 执行期间被中断时，安装器下次运行时先处理中断的发布：未完成的首次安装被清除后重新安装，未完成的升级或回滚先退回上一个修订，再继续升级。
+升级失败时，Helm 将该次发布标记为失败，已经启动的组件继续运行。排除原因后重新运行同一条安装命令，安装器在失败的发布上继续升级。上一次运行在 Helm 执行期间被中断时，安装器下次运行时先处理中断的发布：未完成的首次安装被清除后重新安装，未完成的升级或回滚被丢弃，安装器从最近的修订继续升级。
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
@@ -157,5 +157,7 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm rollback felis <修订号> -n fel
 ```
 
 回滚恢复该修订的 chart、镜像与 Helm 参数，数据卷、Secret `felis-config` 与面板中保存的设置保持当前内容。
+
+系统生成的凭据仅在缺失时由 Helm 写入，回滚保持其当前值，包括在面板中轮换过的凭据。首次安装的修订以及早期版本 chart 创建的修订记录了当时的凭据值；回滚到这类修订后，在「平台设置 → 访问与安全 → 凭据轮换」中重新轮换数据库密码与各项令牌，见[轮换凭据](/reference/configuration#rotate-credentials)。
 
 数据库迁移只能向前执行。目标修订的 felis-api 不认识数据库中已执行的迁移时，其初始化容器 `migrate` 失败，日志显示 `database schema is newer than this felis build`，felis-api 无法启动。此时以 `helm rollback` 回到最新的修订，或重新运行安装命令。升级前创建的 `pre-migrate` 备份包保存在卷 `felis-backups` 中，可在面板中恢复，见[恢复数据库](/operations/backup#restore-database)；恢复后 felis-api 启动时再次将数据库架构升级到当前版本。
