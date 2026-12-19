@@ -685,11 +685,11 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 
 **原因**
 
-管理员登录需要两个因素：发送到工作人员邮箱的验证码，以及一位在游戏内在线的管理员的批准。只有关联到工作人员账户的 Minecraft 账号可以批准。登录请求在短时间后过期。
+管理员登录需要两个因素：发送到工作人员邮箱的验证码，以及一位在游戏内在线的管理员的批准。只有关联到工作人员账户、并已在游戏内确认的 Minecraft 账号可以批准。登录请求在短时间后过期。
 
 **解决**
 
-1. 请一位在游戏内在线的管理员执行 `/felis web op approve <code>`。该命令显示请求所属的账户；管理员执行 `/felis web op approve <code> <account>` 并写明账户名即可批准。
+1. 请一位在游戏内在线的管理员执行 `/felis web op approve <code>`。该命令显示请求所属的账户；管理员执行 `/felis web op approve <code> <account>` 并写明账户名即可批准。游戏内提示该账号尚未在游戏内确认时，按[登录方式](/guide/administration#sign-in)中的步骤用 `/link` 绑定码确认后再批准。
 2. 改用 Passkey 登录，Passkey 登录无需游戏内批准。
 3. 没有任何工作人员账户能够登录时，在主控主机上执行 `sudo felis break-glass` 恢复访问（见[应急访问](/operations/access#break-glass)）。
 

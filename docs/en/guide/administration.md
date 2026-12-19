@@ -23,12 +23,14 @@ Every role has the Dashboard, Servers, My Submissions and Account. The Owner acc
 
 | Console | Address | Used by | Sign-in methods |
 | --- | --- | --- | --- |
-| Player console | `https://console.<root>` | Users | Bind code from the game, email code, passkey |
-| Operator console | `https://op.console.<root>` | Owner, Admins | Passkey; an email code when the account has no passkey; operator sign-in request |
+| Player console | `https://console.<root>` | Users | Bind code from the game, email code, passkey, TOTP code |
+| Operator console | `https://op.console.<root>` | Owner, Admins | Passkey; TOTP code; an email code when the account has no passkey; operator sign-in request |
 
-A staff account that has a passkey must sign in with it. A staff account without a passkey can sign in with a code sent to its verified email address, and every such sign-in sends a security notice to that address. The Owner account can also set a sign-in password (at least 12 characters) on the **Account** page, then select **Sign in with password** on the sign-in page and sign in with its account name or email address and the password.
+A staff account that has a passkey cannot sign in with an email code. A staff account without a passkey can sign in with a code sent to its verified email address, and every such sign-in sends a security notice to that address. An account that adds a TOTP authenticator under **Authenticator and password** on the **Account** page can sign in with its account name or email address and a TOTP code. This also applies to accounts with a passkey, as a fallback when the passkey is lost. The Owner account can also set a sign-in password (at least 12 characters) on the **Account** page, then select **Sign in with password** on the sign-in page and sign in with its account name or email address and the password.
 
 An operator sign-in request works like this: on the operator console, select **Operator sign-in**, enter your email address and select **Request operator sign-in**. A code is emailed to you, and an online Admin or Owner with a linked game identity must approve the request in game with `/felis web op approve <code>`. Once it is approved, enter the code from the email to sign in.
+
+The approver's game identity must be confirmed in game, which means its player has run `/link` in game and entered the bind code in the panel. A game identity linked by profile lookup on the **Account** page, or linked directly by the Owner on a user's details page, is marked **Not confirmed in game**, and approvals from it are refused until it is confirmed. To confirm it, join the game with that profile, run `/link`, and enter the bind code in the **Minecraft link** card on the **Account** page. The mark then disappears and the identity can approve requests.
 
 A session lasts 12 hours and renews while in use; after 12 hours without use, sign in again. See [Sessions](/en/reference/api#sessions).
 

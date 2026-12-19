@@ -937,14 +937,16 @@ written, the action still succeeds, felis-api logs `audit: lost ...`, and the
 **Cause**
 
 Operator sign-in requires two factors: a code mailed to the staff address, and approval from
-an administrator who is online in the game. Only a Minecraft account linked to a staff
-account can approve. The request expires after a short time.
+an administrator who is online in the game. Only a Minecraft account that is linked to a
+staff account and confirmed in game can approve. The request expires after a short time.
 
 **Resolution**
 
 1. Ask an administrator who is online in the game to run `/felis web op approve <code>`. The
    command shows whose request it is; the administrator approves it with
-   `/felis web op approve <code> <account>`, naming the account.
+   `/felis web op approve <code> <account>`, naming the account. If the game reports that
+   the account has not been confirmed in game, confirm it with a `/link` bind code as described
+   in [Sign-in](/en/guide/administration#sign-in), then approve.
 2. Sign in with a passkey instead, which needs no in-game approval.
 3. If no staff account can sign in, restore access on the controller host with `sudo felis break-glass`
    (see [Emergency access](/en/operations/access#break-glass)).
