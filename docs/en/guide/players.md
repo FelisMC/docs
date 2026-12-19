@@ -21,7 +21,7 @@ With the default player entry policy, joining works like this:
 
 The Owner can change how players enter, for example straight to a main server or without account linking. See [Player entry policy](#entry-policy).
 
-In the server list, each server's MOTD shows its current state (online, starting, stopped or hibernated); refreshing the server list never wakes a server.
+In the server list, each server's MOTD shows its current state (online, starting, failed to start, stopped after repeated crashes, being given up or deleted, stopped or hibernated); a stopped or hibernated server also states who can start it by joining. Refreshing the server list never wakes a server.
 
 ### Lobby menu {#lobby-menu}
 
