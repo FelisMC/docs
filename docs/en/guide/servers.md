@@ -69,7 +69,7 @@ A server an Admin creates is stopped and belongs by default to the Admin who cre
    | Name | 3–32 lowercase letters, digits or hyphens, with no hyphen at either end. `login`, `lobby`, `admin`, `panel`, `console`, `api`, `felis`, `velocity`, `registry`, `internal` and `www` are reserved by the platform. |
    | Subdomain | Same rules as the name. Players reach the server at `<subdomain>.<root>`. |
    | Display name (optional) | The name shown in the panel and the lobby menu. |
-   | Server owner | Shown to Admins only; the current Admin by default. With **Nobody — a player can claim it**, the server belongs to no account until a user claims it. The Owner can also select **Another account** and choose the owner from the account list. |
+   | Server owner | Shown to Admins only; the current Admin by default. With **Unassigned; available to claim**, the server belongs to no account until a user claims it. The Owner can also select **Another account** and choose the owner from the account list. |
    | Execution node | Shown to Admins only, in a multi-node deployment: an online, approved node. See [Multi-node and high availability](/en/guide/distributed#overview). |
    | Memory | The container memory limit in GiB: at least 1, decimals such as 1.5 allowed; through the API, at least 768 MiB when it is set or changed. The Java heap is sized from it. When an Admin creates the server, the default is the smaller of 4 and the memory that can still be allocated, rounded down to a multiple of 0.5 GiB, and the field shows how much can still be allocated; see below. For self-service creation, see [Self-service creation](#self-service). |
    | Storage | The space the world files may use, in whole GiB: 10 by default. It can be changed after creation. See [Disk usage and quota](#disk-quota). |
@@ -98,7 +98,7 @@ A self-created server runs server software only, and its resources count toward 
 A server that runs an image can use only enabled images from the image whitelist, which Admins maintain. See [Image whitelist](/en/guide/administration#images). Modpacks that players submit join the whitelist once they are reviewed and built. See [Submissions](/en/guide/administration#submissions).
 
 - When a server is created, it is pinned to the build its image tag points to at that moment. When the tag later points to a new build, existing servers stay as they are.
-- After you change the image on the **Settings** tab, the server uses the build the tag points to now; selecting the same tag again also selects its latest build. A Minecraft version change may upgrade the world on the next start, and upgraded chunks cannot be used by older versions. Before saving, tick **I've backed up the world — change the image**.
+- After you change the image on the **Settings** tab, the server uses the build the tag points to now; selecting the same tag again also selects its latest build. A Minecraft version change may upgrade the world on the next start, and upgraded chunks cannot be used by older versions. Before saving, tick **The world is backed up. Change the image**.
 - The game proxy passes the player's identity to servers with modern forwarding. For Paper-based images, Felis writes the forwarding settings before every start. Other server software must read the environment variable `FELIS_FORWARDING_SECRET` and enable Velocity modern forwarding itself, or use [legacy forwarding](#forwarding-mode).
 - The login space and the lobby run the platform's Minecraft version; the client version players need is shown on the **Account** page. A target server may need another version or mods, which its owner announces.
 
@@ -326,7 +326,7 @@ A player without permission to wake the server is told in game that they cannot 
 The server's console page shows the live log and offers:
 
 - The stream state (Live, Reconnecting, Stream ended) with **Reconnect**, **Clear** and **Jump to latest**. RCON connection lifecycle logs are hidden by default; show them with **Show RCON connection logs**. The saved log shown after the server stops works the same way. The platform keeps one RCON connection per server and reuses it, so connection entries appear only after the server starts or a connection drops.
-- While the server starts or runs, its owner and Admins can use **Server command** to send console commands, for example `list` or `op <player>`.
+- While the server starts or runs, its owner and Admins can use **Server command** to send console commands, for example `list` or `op <player>`. Collaborators with the Operator role can send commands too, but a line containing a permission command such as `op`, `deop` or `lp` is refused, including one passed to `execute`, `sudo` or a similar command; commands that send text, such as `say` and `tell`, are exempt.
 - Links to player management, LuckPerms permissions, backups and restore, server files and scheduled tasks.
 
 ### Sending commands {#console-commands}
@@ -486,6 +486,7 @@ How tasks run:
 - The result shows as **Succeeded**, **Skipped**, **Failed** or **Missed**, with details.
 - **Run now** also works on a task that is off. It skips the players' warning, disconnects online players right away, and keeps the next scheduled run. While a run is in progress, the task cannot be edited, deleted or run again.
 - When the server changes owner, any run in progress ends at once as **Skipped** and its tasks are switched off; the new owner reviews and saves them to turn them back on.
+- A task runs with the access of the account that last saved it. When that account can no longer manage the server (for example, it is removed as a collaborator, changed to Operator, or disabled), the task is switched off until an account with access saves it again.
 - A time the clock skips at a daylight-saving change runs an hour early; a time it repeats runs once. A time zone the host does not know runs in UTC.
 - Deleting a server deletes its tasks.
 

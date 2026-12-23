@@ -824,13 +824,13 @@ on the **Access and domain** card in **Platform settings → Access and security
 | **The setup link is invalid or has already been used** | — | The one-time setup link expired or was used | Run `sudo felis setup-link -new-link` to get a new link |
 | **Local sign-in is disabled in this deployment. Access the console through the organization's secure entry point.** | `403 local_auth_disabled` | The `local_auth_enabled` platform setting is off or missing. Creating the first Owner turns it on. While it is off, existing sessions are refused too | Run `sudo felis break-glass` to create or recover the Owner, which turns local sign-in on (see [Emergency access](/en/operations/access#break-glass)) |
 | **Sign-in requests are rate-limited. Retry after the limit resets.** | `429 rate_limited` | One client address made too many sign-in calls | Wait for the time in the `Retry-After` header. If everyone is affected at once, see [Everyone is rate-limited at once](#sign-in-rate-limited) |
-| **Mail delivery is not configured, so verification codes cannot be sent. …** | `503 mail_unavailable` | No mail relay is configured | Sign in with a passkey, or players with a bind code. Configure a relay (see [Mail relay](/en/operations/monitoring#mail-relay)) |
+| **Mail delivery is not configured, so verification codes cannot be sent. …** | `503 mail_unavailable` | No mail relay is configured | Sign in with a passkey, or players with a binding code. Configure a relay (see [Mail relay](/en/operations/monitoring#mail-relay)) |
 | **Mail delivery is rate-limited. …** | `429 mail_rate_limited` | The installation's mail budget is spent: the **Hourly mail cap** (default 120 messages per hour) | See [mail problems](#mail-problems) |
 | **The verification email could not be delivered — …** | `502 mail_undeliverable` | The mail relay refused the message | See [mail problems](#mail-problems) |
 | **Too many incorrect attempts, please request a new verification code.** | `429 otp_locked` | This code has used up its attempts | Request a new code |
 | **Too many wrong codes in 24 hours — email codes for this account are paused. …** | `429 otp_account_locked` | Ten wrong codes for the account within 24 hours | Use a passkey, or see [Email codes are locked for an account](#email-code-locked) |
 | **… This account has had too many wrong attempts, so this sign-in method is paused in new browsers. …** | `429 rate_limited` | Five TOTP or sign-in password attempts for the same sign-in name in new browsers within 24 hours | See [TOTP and password sign-in are paused](#factor-sign-in-paused) |
-| **This is a staff account — use Operator sign-in instead.** | `403 staff_account` | The Minecraft account behind the bind code belongs to staff (Admin and Owner) and cannot sign in on the player console | Sign in on the operator console |
+| **This is a staff account — use Operator sign-in instead.** | `403 staff_account` | The Minecraft account behind the binding code belongs to staff (Admin and Owner) and cannot sign in on the player console | Sign in on the operator console |
 | **This staff account has a passkey — sign in with it.** | `403 staff_passkey` | A staff account with a passkey cannot sign in with an email code | Sign in with the passkey; if it is lost, see **Unbind passkeys** in [User details](/en/guide/administration#user-details) |
 | **The sign-in service is currently unavailable.** | `503 auth_unavailable` | PostgreSQL is unreachable | See [The database is unavailable](#database-unavailable) |
 | **Waiting for in-game approval…** does not end | — | Operator sign-in needs approval from an administrator who is online in the game | See [Operator sign-in waits for approval](#operator-sign-in) |
@@ -886,8 +886,10 @@ A user enters the right code and is still refused, or gets
 **Cause**
 
 Ten wrong email codes for one account within 24 hours, counted across every code sent to it,
-lock email-code sign-in for that account until 24 hours after the first wrong code. Public
-sign-in answers a locked account exactly like a wrong code, and the account's owner receives
+lock email-code sign-in for that account until 24 hours after the first wrong code. Browsers
+that have never signed in to the account share these ten attempts; each browser that has signed
+in to it has ten of its own, so wrong codes from an unknown browser leave the browsers the
+account's owner uses unaffected. Public sign-in answers a locked account exactly like a wrong code, and the account's owner receives
 one mail about the lock. Signed-in steps such as email verification and account migration
 answer `429 otp_account_locked`. Passkey sign-in keeps working.
 
@@ -899,7 +901,8 @@ Each lock is recorded in the audit log as `auth.otp.locked` and counted in
 
 **Resolution**
 
-1. Sign in with a passkey, or wait until the lock ends.
+1. Sign in with a passkey, use a browser that has signed in to the account before, or wait
+   until the lock ends.
 2. To lift the lock early, after you have confirmed that the account's owner locked
    themselves out, delete the account's wrong-code record:
 
@@ -965,9 +968,10 @@ staff account and confirmed in game can approve. The request expires after a sho
 **Resolution**
 
 1. Ask an administrator who is online in the game to run `/felis web op approve <code>`. The
-   command shows whose request it is; the administrator approves it with
-   `/felis web op approve <code> <account>`, naming the account. If the game reports that
-   the account has not been confirmed in game, confirm it with a `/link` bind code as described
+   command shows whose request it is and a confirmation number; after checking the account,
+   the administrator approves it with `/felis web op approve <code> <account> <number>`. When
+   the number is reported as wrong or expired, run the first command again for a new one. If
+   the game reports that the account has not been confirmed in game, confirm it with a `/link` binding code as described
    in [Sign-in](/en/guide/administration#sign-in), then approve.
 2. Sign in with a passkey instead, which needs no in-game approval.
 3. If no staff account can sign in, restore access on the controller host with `sudo felis break-glass`
@@ -1074,7 +1078,7 @@ registrations` and keeps routing on the last server list it received; players re
 ### Linking or claiming fails {#account-link-errors}
 
 A player links a Minecraft account by running `/link` in the game, which returns a one-time
-code, and entering the code in the **Link code** field of the **Minecraft link** card on the
+code, and entering the code in the **Binding code** field of the **Minecraft link** card on the
 **Account** page, then selecting **Link**. Codes have 8 characters (letters and digits,
 without I, O, 0 and 1), are valid for 10 minutes and work once; case and surrounding spaces
 are ignored. Claiming an unowned server requires a linked account and enough quota (see
@@ -1112,7 +1116,7 @@ If `/link` itself fails in the game, check the internal API (see
 
 ## Builds and images {#builds-images}
 
-These entries cover image builds from the **Build Pipeline**, the platform registry and the game images servers run on.
+These entries cover image builds from the **Build pipeline**, the platform registry and the game images servers run on.
 
 ### An image build fails {#build-failures}
 
@@ -1138,7 +1142,7 @@ The build ServiceAccounts `felis-build` and `felis-restore` have no Role anywher
 
 **Diagnosis**
 
-1. In the panel, open **Build Pipeline** and select **Scan & logs** on the failed build. It shows the verdict and up to 100 findings with the blocking ones first, marks findings accepted as known risks as **Accepted**, and offers the Trivy report and the SBOM for download.
+1. In the panel, open **Build pipeline** and select **Scan & logs** on the failed build. It shows the verdict and up to 100 findings with the blocking ones first, marks findings accepted as known risks as **Accepted**, and offers the Trivy report and the SBOM for download.
 2. Read the output of every step:
 
    ```bash
@@ -1174,7 +1178,7 @@ Build pods run Kaniko and Trivy, and Trivy reads a vulnerability database and a 
 | Tool | Copy in the registry |
 | --- | --- |
 | Kaniko | `mirror/kaniko-executor:v1.24.0` |
-| Trivy | `mirror/trivy:0.74.0` |
+| Trivy | `mirror/trivy:0.77.0` |
 | Vulnerability database | `mirror/trivy-db:2` |
 | Java database | `mirror/trivy-java-db:1` |
 
@@ -1285,7 +1289,7 @@ To move a world to a newer build or Minecraft version:
 
 1. Back up the world. Minecraft upgrades chunks as it loads them, and the older version cannot open them again.
 2. Pick the image on the server's **Settings** tab. Picking the current tag again moves the server to that tag's newest build.
-3. Tick **I've backed up the world — change the image** and save.
+3. Tick **The world is backed up. Change the image** and save.
 
 To roll back, set the previous build again (the audit log records `image_from` and `image_to` for every change) and restore the pre-upgrade backup. This works while the registry still holds the old build. To create servers on a specific Minecraft version after the default tag has moved, whitelist its versioned tag ([Images](/en/guide/administration#images)).
 
@@ -1874,6 +1878,7 @@ felis-api checks scheduled tasks every 15 seconds, runs the steps of each task i
 | Result | Detail | Resolution |
 | --- | --- | --- |
 | Skipped | `the server has a new owner since this schedule was saved; save it again to use it` | Ownership changed and the task switched itself off. The new owner reviews the task and saves it to turn it back on. |
+| Skipped | `the account that last saved this schedule lost access to the server; save it again to use it` | The account that last saved the task can no longer manage the server, and the task switched itself off. The server's owner, a collaborator with the Manager role or an Admin reviews the task and saves it to turn it back on. |
 | Skipped | `the server was not running`, `the server was already stopped`, `the server was already running`, `the server has no world yet`, `the server is being given up or deleted`, `the server no longer exists` | The run had nothing to act on. The next run tries again. |
 | Missed | `felis-api was not running at the scheduled time` | felis-api was down for more than 10 minutes past the time. The run is dropped and the next one runs as usual. A one-time task switches itself off once it is missed, and a missed run does not count toward the run limit. |
 | Failed | `felis-api stopped in the middle of this run` | felis-api restarted during the run. Check that the server is in the state you want. |

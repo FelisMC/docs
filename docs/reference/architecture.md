@@ -66,7 +66,7 @@ chart 默认启用网络策略（Helm 参数 `networkPolicies.enabled`），各�
 `minecraft` 命名空间：
 
 - **入站**：默认拒绝全部入站连接。游戏服务器的游戏端口 25565 只接受游戏代理的连接，RCON 端口 25575 只接受 felis-api 与 felis-operator 的连接。
-- **游戏服务器出站**（`felis-server-egress`）：只允许访问集群 DNS 和公网。私有、回环、链路本地、组播与保留地址段始终被排除；安装器另外把主机与各节点自身的全部地址写入 `networkPolicies.serverEgressDenyCIDRs`，公网地址也一并排除。加入新节点后，在控制节点上重新运行安装命令以更新该列表。
+- **游戏服务器出站**（`felis-server-egress`）：只允许访问集群 DNS 和公网。私有、回环、链路本地、组播与保留地址段始终被排除；安装器另外把主机与各节点自身的全部地址写入 `networkPolicies.serverEgressDenyCIDRs`，公网地址也一并排除。加入新节点后，在控制节点上重新运行安装命令以更新该列表，手动添加的地址段予以保留。
 - **登录空间**（`felis-login-to-internal-api`）：游戏服务器中只有登录空间可以访问 felis-api 的内部接口 8081。
 
 `felis` 命名空间：
@@ -118,7 +118,7 @@ chart 默认启用网络策略（Helm 参数 `networkPolicies.enabled`），各�
 ### 镜像构建 {#image-builds}
 
 1. 玩家在「我的提交」上传整合包，内容保存在上传存储中（上传卷或 S3 兼容存储）。
-2. 管理员在「审核提交」中批准投稿。
+2. 管理员在「投稿审核」中批准投稿。
 3. felis-api 在 `felis-build` 命名空间创建构建任务。任务的初始化容器使用 `build` 服务令牌从内部接口读取构建上下文，Kaniko 构建镜像，Trivy 执行安全扫描。Kaniko 和 Trivy 镜像来自镜像仓库中的副本，由 CronJob `felis-build-tools` 保持更新。
 4. 构建产出的镜像推送到集群内镜像仓库，并加入镜像白名单，之后可在创建服务器时选用。
 

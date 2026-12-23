@@ -100,6 +100,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 - 管理 API 密钥，即 `/api/v1/account/api-tokens` 下的接口。
 - 增加、删除或更改账户的登录方式，以及退出其他设备。
+- 添加、更改或移除服务器协作者，以及将服务器分配给其他用户。
 - 修改平台设置、管理用户、启动或重试平台任务、导出审计日志等平台管理操作，见[平台任务接口](#platform-tasks)。
 
 ### 首次设置锁定 {#setup-lockdown}
@@ -154,7 +155,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 我的提交 | `/api/v1/me/submissions…` | `app` | 整合包投稿与上传 |
 | 服务器管理 | `POST /api/v1/servers`、`PATCH /api/v1/servers/{name}`、`/api/v1/fleet`、`/api/v1/nodes`、`/api/v1/servers/{name}/migrations…` | `admin` | 创建与修改服务器、全平台服务器列表、执行节点、服务器迁移 |
 | 镜像与构建 | `/api/v1/images`、`/api/v1/images/build…` | `admin` | 镜像白名单；构建、构建日志、取消、安全扫描与 SBOM |
-| 审核提交 | `/api/v1/submissions…` | `admin` | 批准或拒绝投稿 |
+| 投稿审核 | `/api/v1/submissions…` | `admin` | 批准或拒绝投稿 |
 | 用户管理 | `/api/v1/users…` | `owner` | 用户、配额、会话、Passkey、游戏角色绑定 |
 | 平台设置 | `/api/v1/settings/…`、`/api/v1/updates/…`、`/api/v1/platform/db-backup` | `owner` | 玩家进入策略、唤醒与归档策略、自助建服默认配额、心跳、故障切换、邮件中继、认证源、API 密钥开关、版本更新报告、数据库备份状态 |
 | 故障切换 | `/api/v1/nodes/{node}/failover` | `owner` | 读取切换计划并对失联节点执行故障切换 |

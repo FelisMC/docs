@@ -179,7 +179,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `trivy_db_repository` | `<registry>/mirror/trivy-db:2` | 漏洞数据库所在的仓库。 |
 | `trivy_java_db_repository` | `<registry>/mirror/trivy-java-db:1` | Java 数据库所在的仓库。 |
 
-另见[上传存储](/operations/storage#upload-storage)和[构建流水线与审核提交](/guide/administration#submissions)。
+另见[上传存储](/operations/storage#upload-storage)和[构建流水线与投稿审核](/guide/administration#submissions)。
 
 ### [registry.s3] {#registry-s3}
 

@@ -67,7 +67,7 @@ A backup of a running server leaves the server running. **Back up now** on a run
 1. felis-api admits the backup only for a server that is running and ready, and whose world no other operation holds.
 2. Over RCON, it turns saving off (`save-off`) and writes everything in memory to disk (`save-all flush`, allowed up to 2 minutes on a large world).
 3. The backup Job copies the world into a scratch volume on the same node. On XFS and Btrfs each file is cloned by reflink, which makes the copy near-instant regardless of the world's size. The copy does not start when the scratch volume has less free space than the world occupies.
-4. felis-api turns saving back on (`save-on`) as soon as the copy finishes, and the backup releases the world: the console, restarts, the file manager and wake-ups are available again. The archive, its sha256 and the read-back run from the copy while the game keeps running.
+4. felis-api turns saving back on (`save-on`) as soon as the copy finishes, and the backup releases the world: the console, restarts, the file manager and wake-ups are available again. If saving cannot be turned back on, felis-api keeps retrying until it succeeds or the server restarts. The archive, its sha256 and the read-back run from the copy while the game keeps running.
 
 Players stay connected. Saving pauses only for the copy, typically a few seconds for a few GB, and for at most 5 minutes: a copy still running then is dropped and saving is turned back on. A server whose saving was already off before the backup keeps it off afterwards.
 
@@ -214,7 +214,7 @@ Idle-world removal follows these rules:
 - A world is removed only when its server has had no join for more than 15 days. The 15-day limit is fixed. A join or a claim of the server restarts the clock.
 - The owner receives an email warning 3 days and 1 day before removal (`warn_before`), at the owner's verified address, through the mail relay ([Mail relay](/en/operations/monitoring#mail-relay)). Without a relay no warning is sent; a warning counts as sent only once it is delivered. Unowned servers receive no warning and are still removed.
 - System servers (`spec.reaperExempt=true`) are never removed.
-- A server that is still running is told to stop and is left for the next run. The world is archived first, under a maintenance lock that keeps the server from starting. When archiving fails or the backup store is full, the world is kept.
+- A server that is still running is told to stop and is left for the next run. The world is archived first, under a maintenance lock that keeps the server from starting. When archiving fails or the backup store is full, the world is kept. When the world changes after it was archived and before it is removed, for example through a file edit, a restore or a console command, the next run archives it again before removing it.
 - The archive is kept for `retention`: 90 days by default, **Days a removed world's archive is kept** in the panel.
 
 ::: warning
@@ -442,6 +442,8 @@ The panel starts the Job `felis-offsite-rebuild-<task ID>`, which runs as the Se
 6. With **Take over the bucket afterwards** on, makes this installation the bucket's writer.
 
 The panel is unavailable while the database is restored. Reopen the page and sign in with an account of the original installation; the task then shows the outcome and the Job's log. The rebuild keeps its progress on the volume `felis-backups`: when the task fails, fix the cause shown in the log and choose **Start rebuild** again, and the steps already done are skipped. Servers whose worlds could not be restored are listed in the task log and are retried by the next rebuild.
+
+Choosing **Start rebuild** after a finished rebuild runs a new one from the beginning; with only **Take over the bucket afterwards** on, it performs the takeover alone. Once the database has been restored, an unfinished rebuild stays on its bundle; to use another bundle, turn on **Overwrite existing servers**, which starts the rebuild over.
 
 ### Checks after a rebuild {#rebuild-checks}
 

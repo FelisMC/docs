@@ -116,7 +116,7 @@ sequenceDiagram
 
 ## Account linking {#account-link}
 
-When a player runs `/link` in the game, the plugin reads the verified online-mode UUID and asks felis-api to mint a one-time 8-character bind code, which it shows in chat. When no authentication source is given, felis-api derives it from the UUID version: a version 3 UUID is treated as a third-party authentication source, anything else as Mojang. The player then submits the code in the panel; felis-api trims surrounding whitespace, converts it to upper case and checks it. A valid code writes the link and deletes the code; repeating the verification as the same user creates no duplicate, and the link of a disabled or deleted user is taken over. See [Player access](/en/guide/players#account-linking) for how players use it.
+When a player runs `/link` in the game, the plugin reads the verified online-mode UUID and asks felis-api to mint a one-time 8-character binding code, which it shows in chat. When no authentication source is given, felis-api derives it from the UUID version: a version 3 UUID is treated as a third-party authentication source, anything else as Mojang. The player then submits the code in the panel; felis-api trims surrounding whitespace, converts it to upper case and checks it. A valid code writes the link and deletes the code; repeating the verification as the same user creates no duplicate, and the link of a disabled or deleted user is taken over. See [Player access](/en/guide/players#account-linking) for how players use it.
 
 ```mermaid
 sequenceDiagram

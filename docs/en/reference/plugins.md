@@ -22,7 +22,7 @@ This page describes the Java plugins and mods in the repository's `plugins/` dir
 What each module does:
 
 - **The Velocity plugin** (plugin ID `felis-link`) is a full proxy plugin: it recognizes servers by subdomain, registers backends dynamically, wakes sleeping servers and holds players until they are ready, routes by the [player entry policy](/en/guide/players#entry-policy), provides the `/link`, `/felis` and `/invite` commands, and approves staff logins in the game. It reaches felis-api directly through the internal face; see [Velocity routing](#velocity-routing).
-- **The Limbo plugin** turns the login space into the authentication gate: it serves a readiness endpoint, mints a bind code for players who have not linked an account, and holds them until they complete the link in the panel. See [Login space image](/en/reference/limbo).
+- **The Limbo plugin** turns the login space into the authentication gate: it serves a readiness endpoint, mints a binding code for players who have not linked an account, and holds them until they complete the link in the panel. See [Login space image](/en/reference/limbo).
 - **The Paper plugin** provides the lobby's `/menu` chest interface and the lobby protection rules. It holds no felis-api token and talks to the game proxy only over the `felis:control` plugin-message channel; see [Lobby menu](#lobby-menu).
 - **The Fabric, Forge and NeoForge mods** provide `/link` only, for standalone online-mode servers outside the Felis network.
 
@@ -35,7 +35,7 @@ Inside a Felis network, the game proxy's `/link` serves every backend and takes 
 :::
 
 ::: danger The token a mod holds is a real credential
-A mod's token can mint a bind code for any UUID. Anyone who can read that server's files (its operator, any plugin or mod on it, the holder of a copied backup) can bind a not-yet-linked player's account to their own panel account. Install a mod only on a server whose operator you trust with that, and give it the `limbo` token: it opens only the link-code, link-status and blacklist endpoints. The `velocity` token can also approve staff logins and wake or claim servers for any player; keep it in the game proxy. A cluster install has no command to replace a token yet; if a token may have leaked, remove the mod and its `felis-link.properties` from that server at once.
+A mod's token can mint a binding code for any UUID. Anyone who can read that server's files (its operator, any plugin or mod on it, the holder of a copied backup) can bind a not-yet-linked player's account to their own panel account. Install a mod only on a server whose operator you trust with that, and give it the `limbo` token: it opens only the link-code, link-status and blacklist endpoints. The `velocity` token can also approve staff logins and wake or claim servers for any player; keep it in the game proxy. A cluster install has no command to replace a token yet; if a token may have leaked, remove the mod and its `felis-link.properties` from that server at once.
 :::
 
 ## Minecraft versions {#minecraft-versions}

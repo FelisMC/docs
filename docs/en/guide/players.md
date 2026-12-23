@@ -16,7 +16,7 @@ Each server is reached at `<subdomain>.<root>`, which can be copied from the pan
 With the default player entry policy, joining works like this:
 
 1. The game proxy (Velocity) verifies the player's game identity: first with Mojang, then with the enabled third-party sources in order. See [Authentication sources](#auth-sources).
-2. The player enters the login space. A player without a linked panel account gets a bind code there and completes the web sign-in (see [Account linking](#account-linking)); a linked player passes straight through.
+2. The player enters the login space. A player without a linked panel account gets a binding code there and completes the web sign-in (see [Account linking](#account-linking)); a linked player passes straight through.
 3. If the target server is running, the player is moved there directly. If it is stopped or hibernated, Felis starts or resumes it according to its [autostart policy](/en/guide/servers#autostart); the player waits in the login space (or the lobby when the lobby server is enabled), hears a progress line every minute, and is moved over once the server is ready.
 
 The Owner can change how players enter, for example straight to a main server or without account linking. See [Player entry policy](#entry-policy).
@@ -39,7 +39,7 @@ In the lobby, run `/menu` to open the server menu. The menu follows the player's
 
 | Command | Purpose |
 | --- | --- |
-| `/link` | Get a one-time bind code for linking a panel account. |
+| `/link` | Get a one-time binding code for linking a panel account. |
 | `/menu` | Open the server menu in the lobby. |
 | `/felis` | Show the proxy and routing status; `/felis help` lists every command. |
 | `/felis server` | List the servers the proxy knows. |
@@ -48,7 +48,7 @@ In the lobby, run `/menu` to open the server menu. The menu follows the player's
 | `/felis claim` | Claim the server you are on. |
 | `/felis migrate` | Start an account migration that moves your servers to another account. |
 | `/felis web` | Show the web console addresses. |
-| `/felis web op approve <code>` | Review and approve a pending operator sign-in; Admins and the Owner only. |
+| `/felis web op approve <code>` | Review a pending operator sign-in and get the confirmation number needed to approve it; Admins and the Owner only. |
 | `/invite <player>` | Invite an online player to the server you are on; they accept with `/invite accept` or decline with `/invite deny`. |
 
 The `/felis` commands are not available in the login space; finish signing in first.
@@ -68,27 +68,27 @@ For other join problems, see [Players cannot join](/en/operations/troubleshootin
 
 ## Account linking {#account-linking}
 
-Account linking binds a panel account to a verified game identity. Claiming, starting, stopping and managing servers require it. A bind code has 8 characters, is valid for about 10 minutes and can be used once.
+Account linking binds a panel account to a verified game identity. Claiming, starting, stopping and managing servers require it. A binding code has 8 characters, is valid for about 10 minutes and can be used once.
 
 ### First sign-in to the player console {#first-sign-in}
 
-Players need no prior registration; a bind code from the game creates their account and signs them in:
+Players need no prior registration; a binding code from the game creates their account and signs them in:
 
-1. Connect with Minecraft Java Edition. The login space opens a login book and posts the bind code and the player console link in chat.
+1. Connect with Minecraft Java Edition. The login space opens a login book and posts the binding code and the player console link in chat.
 2. Open the link in the system browser. It is usually `https://console.<root>`; when the platform uses direct access, the link carries the panel port, for example `https://console.<root>:30443`, see [Access methods](/en/operations/access#panel-links). Do not use the in-app browser of WeChat or QQ, where passkeys do not work.
-3. Select **Sign in with Bind Code**, enter the code and select **Verify & Sign In**. Felis creates the account, links the game identity and signs you in.
+3. Select **Sign in with a binding code**, enter the code and select **Verify & Sign In**. Felis creates the account, links the game identity and signs you in.
 4. Return to the game. Once the login space sees the link, it sends you to the target server (or to the lobby when the lobby server is enabled and no server was matched).
 
-The login space waits 600 seconds by default and then disconnects; reconnect for a new bind code. Afterwards, run `/link` in game at any time for a new code to sign in with. Once you verify an email address or register a passkey on the **Account** page, you can also sign in with an email code or a passkey.
+The login space waits 600 seconds by default and then disconnects; reconnect for a new binding code. Afterwards, run `/link` in game at any time for a new code to sign in with. Once you verify an email address or register a passkey on the **Account** page, you can also sign in with an email code or a passkey.
 
 ### Linking an existing account {#link-existing}
 
-1. Run `/link` in game to get a bind code.
+1. Run `/link` in game to get a binding code.
 2. In the panel, open **Account**, enter the code under **Minecraft link** and select **Link**.
 
 A game identity can be linked to one panel account only. For link errors, see [Account link and claim errors](/en/operations/troubleshooting#account-link-errors).
 
-The Owner and Admins can also link by profile lookup: on the **Account** page, choose an **Authentication source**, enter a **Minecraft role name or UUID**, select **Look up role**, then **Confirm role link**. When a source has no role lookup API configured, use an in-game bind code instead. Game identities of Admins and the Owner cannot be used to sign in to the player console; they sign in to the operator console. See [Roles](/en/guide/administration#roles).
+The Owner and Admins can also link by profile lookup: on the **Account** page, choose an **Authentication source**, enter a **Minecraft profile name or UUID**, select **Look up profile**, then **Confirm profile link**. When a source has no profile lookup API configured, use an in-game binding code instead. Game identities of Admins and the Owner cannot be used to sign in to the player console; they sign in to the operator console. See [Roles](/en/guide/administration#roles).
 
 ### Account settings {#account-settings}
 
@@ -112,7 +112,7 @@ An account migration moves every server of a retired account to another account:
 3. Enter the **Account ID** shown on the destination account's **Account** page and select **Issue code**. The transfer code is shown once, and a notification goes to the verified email address.
 4. Sign in to the destination account, enter the transfer code under **Account migration** and select **Redeem**.
 
-After the migration, the retired account is disabled. If the destination account's quota is too small, the redemption is refused and the code stays valid; redeem it again once the quota is raised. Scheduled tasks on the moved servers are switched off until the new owner reviews and saves them.
+The platform Owner's account cannot be the retired account; it can only be the destination. After the migration, the retired account is disabled. If the destination account's quota is too small, the redemption is refused and the code stays valid; redeem it again once the quota is raised. Scheduled tasks on the moved servers are switched off until the new owner reviews and saves them.
 
 ## Authentication sources {#auth-sources}
 
@@ -128,13 +128,13 @@ Authentication sources decide which game identities the game proxy accepts. Moja
    | Permanent source ID | A unique ID without colons or surrounding spaces. It becomes permanent when saved, which preserves player UUIDs and account links. |
    | Name collision prefix | 1–4 letters or digits, unique regardless of case. When a player of this source has the name of an official account, their in-game name becomes `<prefix>_<name>`. |
    | Authentication endpoint (hasJoined) | The full `hasJoined` URL. HTTPS is required; HTTP is allowed only for localhost or private IPs. No query or fragment. |
-   | Role lookup API root (optional) | Leave empty for a standard `hasJoined` URL; for a custom path, enter the Yggdrasil API root so roles can be looked up by name or UUID. |
+   | Profile lookup API root (optional) | Leave empty for a standard `hasJoined` URL; for a custom path, enter the Yggdrasil API root so profiles can be looked up by name or UUID. |
 
-3. Check the endpoint with **Test connection** on the source card. The check passes when the endpoint answers HTTP 204 for an unused session; it saves nothing and checks neither launcher configuration nor the role lookup API.
-4. Use **Move source up** and **Move source down** to set the order.
+3. Check the endpoint with **Test connection** on the source card. The check passes when the endpoint answers HTTP 204 for an unused session; it saves nothing and checks neither launcher configuration nor the profile lookup API.
+4. Use the move up and move down buttons beside each source's title to set the order.
 5. Select **Save & apply**.
 
-A saved configuration applies to the next login and role lookup without a restart, and online players stay connected. The configuration saved in the panel takes precedence over the `[[auth_source]]` list of the installation configuration, which the page imports when it is first opened.
+A saved configuration applies to the next login and profile lookup without a restart, and online players stay connected. The configuration saved in the panel takes precedence over the `[[auth_source]]` list of the installation configuration, which the page imports when it is first opened.
 
 ### Identities, disabling and deleting {#auth-identities}
 
@@ -207,7 +207,7 @@ Lobby settings:
 | Player behavior & protection | Default player game mode (Adventure); Return to world spawn on join, Protect against building and damage, Prevent player damage, Prevent hunger, Return to spawn after a void fall (all on). Players with building access keep their own game mode. |
 | World environment | Difficulty (Peaceful); Fixed time (0–23999, default 6000); Freeze world time, Keep clear weather, Keep inventory on death, Respawn immediately (on); Allow PvP, Allow natural mob spawning, Allow mob griefing, Allow TNT explosions, Show advancement announcements (off). |
 
-Login space settings are in the **Login guidance & waiting** group: Login book title, Login book author, Login page heading, Login link text, Login instructions, Open the login book automatically (on), and Login timeout (30–3600 seconds, default 600). Bind codes and sign-in links are generated by Felis, and the chat prompts stay on. An explicitly configured `FELIS_LOGIN_TIMEOUT_SECONDS` environment variable overrides the login timeout set here.
+Login space settings are in the **Login guidance & waiting** group: Login book title, Login book author, Login page heading, Login link text, Login instructions, Open the login book automatically (on), and Login timeout (30–3600 seconds, default 600). Binding codes and sign-in links are generated by Felis, and the chat prompts stay on. An explicitly configured `FELIS_LOGIN_TIMEOUT_SECONDS` environment variable overrides the login timeout set here.
 
 Text fields hold up to 512 characters. If the settings file is damaged, the game uses defaults for whatever it cannot read; the page keeps the settings that are still valid, and saving writes them over the file.
 

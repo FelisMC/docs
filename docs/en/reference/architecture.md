@@ -66,7 +66,7 @@ The chart enables network policies by default (Helm value `networkPolicies.enabl
 The `minecraft` namespace:
 
 - **Inbound**: every inbound connection is denied by default. A game server's game port 25565 accepts connections only from the game proxy, and the RCON port 25575 only from felis-api and felis-operator.
-- **Game server outbound** (`felis-server-egress`): only the cluster DNS and the internet are reachable. Private, loopback, link-local, multicast and reserved ranges are always excluded; the installer also writes every address of the host and of each node into `networkPolicies.serverEgressDenyCIDRs`, so their public addresses are excluded as well. After adding a node, run the install command again on the controller node to update that list.
+- **Game server outbound** (`felis-server-egress`): only the cluster DNS and the internet are reachable. Private, loopback, link-local, multicast and reserved ranges are always excluded; the installer also writes every address of the host and of each node into `networkPolicies.serverEgressDenyCIDRs`, so their public addresses are excluded as well. After adding a node, run the install command again on the controller node to update that list; ranges added by hand are kept.
 - **Login space** (`felis-login-to-internal-api`): among the game servers, only the login space can reach the felis-api internal face on 8081.
 
 The `felis` namespace:
@@ -98,7 +98,7 @@ The following Helm values add exceptions; see [Helm values](/en/reference/config
 ### Player joins {#player-join}
 
 1. The player connects to `<server>.<root_domain>` or the root domain. The game proxy runs in online mode and confirms the player's identity with Mojang and the configured authentication sources through the internal face's session verification.
-2. The game proxy follows the [player entry policy](/en/guide/players#entry-policy). When a panel account link is required, a new connection enters the login space first; a player who has not linked an account gets a bind code there and completes the link in the panel.
+2. The game proxy follows the [player entry policy](/en/guide/players#entry-policy). When a panel account link is required, a new connection enters the login space first; a player who has not linked an account gets a binding code there and completes the link in the panel.
 3. Once the link is complete, the login space asks for the player's release; the game proxy confirms the link again and sends the player to the lobby or to the target server it remembered.
 4. When the target server is asleep, the game proxy wakes it through the internal face and the player waits in the lobby; once the server is ready, the proxy transfers the player and reports the join.
 

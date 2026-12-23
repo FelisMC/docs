@@ -93,7 +93,7 @@ The mock API lives in `panel/dev/` and is loaded only by `npm run dev:mock`. Its
 | Sign-in method | Input | Signs in as |
 | --- | --- | --- |
 | Email code | Any email address, code `123456` | `owner` |
-| Bind code | `LINK1234` | `linked` |
+| Binding code | `LINK1234` | `linked` |
 | Passkey | Any assertion | `owner` |
 | Staff login | Any email address, code `123456`; approved automatically after about 9 seconds; an address starting with `expire` lapses after 20 seconds | `owner` |
 

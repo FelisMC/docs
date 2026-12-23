@@ -87,7 +87,7 @@ On every start the platform writes `eula.txt`, and `server-port`, `online-mode` 
 Server owners and administrators select "Change server software" in the **Server software** section of the server's **Settings** tab.
 
 1. Select the core, game version, build and Java version.
-2. When changing the core or game version, select "I've backed up the world — change the software". Changing only the build or Java version needs no confirmation.
+2. When changing the core or game version, select "The world is backed up. Change the software". Changing only the build or Java version needs no confirmation.
 3. Select "Save Config". The change takes effect on the server's next start.
 
 After a core or game version change the world is opened by the new version, and upgraded chunks cannot be used by older versions; [back up the world](/en/guide/servers#server-backups) first. The platform removes the server files it downloaded for the old version; the world, configuration, plugins and mods are kept. The server owner checks whether mods and plugins are compatible with the new version.
@@ -100,7 +100,7 @@ A custom jar runs server software the platform does not list, such as hybrid or 
 
 For a new server:
 
-1. In "New server", select "Custom jar" and drag the jar onto the "Jar file" area, or click it and choose the file. The jar is uploaded to the server's root folder under its own name; to put it elsewhere, select "Put it elsewhere" and enter a path relative to the root folder, such as `pack/server.jar`. The folders in the path are created automatically.
+1. In "New server", select "Custom jar" and drag the jar onto the "Jar file" area, or click it and choose the file. The jar is uploaded to the server's root folder under its own name; to put it elsewhere, select "Use another location" and enter a path relative to the root folder, such as `pack/server.jar`. The folders in the path are created automatically.
 2. Select the Java version, accept the Minecraft EULA and create the server. Once the server is created, the chosen jar is uploaded; if the upload fails, the dialog offers "Retry upload" without creating the server again.
 3. Start the server.
 

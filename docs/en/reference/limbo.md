@@ -26,14 +26,14 @@ Limbo has no RCON, so Felis cannot use its usual RCON readiness probe, and a pla
 A player who reaches the login space has had their UUID verified by the game proxy in online mode but has not linked a panel account yet. When the player joins, the plugin runs this flow off the tick thread:
 
 1. Checks the username-collision blacklist and disconnects a barred UUID. The genuine account with the same name has a different UUID and passes.
-2. Mints a one-time bind code for the verified UUID through the felis-api internal face.
-3. Opens a login book with a clickable link to the player console and sends the bind code in chat. It tells the player to finish in the system browser: in-app browsers such as those of WeChat and QQ do not support passkeys.
+2. Mints a one-time binding code for the verified UUID through the felis-api internal face.
+3. Opens a login book with a clickable link to the player console and sends the binding code in chat. It tells the player to finish in the system browser: in-app browsers such as those of WeChat and QQ do not support passkeys.
 4. Checks the link status every second. Once the player has entered the code in the panel, the plugin asks for the player's release over the `felis:control` channel and repeats the request with backoff until the player has left; the game proxy confirms the link again and sends the player to the lobby or to the target server it remembered.
 5. Disconnects the player on a blacklist match, a refused code, an expired sign-in window, or when the player has not left the login space within 120 seconds of the release. Authentication failures never let a player through.
 
 If felis-api is unavailable when a player joins (a connection failure or a `5xx`), the plugin retries with backoff for up to 60 seconds before turning the player away. While it retries, the plugin also asks for the release: the game proxy keeps the link confirmations of the last 10 minutes, so a player who signed in a few minutes earlier still gets through a felis-api restart, and anyone else is refused.
 
-When the player entry policy uses the login space as the waiting place while a server starts, waiting players receive no bind code and no sign-in timer starts; the game proxy's waiting queue controls the start-up progress.
+When the player entry policy uses the login space as the waiting place while a server starts, waiting players receive no binding code and no sign-in timer starts; the game proxy's waiting queue controls the start-up progress.
 
 ### Messages players see {#player-messages}
 
@@ -69,7 +69,7 @@ When the API configuration is missing, or neither `FELIS_PANEL_HOSTNAME` nor `FE
 In a Felis installation this configuration is wired in automatically; you do not set it by hand:
 
 - **Non-secret variables**: felis-api writes `FELIS_API_BASE_URL`, `FELIS_ROOT_DOMAIN`, `FELIS_PANEL_HOSTNAME` and `FELIS_LOBBY_SERVER` into the environment of the `login` system server. The internal API URL is derived from the namespace felis-api runs in.
-- **Service token**: the login space has its own `limbo` token (Secret `felis-limbo-token`), which can only mint link codes, read link status, check the blacklist and read the player entry policy. The chart creates this Secret in both the `felis` and `minecraft` namespaces with the same value and keeps it on upgrade. The operator injects `FELIS_SERVICE_TOKEN` only into the login space's Pod, selected by the reserved name `login` together with the label `felis.lolicon.best/system-role=login`, so a user server cannot obtain the token by choosing a name. Without the token, the plugin serves only the readiness check.
+- **Service token**: the login space has its own `limbo` token (Secret `felis-limbo-token`), which can only mint binding codes, read link status, check the blacklist and read the player entry policy. The chart creates this Secret in both the `felis` and `minecraft` namespaces with the same value and keeps it on upgrade. The operator injects `FELIS_SERVICE_TOKEN` only into the login space's Pod, selected by the reserved name `login` together with the label `felis.lolicon.best/system-role=login`, so a user server cannot obtain the token by choosing a name. Without the token, the plugin serves only the readiness check.
 - **Service address**: `FELIS_API_BASE_URL` points at the ClusterIP Service `felis-api-internal` (port `8081`) in the control-plane namespace. It is separate from the external Service `felis-api` (port `443`), so the internal face is never published on a node's external address.
 - **Network policy**: `felis-server-egress` limits outbound traffic in the `minecraft` namespace to DNS and the internet, so game servers cannot reach the internal face by default. `felis-login-to-internal-api` opens only the path from the login space's Pod to felis-api port `8081`, with the same selection as the token injection.
 
@@ -87,7 +87,7 @@ The **Login guidance & waiting** part configures:
 - opening the login book automatically;
 - the login timeout (30–3600 seconds). An explicitly set `FELIS_LOGIN_TIMEOUT_SECONDS` environment variable takes precedence over this setting.
 
-The bind code, the login link and the chat prompts are generated by the system and stay enabled; the authentication flow and the release target are maintained by the system and are not customizable. The settings are stored in `/data/felis-experience.json`.
+The binding code, the login link and the chat prompts are generated by the system and stay enabled; the authentication flow and the release target are maintained by the system and are not customizable. The settings are stored in `/data/felis-experience.json`.
 
 To change the scene and other content:
 

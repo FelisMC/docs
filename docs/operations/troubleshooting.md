@@ -274,7 +274,7 @@ sudo k3s kubectl -n minecraft get events --field-selector involvedObject.name=<s
 **解决**
 
 1. 等待提示期和关闭时的保存完成。Pod 退出后，「停止中」变为「已停止」。
-2. 普通停止无响应时，Owner 在服务器「设置」页的「危险操作」中选择「应急停止」并确认。应急停止先保存停止意图（`desiredState=Stopped`），再将服务器的 StatefulSet 缩容至零，绕过游戏的 RCON 和 operator。正常的终止宽限期照常适用，不删除任何世界，但游戏尚未保存的更改可能丢失。副本目标仍大于零，或游戏 Pod 仍在运行或退出时，面板显示「停止中」。缩容失败时，停止意图保持已保存状态，面板提示结果未确认。
+2. 普通停止无响应时，所有者在服务器「设置」页的「危险操作」中选择「应急停止」并确认。应急停止先保存停止意图（`desiredState=Stopped`），再将服务器的 StatefulSet 缩容至零，绕过游戏的 RCON 和 operator。正常的终止宽限期照常适用，不删除任何世界，但游戏尚未保存的更改可能丢失。副本目标仍大于零，或游戏 Pod 仍在运行或退出时，面板显示「停止中」。缩容失败时，停止意图保持已保存状态，面板提示结果未确认。
 3. 控制 API 本身离线时，在服务器页面展开「主机侧应急停止步骤」，在主机上依次执行其中的命令。部署使用其他命名空间时，替换其中的 `minecraft`：
 
    ```bash
@@ -502,7 +502,7 @@ sudo k3s kubectl -n minecraft get minecraftservers login lobby
 | `503 at_capacity` | `集群当前已满——「<server>」暂时无法启动。请稍后再试。` | 已达到运行服务器上限 | 停止其他服务器，或提高上限 |
 | 其他返回 | `现在无法启动「<server>」。请稍后再试。` | 代理日志记录 `Felis: wake <server> failed (status=…)` | 查看代理日志，见[内部 API 错误](#internal-api-errors) |
 
-Owner 在「平台设置 → 玩家进入」的「启动与唤醒策略」卡片中设置运行服务器上限和唤醒冷却时间：
+所有者在「平台设置 → 玩家进入」的「启动与唤醒策略」卡片中设置运行服务器上限和唤醒冷却时间：
 
 - 「同时运行的服务器上限（0–10000）」：0 表示不限制。该上限适用于面板启动、游戏内唤醒和计划任务启动；系统服务始终可以启动。上限在准入时检查，因此并发请求可能短暂超出上限；降低上限不会停止正在运行的服务器。能否实际调度服务器仍取决于可用内存。
 - 「唤醒冷却时间（0–3600 秒）」：同一服务器两次被接受的唤醒请求之间的最短间隔；0 表示关闭冷却。
@@ -603,9 +603,9 @@ Felis 根据请求的域名识别运维控制台：`admin_hostname`，默认为 
 
 | 提示 | 返回 | 原因 | 解决办法 |
 | --- | --- | --- | --- |
-| 「Owner 账户未初始化，登录不可用」 | — | 尚未创建 Owner | 在主控主机上执行 `sudo felis setup-link`，打开其输出的一次性设置链接（见[初始化向导](/guide/deployment#setup-wizard)） |
+| 「所有者账户未初始化，登录不可用」 | — | 尚未创建所有者账户 | 在主控主机上执行 `sudo felis setup-link`，打开其输出的一次性设置链接（见[初始化向导](/guide/deployment#setup-wizard)） |
 | 「设置链接无效或已被使用」 | — | 一次性设置链接已过期或已使用 | 执行 `sudo felis setup-link -new-link` 获取新链接 |
-| 「当前部署已禁用本地登录，请通过组织的安全入口访问控制台。」 | `403 local_auth_disabled` | 平台设置 `local_auth_enabled` 关闭或缺失。创建首个 Owner 时会开启该设置。关闭期间，已有会话同样会被拒绝 | 执行 `sudo felis break-glass` 创建或恢复 Owner，该操作会开启本地登录（见[应急访问](/operations/access#break-glass)） |
+| 「当前部署已禁用本地登录，请通过组织的安全入口访问控制台。」 | `403 local_auth_disabled` | 平台设置 `local_auth_enabled` 关闭或缺失。创建首个所有者账户时会开启该设置。关闭期间，已有会话同样会被拒绝 | 执行 `sudo felis break-glass` 创建或恢复所有者账户，该操作会开启本地登录（见[应急访问](/operations/access#break-glass)） |
 | 「登录请求已触发限流，请等待限流解除后重试。」 | `429 rate_limited` | 同一客户端地址发出的登录请求过多 | 按 `Retry-After` 响应头给出的时间等待。所有人同时受影响时，见[所有人同时被限流](#sign-in-rate-limited) |
 | 「邮件服务未配置，无法发送验证码。…」 | `503 mail_unavailable` | 未配置邮件中继 | 使用 Passkey 登录，玩家也可使用游戏绑定码登录。配置邮件中继（见[邮件中继](/operations/monitoring#mail-relay)） |
 | 「邮件发送已触发限流，…」 | `429 mail_rate_limited` | 整个安装的邮件额度已用完，即「每小时发信上限」（默认每小时 120 封） | 见[邮件问题](#mail-problems) |
@@ -613,7 +613,7 @@ Felis 根据请求的域名识别运维控制台：`admin_hostname`，默认为 
 | 「验证码错误次数过多，请重新获取验证码。」 | `429 otp_locked` | 当前验证码的尝试次数已用完 | 重新获取验证码 |
 | 「24 小时内验证码错误次数已达上限，此账号的邮箱验证码暂时停用，…」 | `429 otp_account_locked` | 该账户 24 小时内输错验证码 10 次 | 使用 Passkey，或见[账户的邮箱验证码被锁定](#email-code-locked) |
 | 「…该账号的错误尝试次数过多，新浏览器上的此登录方式已暂停。…」 | `429 rate_limited` | 同一登录名 24 小时内在新浏览器上尝试 TOTP 动态口令或登录密码 5 次 | 见[TOTP 与密码登录被暂停](#factor-sign-in-paused) |
-| 「该账户为管理员账户——请使用管理员登录。」 | `403 staff_account` | 游戏绑定码对应的 Minecraft 账户属于工作人员（Admin 和 Owner），不能用于玩家控制台登录 | 在运维控制台登录 |
+| 「该账户为管理员账户——请使用管理员登录。」 | `403 staff_account` | 游戏绑定码对应的 Minecraft 账号属于工作人员（管理员和所有者），不能用于玩家控制台登录 | 在运维控制台登录 |
 | 「该管理员账户已设置 Passkey，请使用 Passkey 登录。」 | `403 staff_passkey` | 已设置 Passkey 的工作人员账户不能使用邮箱验证码登录 | 使用 Passkey 登录；Passkey 丢失时，见[用户详情](/guide/administration#user-details)中的「解绑 Passkey」 |
 | 「登录服务当前不可用。」 | `503 auth_unavailable` | PostgreSQL 不可达 | 见[数据库不可用](#database-unavailable) |
 | 「等待游戏内批准…」一直不结束 | — | 管理员登录需要一位在游戏内在线的管理员批准 | 见[管理员登录等待批准](#operator-sign-in) |
@@ -650,7 +650,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep 'sign-in rate limit keys 
 
 **原因**
 
-同一账户 24 小时内输错邮箱验证码 10 次（累计发给该账户的所有验证码），该账户的邮箱验证码登录即被锁定，直到首次输错后满 24 小时。公开登录对已锁定账户的回复与验证码错误完全相同，账户所有者会收到一封锁定通知邮件。邮箱验证、账户迁移等已登录状态下的验证步骤返回 `429 otp_account_locked`。Passkey 登录不受影响。
+同一账户 24 小时内输错邮箱验证码 10 次（累计发给该账户的所有验证码），该账户的邮箱验证码登录即被锁定，直到首次输错后满 24 小时。从未登录过该账户的浏览器共用这 10 次；登录过该账户的浏览器各自单独计 10 次，因此他人在陌生浏览器上输错不影响账户所有者常用的浏览器。公开登录对已锁定账户的回复与验证码错误完全相同，账户所有者会收到一封锁定通知邮件。邮箱验证、账户迁移等已登录状态下的验证步骤返回 `429 otp_account_locked`。Passkey 登录不受影响。
 
 **排查**
 
@@ -658,7 +658,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep 'sign-in rate limit keys 
 
 **解决**
 
-1. 使用 Passkey 登录，或等待锁定结束。
+1. 使用 Passkey 登录，改用曾登录过该账户的浏览器，或等待锁定结束。
 2. 确认是账户所有者自己误操作导致锁定后，如需提前解锁，删除该账户的错误验证码记录：
 
    ```bash
@@ -711,7 +711,7 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 
 **解决**
 
-1. 请一位在游戏内在线的管理员执行 `/felis web op approve <code>`。该命令显示请求所属的账户；管理员执行 `/felis web op approve <code> <account>` 并写明账户名即可批准。游戏内提示该账号尚未在游戏内确认时，按[登录方式](/guide/administration#sign-in)中的步骤用 `/link` 绑定码确认后再批准。
+1. 请一位在游戏内在线的管理员执行 `/felis web op approve <code>`。该命令显示请求所属的账户与一个确认码；管理员核对账户后执行 `/felis web op approve <code> <account> <number>`，写明账户名与确认码即可批准。提示确认码无效或已过期时，重新执行第一条命令获取新的确认码。游戏内提示该账号尚未在游戏内确认时，按[登录方式](/guide/administration#sign-in)中的步骤用 `/link` 绑定码确认后再批准。
 2. 改用 Passkey 登录，Passkey 登录无需游戏内批准。
 3. 没有任何工作人员账户能够登录时，在主控主机上执行 `sudo felis break-glass` 恢复访问（见[应急访问](/operations/access#break-glass)）。
 
@@ -885,7 +885,7 @@ sudo k3s kubectl -n felis logs deploy/felis-velocity --tail=200
 | 工具 | 镜像仓库中的副本 |
 | --- | --- |
 | Kaniko | `mirror/kaniko-executor:v1.24.0` |
-| Trivy | `mirror/trivy:0.74.0` |
+| Trivy | `mirror/trivy:0.77.0` |
 | 漏洞库 | `mirror/trivy-db:2` |
 | Java 库 | `mirror/trivy-java-db:1` |
 
@@ -1585,6 +1585,7 @@ felis-api 每 15 秒检查一次计划任务，按顺序执行任务的各个步
 | 结果 | 详情 | 解决 |
 | --- | --- | --- |
 | 已跳过 | `the server has a new owner since this schedule was saved; save it again to use it` | 服务器所有者已变更，任务已自动关闭。新所有者检查任务后重新保存即可启用。 |
+| 已跳过 | `the account that last saved this schedule lost access to the server; save it again to use it` | 最后保存该任务的账户已无权管理服务器，任务已自动关闭。由服务器所有者、管理组协作者或管理员检查后重新保存即可启用。 |
 | 已跳过 | `the server was not running`、`the server was already stopped`、`the server was already running`、`the server has no world yet`、`the server is being given up or deleted`、`the server no longer exists` | 本次执行没有可操作的对象，下次执行时会再次尝试。 |
 | 错过 | `felis-api was not running at the scheduled time` | felis-api 在预定时间之后停止运行超过 10 分钟。本次执行被放弃，下次执行照常进行；一次性任务错过后自动关闭，错过的执行不计入执行次数。 |
 | 失败 | `felis-api stopped in the middle of this run` | 执行期间 felis-api 重启。确认服务器处于预期状态。 |

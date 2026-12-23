@@ -39,7 +39,7 @@ The internal face authenticates with `Authorization: Bearer <service-token>`. Ea
 | Caller | Secret (`felis` namespace) | Used by | Reaches |
 | --- | --- | --- | --- |
 | `velocity` | `felis-service-token` | The game proxy plugin | The server list, wake, claim, status, join events, the lobby menu, staff login approval, account linking, the blacklist, the player entry policy |
-| `limbo` | `felis-limbo-token`, with a replica in the `minecraft` namespace | The login space | Link codes, link status, the blacklist, the player entry policy |
+| `limbo` | `felis-limbo-token`, with a replica in the `minecraft` namespace | The login space | Binding codes, link status, the blacklist, the player entry policy |
 | `build` | `felis-build-token`, with a replica in the `felis-build` namespace | Image build jobs | A submission's build context |
 | `ops` | `felis-ops-token` | The **Back up worlds now** task that felis-api runs | World backups, world restores |
 
@@ -55,7 +55,7 @@ Sessions are issued by these sign-in methods:
 - email code sign-in;
 - TOTP authenticator code sign-in;
 - password sign-in for the Owner account;
-- in-game bind code sign-in;
+- in-game binding code sign-in;
 - staff login (started on the operator console and approved by a staff member who is in the game);
 - the setup token in the first-run setup link (used to initialize the first Owner).
 
@@ -100,6 +100,7 @@ The following operations accept a signed-in session only; a request made with an
 
 - Managing API keys, that is, the endpoints under `/api/v1/account/api-tokens`.
 - Adding, removing or changing a way into an account, and signing out other devices.
+- Adding, changing or removing a server's collaborators, and assigning a server to another user.
 - Platform administration such as changing platform settings, managing users, starting or retrying platform tasks and exporting the audit log; see [Platform task endpoints](#platform-tasks).
 
 ### Setup lockdown {#setup-lockdown}
@@ -129,7 +130,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Session verification | `/session/minecraft/hasJoined` | `public` | Multi-source session verification for the game proxy: asks the configured authentication sources in priority order, Mojang first |
 | Server lifecycle | `/api/v1/servers`, `/api/v1/internal/servers/{name}/…` | `service` | Server list, wake, status, claim, readiness callback, join events, lobby menu data |
 | Players | `/api/v1/internal/player/…` | `service` | Menu access decisions, the username-collision blacklist |
-| Account linking | `/api/v1/internal/account/…` | `service` | Link codes, link status, account migration |
+| Account linking | `/api/v1/internal/account/…` | `service` | Binding codes, link status, account migration |
 | Staff login | `/api/v1/internal/op-login/…` | `service` | Lists pending staff login requests and approves them in the game |
 | Player entry policy | `/api/v1/internal/settings/entry-policy` | `service` | The game proxy and the login space read the current policy |
 | Console addresses | `/api/v1/internal/console-urls` | `service` | The game proxy reads the player and operator console addresses, with the port the current access method needs |
@@ -141,7 +142,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 
 | Group | Path | Tier | Purpose |
 | --- | --- | --- | --- |
-| Sign-in | `/api/v1/auth/…` | `public` | Passkey, email code, staff login, bind code, setup token, sign-out |
+| Sign-in | `/api/v1/auth/…` | `public` | Passkey, email code, staff login, binding code, setup token, sign-out |
 | Current user | `/api/v1/me`, `/api/v1/me/servers`, `/api/v1/me/server-quota` | `app` | Account details, the user's own servers and server quota; creating and changing their own servers within it |
 | Server software | `/api/v1/software…` | `app` | Available cores, game versions, builds and the Java each needs |
 | Account | `/api/v1/account/…` | `app` | Account linking, email, passkeys, sessions, API keys, account migration |

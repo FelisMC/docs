@@ -138,7 +138,7 @@ The **Failover** card stores these settings:
 | Setting | Values | Default |
 | --- | --- | --- |
 | Automatic failover | On or off | Off |
-| Minutes lost before an automatic failover | 10–1440 | 15 |
+| Minutes offline before an automatic failover | 10–1440 | 15 |
 | World replica interval (minutes) | 0 (off) or 15–1440 | 60 |
 
 With automatic failover on, felis-api checks every 30 seconds. The lost time counts from the later of the loss recorded in the node's status and the moment felis-api first observed the loss, so the count restarts when felis-api restarts, and a step in the host clock cannot shorten the wait. A node deleted from the cluster while servers remain on it also counts as lost. It fails a node's worlds over only when exactly one node is lost, that node is not fenced yet, the controller is online, and the node has been lost for longer than the set time. The target is the least-loaded online node: fewest user servers first, and on a tie, the controller. Several nodes lost at once more likely means a network fault on the controller itself, so the system then waits for the Owner. Servers whose automatic failover fails stay stopped and are left to the Owner; the system does not retry automatically.

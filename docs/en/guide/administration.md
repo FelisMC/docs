@@ -14,7 +14,7 @@ Felis has three roles:
 | Role | Rights | Panel navigation |
 | --- | --- | --- |
 | Owner | The platform owner. Has every Admin right and manages users, authentication sources, host operations and platform settings. Can also use the emergency stop and set a server's forwarding mode. | **Platform**: Users, Authentication sources, Maintenance & Backups, Audit log, Platform settings |
-| Admin | Creates servers, changes their settings and manages every server; maintains the login space and lobby, the image whitelist, builds and submission review; in a multi-node deployment, chooses execution nodes and migrates servers. | **Admin**: Login & lobby, Images, Build Pipeline, Submissions |
+| Admin | Creates servers, changes their settings and manages every server; maintains the login space and lobby, the image whitelist, builds and submission review; in a multi-node deployment, chooses execution nodes and migrates servers. | **Admin**: Login & lobby, Images & builds |
 | User | Claims servers, manages the servers they own, and submits modpacks. | Dashboard, Servers, My Submissions, Account |
 
 Every role has the Dashboard, Servers, My Submissions and Account. The Owner account is created by the [setup wizard](/en/guide/deployment#setup-wizard). Its role cannot be changed in the panel, and the account cannot be disabled or deleted. If the Owner cannot sign in, recover with `sudo felis break-glass` on the host. See [Emergency access](/en/operations/access#break-glass).
@@ -23,14 +23,14 @@ Every role has the Dashboard, Servers, My Submissions and Account. The Owner acc
 
 | Console | Address | Used by | Sign-in methods |
 | --- | --- | --- | --- |
-| Player console | `https://console.<root>` | Users | Bind code from the game, email code, passkey, TOTP code |
+| Player console | `https://console.<root>` | Users | Binding code from the game, email code, passkey, TOTP code |
 | Operator console | `https://op.console.<root>` | Owner, Admins | Passkey; TOTP code; an email code when the account has no passkey; operator sign-in request |
 
 A staff account that has a passkey cannot sign in with an email code. A staff account without a passkey can sign in with a code sent to its verified email address, and every such sign-in sends a security notice to that address. An account that adds a TOTP authenticator under **Authenticator and password** on the **Account** page can sign in with its account name or email address and a TOTP code. This also applies to accounts with a passkey, as a fallback when the passkey is lost. The Owner account can also set a sign-in password (at least 12 characters) on the **Account** page, then select **Sign in with password** on the sign-in page and sign in with its account name or email address and the password.
 
-An operator sign-in request works like this: on the operator console, select **Operator sign-in**, enter your email address and select **Request operator sign-in**. A code is emailed to you, and an online Admin or Owner with a linked game identity must approve the request in game with `/felis web op approve <code>`. Once it is approved, enter the code from the email to sign in.
+An operator sign-in request works like this: on the operator console, select **Operator sign-in**, enter your email address and select **Request operator sign-in**. A code is emailed to you, and an online Admin or Owner with a linked game identity must approve the request in game. Once it is approved, enter the code from the email to sign in. Approval takes two steps: `/felis web op approve <code>` shows the account, the source address and the time of the request; after checking them, the approver runs `/felis web op approve <code> <account> <number>`. The confirmation number appears in the result of the first step, is valid for 5 minutes and works once.
 
-The approver's game identity must be confirmed in game, which means its player has run `/link` in game and entered the bind code in the panel. A game identity linked by profile lookup on the **Account** page, or linked directly by the Owner on a user's details page, is marked **Not confirmed in game**, and approvals from it are refused until it is confirmed. To confirm it, join the game with that profile, run `/link`, and enter the bind code in the **Minecraft link** card on the **Account** page. The mark then disappears and the identity can approve requests.
+The approver's game identity must be confirmed in game, which means its player has run `/link` in game and entered the binding code in the panel. A game identity linked by profile lookup on the **Account** page, or linked directly by the Owner on a user's details page, is marked **Not confirmed in game**, and approvals from it are refused until it is confirmed. To confirm it, join the game with that profile, run `/link`, and enter the binding code in the **Minecraft link** card on the **Account** page. The mark then disappears and the identity can approve requests.
 
 A session lasts 12 hours and renews while in use; after 12 hours without use, sign in again. See [Sessions](/en/reference/api#sessions).
 
@@ -52,9 +52,9 @@ The Owner manages platform accounts under **Platform → Users**. The list can b
 
 1. Select **Create User**, enter a username and optionally an email address. An email address entered by an administrator must be verified by the user on the Account page after signing in; until then it cannot be used for email-code sign-in or notifications, and the user list and details page mark it **Unverified**.
 2. On the new user's details page, under **Linked Minecraft Accounts**, select **Link Account**, choose the **Auth Source** (Mojang or third-party Yggdrasil) and enter the game identity.
-3. A regular user runs `/link` in game for a bind code and signs in to the player console; in team mode, only regular users added as collaborators can enter the player console. An admin cannot sign in with a bind code: the Owner creates a sign-in link on the admin's details page and hands it over, and the admin opens it on the operator console to add sign-in methods. Once a user binds an email address or registers a passkey, they can also sign in with an email code or a passkey.
+3. A regular user runs `/link` in game for a binding code and signs in to the player console; in team mode, only regular users added as collaborators can enter the player console. An admin cannot sign in with a binding code: the Owner creates a sign-in link on the admin's details page and hands it over, and the admin opens it on the operator console to add sign-in methods. Once a user binds an email address or registers a passkey, they can also sign in with an email code or a passkey.
 
-Accounts have no password. Players can also create their own account with a bind code from the game. See [Account linking](/en/guide/players#account-linking).
+Accounts have no password. Players can also create their own account with a binding code from the game. See [Account linking](/en/guide/players#account-linking).
 
 ### User details {#user-details}
 
@@ -122,7 +122,7 @@ The platform-wide running server limit is set in the platform settings. See [Sta
 
 ## Image whitelist {#images}
 
-A server can use only enabled images from the image whitelist. Admins maintain the whitelist under **Admin → Images**, where each image shows its source:
+A server can use only enabled images from the image whitelist. Admins maintain the whitelist under **Admin → Images & builds → Whitelist**, where each image shows its source:
 
 | Source | Description |
 | --- | --- |
@@ -140,7 +140,7 @@ A whitelist entry can be a specific tag, a `:*` wildcard or an image digest. Aft
 
 ## Build pipeline {#build-pipeline}
 
-**Admin → Build Pipeline** lists the history of image builds and can start a build by hand. Builds run with Kaniko in the isolated `felis-build` namespace and are then scanned by Trivy; an image that passes the scan is pushed to the in-cluster registry and added to the whitelist.
+**Admin → Images & builds → Build pipeline** lists the history of image builds and can start a build by hand. Builds run with Kaniko in the isolated `felis-build` namespace and are then scanned by Trivy; an image that passes the scan is pushed to the in-cluster registry and added to the whitelist.
 
 To start a build by hand:
 
@@ -168,7 +168,7 @@ The submission list shows the review status (Pending Review, Approved, Rejected)
 
 ### Review {#review}
 
-1. Open **Admin → Submissions** and select a pending submission.
+1. Open **Admin → Images & builds → Submissions** and select a pending submission.
 2. Select **Download context** to download the build context; its `Dockerfile` is what will actually run. When reviewing offline, compare the **Context SHA-256** on the page with `sha256sum`.
 3. When satisfied, select **Approve**. Approval pins the digest of the current context and starts a Kaniko build and Trivy scan automatically.
 4. To reject, select **Reject** and enter a **Rejection Reason** (up to 1000 characters), which is shown to the submitter.
@@ -294,7 +294,7 @@ The name, notice and credit switch are saved with **Save branding settings** aga
 
 Felis records administrative and sensitive actions in the audit log. Each record holds the time, the actor, the action, the server and the action's parameters. Recorded actions include:
 
-- Servers: creation (`server.create`), assignment (`server.assign`), backups (`backup.create`, `backup.scheduled`), backup deletion (`backup.delete`), backup downloads and world exports (`backup.export`, `world.export`).
+- Servers: creation (`server.create`), assignment (`server.assign`), moves between nodes (`server.migrate`, `server.migrate.retry`, `server.migrate.abort`), backups (`backup.create`, `backup.scheduled`), backup deletion (`backup.delete`), backup downloads and world exports (`backup.export`, `world.export`).
 - Files: `file.write`, `file.mkdir`, `file.delete`, `file.rename`, `file.upload`, `file.unzip`, `file.download`.
 - Scheduled tasks: `schedule.create`, `schedule.update`, `schedule.delete`, `schedule.run_now`, and `schedule.run` after every finished run.
 - Platform: changes to platform settings (`platform.*`, such as `platform.entry_policy` and `platform.archive_policy`), platform tasks (`platform.host.*`) and node operations (`platform.node.*`).
