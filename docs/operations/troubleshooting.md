@@ -800,8 +800,8 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 | 返回 | 面板提示 | 原因 | 解决办法 |
 | --- | --- | --- | --- |
 | `400 invalid_code` | 「绑定码无效或已过期，请重新获取。」 | 绑定码不存在，或已超过 10 分钟 | 再次执行 `/link`，在 10 分钟内输入新的绑定码 |
-| `409 already_linked` | 「该 Minecraft 账户已关联至其他用户。」 | 该 Minecraft 账号已关联到另一个面板账户。绑定码保持有效，正确的账户仍可使用 | 使用持有该关联的账户登录，或请管理员在「管理 → 用户管理」中检查相关账户 |
-| `412 not_linked` | 「请先关联 Minecraft 账户（账户页 → 关联）。」 | 认领和所有者操作需要已关联的 Minecraft 账号 | 先关联账号 |
+| `409 already_linked` | 「该 Minecraft 账号已关联至其他用户。」 | 该 Minecraft 账号已关联到另一个面板账户。绑定码保持有效，正确的账户仍可使用 | 使用持有该关联的账户登录，或请管理员在「管理 → 用户管理」中检查相关账户 |
+| `412 not_linked` | 「请先关联 Minecraft 账号（账户页 → 关联）。」 | 认领和所有者操作需要已关联的 Minecraft 账号 | 先关联账号 |
 | `403 quota_exceeded` | 「服务器数量已达配额上限。」 | 认领后将超出账户在服务器数、CPU、内存或存储方面的配额 | 由管理员提高配额（见[配额](/guide/administration#quotas)） |
 | `409 already_claimed` | 「该服务器已被其他账户认领。」 | 其他账户先完成了认领；同一服务器只有一个账户能认领成功 | 刷新服务器列表 |
 | `409 server_retiring` | 「服务器已进入放弃或删除流程，将在下一次每日回收时处理。…」 | 服务器正在被放弃或删除 | 在面板中撤销该请求 |
