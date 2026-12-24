@@ -1,152 +1,163 @@
 ---
 title: Storage and disks
-description: Where Felis keeps its data, how to grow the disk or move the data to its own disk, where uploads are stored, and how to recover from a full disk.
+description: Free disk space, enlarge the disk, move the data to a separate disk, and change where uploads are stored.
+searchWords:
+  storage: hard drive disk space
+  disk-full: hard drive full
 ---
 
 # Storage and disks {#storage}
 
-This page is for the host operator. It describes what Felis writes to disk and what grows over time, how to enlarge the disk or move the data to a disk of its own, where submission uploads are stored, and how to recover when a disk fills up.
+All data of Felis is stored under `/var/lib/rancher/k3s` on the host, by default on the same disk as the system. The disk usage of a single server is limited by its [disk quota](/en/guide/server-resources#disk-quota).
 
-## Disk layout {#disk-layout}
+## Checking disk usage {#disk-usage}
 
-### What is stored where {#disk-usage}
-
-All Felis data is kept as k3s volumes under `/var/lib/rancher/k3s`:
-
-| What | Where | Size |
-| --- | --- | --- |
-| Worlds | one volume per server under `/var/lib/rancher/k3s/storage` | what each world grows to |
-| World archives | the `felis-backups` volume in the `minecraft` namespace | about one compressed data volume per backup kept |
-| Control-plane database | the `felis-postgres-data` volume | tens of MB; the audit log is most of it |
-| Database bundles | the `felis-backups` volume in the `felis` namespace | a few MB each; 14 daily and 10 pre-upgrade bundles kept by default |
-| In-cluster registry | the `felis-registry-data` volume | grows with server runtime images and custom builds |
-| Submission uploads | the `felis-uploads` volume, when uploads are stored on the host | up to the upload limits ([Upload storage](#upload-storage)) |
-| Watchdog state | the `felis-watchdog` volume | under 1 MB |
-| k3s's container images | `/var/lib/rancher/k3s/agent/containerd` | several GB; grows with the game images in use |
-
-A world backup archives the server's whole data volume, including libraries and cache, so a stock Paper server's archive is about 170 MB before its world grows ([What a backup contains](/en/operations/backup#backup-contents)).
-
-### Volume sizes {#volume-sizes}
-
-Each volume requests a size from a Helm value on the first installation; see [Helm values](/en/reference/configuration#helm-values) for how to change them:
-
-| Volume | Helm value | Default request |
-| --- | --- | --- |
-| `felis-postgres-data` | `postgres.storageSize` | 10Gi |
-| `felis-registry-data` | `registry.storageSize` | 20Gi |
-| `felis-uploads` | `uploads.storageSize` | 5Gi |
-| Both `felis-backups` volumes | `backups.storageSize` (each volume requests it) | 20Gi |
-| `felis-watchdog` | Fixed | 64Mi |
-
-On k3s's local-path storage the requested size is not enforced: each volume is a directory on the node's disk and can grow beyond it. Every volume therefore shares the filesystem that holds `/var/lib/rancher/k3s`. A claim that already exists keeps its size when the value changes.
-
-What bounds growth:
-
-- **World archives**: the backup retention and the optional backup store cap ([Retention](/en/operations/backup#retention)). A backup Job refuses to write an archive that would leave less than 10% of the archive filesystem free.
-- **Database bundles**: a fixed number per label ([Bundle contents and retention](/en/operations/backup#bundle-contents)).
-- **Registry**: every 6 hours felis-api deletes the image manifests nothing uses. Images pushed in the last 24 hours, whitelisted images, images servers pin and the 5 newest tagged builds of each platform repository are kept. The `gc` container in the registry pod reclaims the image layers no manifest references any longer every 24 hours, which frees their space; a pod that starts 24 hours or more after the last run reclaims them at once. While it runs the registry is read-only: pushes are refused for the moment and pulls are unaffected. Its log is `sudo k3s kubectl -n felis logs deploy/registry -c gc`.
-
-Give the host at least **40 GB**, and 60 GB or more once worlds and custom images accumulate. Above 85% full, k3s starts deleting cached images; near 95% it evicts pods.
-
-### Disk monitoring {#disk-monitoring}
-
-The watchdog watches the filesystem that holds the k3s data directory on its node. Below 15% free for 15 minutes raises a warning; below 5% free for 5 minutes, a critical alert. Kubelet disk pressure on any node raises a critical alert after 2–5 minutes. See [Watchdog](/en/operations/monitoring#watchdog).
-
-To see the usage on the host:
+Run this on the host:
 
 ```bash
 df -h /var/lib/rancher
 sudo du -sh /var/lib/rancher/k3s/storage/* | sort -h | tail
 ```
 
-The directory names under `/var/lib/rancher/k3s/storage` carry the claim's namespace and name, for example `pvc-<ID>_minecraft_felis-backups`.
+The first command shows the free space, and the second one lists the largest directories. The name of a directory contains its purpose. For example, `pvc-<ID>_minecraft_felis-backups` holds the world backups.
 
-## Grow the disk {#grow-disk}
+The free space is also shown under **Platform status** on the dashboard and under **Maintenance & Backups → Status**.
 
-All the data above shares the root filesystem unless it was moved to its own disk ([Move the data to its own disk](#move-data)). More room therefore means a larger root filesystem. It grows in place while everything keeps running: enlarge the virtual disk at the provider, then the partition and the filesystem on it.
+## Freeing disk space {#free-space}
 
-Prerequisites:
-
-- The virtual disk has been enlarged at the provider.
-- `growpart` is installed: `cloud-utils-growpart` on the RHEL family, `cloud-guest-utils` on Debian and Ubuntu.
-
-::: danger
-A mistyped disk or partition number can destroy the filesystem. Back up every world first (step 1), and read the device names from `lsblk` before typing them.
+::: danger Do not delete files in the storage directory directly
+`/var/lib/rancher/k3s/storage` holds all worlds, backups and the database. Deleting its directories causes permanent data loss. Use the methods below.
 :::
 
-1. Take a fresh backup of every server ([Back up every world](/en/operations/backup#backup-now)). Running servers are backed up live, and their players stay connected.
+Choose a method by how quickly it takes effect:
 
-2. Find the disk and partition that hold `/`, and whether LVM sits on it:
+| Method | Where | Takes effect |
+| --- | --- | --- |
+| Delete container images that are no longer used | Run `sudo k3s crictl rmi --prune` on the host | Immediately |
+| Delete surplus database backups | **Maintenance & Backups → Backups → Database backups on this host → Delete** | Immediately |
+| Delete world backups | The **Backups** tab of the server, or the **Archives** page | Within 15 minutes |
+| Keep fewer backups per server | **Platform settings → Notifications and retention → Backup and audit retention** | After the next backup of each server |
+| Keep fewer daily database backups | **Database backups on this host → Daily backup schedule** | After the next daily backup |
+| Enlarge the disk | [Enlarging the disk](#grow-disk) | When it has been enlarged |
+
+- A shorter number of days applies only to backups created afterwards, and a backup store cap limits only new backups. Neither frees space immediately.
+- When a server is deleted, its world is archived first, which needs additional space. If space is short, use another method first.
+- After an upgrade to a new major version of PostgreSQL, the old data directory is kept. To delete it, see [PostgreSQL major versions](/en/operations/upgrade#postgresql-major).
+- After the [data has been moved](#move-data) and the platform has run without problems for a day, `/var/lib/rancher/k3s.old` can be deleted.
+
+## Recovering from a full disk {#disk-full}
+
+When the disk is full, the panel and sign-in may be unavailable, and servers may stop. To recover:
+
+1. Free space as described in [Freeing disk space](#free-space). If the panel does not open, first run `sudo k3s crictl rmi --prune` on the host. If that is not enough, [enlarge the disk](#grow-disk).
+2. Wait about 5 minutes. Once the disk pressure is over, the components start again automatically.
+3. Run `sudo felis status` and make sure that all components are ready.
+4. Start the stopped servers again in the panel.
+5. Make sure that the latest database backup is intact; see [Checking that backups work](/en/operations/backup#verify-bundle).
+
+### Effects of a full disk {#disk-full-effects}
+
+| Free space | Effect |
+| --- | --- |
+| Below 15% | The watchdog sends a warning e-mail after 15 minutes; k3s starts to delete unused images |
+| Below 10% | Worlds cannot be backed up, and modpacks cannot be uploaded |
+| Below 5% | The watchdog sends a critical alert after 5 minutes; the system may stop the panel and servers to protect the host |
+
+Existing worlds and backups are not deleted because of a full disk.
+
+### If images are not restored automatically {#disk-full-images}
+
+When the disk is full, the system may delete unused images and download them again later. If a component keeps showing `ImagePullBackOff`:
+
+1. Make sure that the host can reach the internet; see [Ports and firewall](/en/guide/requirements#network).
+2. Run the [install command](/en/operations/upgrade#update) again to repair the address settings of the image registry.
+3. If servers cannot start because the Java runtime is missing, run `sudo felis mirror-build-tools`.
+
+If this does not help, see [Image registry errors](/en/operations/troubleshooting#registry-errors).
+
+## Enlarging the disk {#grow-disk}
+
+The disk can be enlarged while servers are running.
+
+::: danger Back up first, and check the device names
+A wrong disk or partition number can destroy all data.
+:::
+
+1. [Back up all worlds](/en/operations/backup#backup-now), and create a snapshot of the host if the cloud provider offers this.
+2. Enlarge the disk in the console of the cloud provider.
+3. Install the partition tool:
+
+   ```bash
+   sudo apt install cloud-guest-utils      # Ubuntu / Debian
+   sudo dnf install cloud-utils-growpart   # CentOS / RHEL / Rocky
+   ```
+
+4. List the disks, partitions and file systems, and note the partition mounted at `/`:
 
    ```bash
    lsblk -f
    ```
 
-3. Grow the partition. The example uses partition 3 of `/dev/vda`:
+5. Enlarge the partition. The following example uses partition 3 of `/dev/vda`. There is a space between the disk name and the partition number:
 
    ```bash
    sudo growpart /dev/vda 3
    ```
 
-4. Grow the filesystem. With LVM (the RHEL-family default):
+6. Depending on the type shown in step 4, run one of these groups of commands:
 
    ```bash
+   # ext4 (common on Ubuntu and Debian)
+   sudo resize2fs /dev/vda3
+
+   # XFS without LVM
+   sudo xfs_growfs /
+
+   # LVM (common on CentOS and RHEL)
    sudo pvresize /dev/vda3
-   sudo lvextend -r -l +100%FREE /dev/<vg>/root    # -r grows the filesystem with it
+   sudo lvextend -r -l +100%FREE /dev/<volume group>/root
    ```
 
-   Without LVM, for XFS or ext4 respectively:
+7. Run `df -h /` and make sure that the size has increased.
 
-   ```bash
-   sudo xfs_growfs /                               # xfs
-   sudo resize2fs /dev/vda3                        # ext4
-   ```
+## Moving the data to a separate disk {#move-data}
 
-5. Confirm the new size:
+With the data on a separate disk, growing worlds cannot fill the system disk. The panel and all servers are stopped during the move, for about as long as it takes to copy the data.
 
-   ```bash
-   df -h /
-   ```
-
-## Move the data to its own disk {#move-data}
-
-All Felis data lives under `/var/lib/rancher/k3s`: the worlds, the world archives, the database and its bundles, the registry and the container images. On a disk of its own it grows without touching the system, and a full world store leaves the root filesystem alone.
-
-The move takes the platform down for the time of the copy plus a minute or two.
-
-::: warning
-Every game server is stopped and its players are disconnected in step 2. The panel and the game proxy are unavailable from step 3 until k3s runs again in step 4.
+::: warning Caution
+These steps require experience with disk management on Linux. [Back up all worlds](/en/operations/backup#backup-now) before starting.
 :::
 
-1. Attach the disk and create a filesystem on it. The example uses the whole disk `/dev/vdb`; confirm with `lsblk` that it is empty:
+1. Attach the new disk, and use `lsblk` to check its name and make sure that it is empty. Install the required tools and create a file system; on distributions of the RHEL family, use `dnf` instead of `apt`. The following example uses `/dev/vdb`:
 
    ```bash
+   sudo apt install xfsprogs rsync
    sudo mkfs.xfs /dev/vdb
    U=$(sudo blkid -s UUID -o value /dev/vdb)
    ```
 
-2. Stop every server in the panel, take a backup of each ([Back up every world](/en/operations/backup#backup-now)), then suspend the watchdog so that no alerts go out during the downtime:
+2. Stop all servers in the panel, then suspend the alerts:
 
    ```bash
    sudo k3s kubectl -n felis patch cronjob felis-watchdog -p '{"spec":{"suspend":true}}'
    ```
 
-   With an external heartbeat configured, pause the check at the monitoring service as well.
+   If an [external heartbeat](/en/operations/monitoring#heartbeat) is set, also pause the check at the monitoring service.
 
-3. Stop k3s and copy the data:
+3. Stop k3s and copy the data. Use the same terminal, so that the variable `U` from step 1 is still set:
 
    ```bash
    sudo systemctl stop k3s
-   sudo /usr/local/bin/k3s-killall.sh       # the containers k3s leaves running, and their mounts
+   sudo /usr/local/bin/k3s-killall.sh
    sudo mkdir -p /mnt/felis-data
    sudo mount UUID=$U /mnt/felis-data
    sudo rsync -aHAX --numeric-ids /var/lib/rancher/k3s/ /mnt/felis-data/
    sudo umount /mnt/felis-data
    ```
 
-   `-X` carries the SELinux labels k3s set. Do not run `restorecon` on the copy: it would reset runc and the CNI binaries from `container_runtime_exec_t` to the policy default.
+   If SELinux is enabled, do not run `restorecon` on the copy. Otherwise k3s cannot start containers.
 
-4. Mount the disk in place and tie k3s to the mount:
+4. Mount the new disk at the original path, and make k3s start only after the disk has been mounted:
 
    ```bash
    sudo mv /var/lib/rancher/k3s /var/lib/rancher/k3s.old
@@ -159,126 +170,94 @@ Every game server is stopped and its players are disconnected in step 2. The pan
    sudo systemctl start k3s
    ```
 
-   The drop-in keeps the data safe. k3s started on an empty mount point would create a new, empty cluster there. With the drop-in, a disk that does not come up fails the start with `A dependency job for k3s.service failed`, and `nofail` keeps the host booting so that it stays reachable. Once the disk is back, `sudo systemctl start k3s` mounts it and starts.
-
-5. Check that every pod is ready and that the mount names the new disk:
+5. Make sure that the mount point is on the new disk and that all components are ready:
 
    ```bash
-   sudo k3s kubectl -n felis get pods
    findmnt /var/lib/rancher/k3s
+   sudo felis status
    ```
 
-6. Resume the watchdog, then start the servers from the panel:
+6. Resume the alerts, then start the servers in the panel:
 
    ```bash
    sudo k3s kubectl -n felis patch cronjob felis-watchdog -p '{"spec":{"suspend":false}}'
    ```
 
-7. Once the host has run normally for a day, free the old copy on the root disk:
+7. After running without problems for a day, delete the old data:
 
    ```bash
    sudo rm -rf /var/lib/rancher/k3s.old
    ```
 
-The watchdog watches the filesystem that holds the k3s data directory, so after the move it watches the new disk.
+If the disk is not mounted, k3s refuses to start with `A dependency job for k3s.service failed`, so that it does not create a new, empty cluster. Repair the disk and run `sudo systemctl start k3s`.
 
 ## Upload storage {#upload-storage}
 
-Upload storage holds the build contexts that players upload with modpack submissions ([Submissions](/en/guide/administration#submissions)). An approved submission's context stays as the source an admin rebuilds the image from; a rejected submission's upload is deleted 7 days after the verdict.
+When [custom container images](/en/guide/platform-settings#runtime-mode) are turned on, modpacks submitted by users are kept in the upload storage, which is the local disk by default. Approved submissions are kept permanently, so that they can be built again. Rejected ones are deleted after 7 days.
 
-Two locations are available:
+### Changing the upload storage {#change-upload-storage}
 
-| Location | Panel label | Description |
-| --- | --- | --- |
-| Local disk | **This host** | The `felis-uploads` volume. Nothing else to set up; suited to a single-node installation. |
-| S3-compatible bucket | **S3-compatible bucket** | An external bucket (AWS S3, MinIO, Cloudflare R2 and others). felis-api sends each finished context on to the bucket in 8 MiB parts, which puts the ceiling of one upload at about 78 GiB. |
-
-### Upload limits {#upload-limits}
-
-| Limit | Value | When exceeded |
-| --- | --- | --- |
-| One uploaded context (`[registry] context_max_bytes`) | 1Gi | the panel refuses the file before uploading it |
-| All users' uploaded contexts together (`[registry] user_uploads_max_bytes`) | 4Gi | `507 uploads_full` |
-| One user's stored uploads | 2 GiB | `403 submission_quota_exceeded` |
-| Free space on the uploads volume | 10% | `507 uploads_full` |
-
-The panel sends a context in parts of at most 32 MiB, staged under `.parts/` on the uploads volume, so a dropped connection resumes from the staged length. A staged upload untouched for 24 hours is deleted. Staged bytes count toward the limits.
-
-### Change the upload storage {#change-upload-storage}
-
-::: warning
-Changing the storage location restarts the panel briefly. Uploads already stored stay where they are and are not moved to the new location.
+::: warning Caution
+The panel restarts briefly after the change. Existing uploads stay where they are and are not moved automatically.
 :::
 
-1. Open **Platform settings → Access and security**.
-2. On the **Upload storage** card, choose the **Storage location**: **This host** or **S3-compatible bucket**.
-3. For a bucket, enter **Endpoint**, **Bucket**, **Region** (when the provider needs one), **Access key ID** and **Secret access key**.
+1. Open **Platform settings → Access and security** and find **Upload storage**.
+2. Under **Storage location**, choose **S3-compatible bucket**.
+3. Fill in **Endpoint**, **Bucket**, **Region** (if the provider requires it), **Access key ID** and **Secret access key**.
 4. Select **Apply storage** and confirm.
 
-The bucket is checked before anything changes; a wrong key, endpoint or bucket fails the task and leaves the installation as it was. On success the configuration is written and felis-api restarts.
+Felis checks the bucket first. If the check fails, the previous setting is kept.
 
 ### Bucket credentials {#upload-credentials}
 
-The bucket keys are kept in the Secret `felis-uploads-s3` in the `felis` namespace and never written to the database, so database bundles do not contain them. To change the credentials, enter the keys again on the **Upload storage** card.
+The access key is not contained in database backups. To replace the key, enter it again under **Upload storage**.
 
-## Recover from a full disk {#disk-full}
+### Upload limits {#upload-limits}
 
-A full disk is the most disruptive failure. Free space as soon as the watchdog reports a filesystem below 15% free. Symptoms and their diagnosis are also listed in [Troubleshooting](/en/operations/troubleshooting#disk-full-symptoms).
+| Limit | Value | Error code when exceeded |
+| --- | --- | --- |
+| Size of one modpack | 1 GiB | Refused by the panel before the upload |
+| Total uploads per user | 2 GiB | `submission_quota_exceeded` |
+| Total uploads of all users | 4 GiB | `uploads_full` |
+| Free space on the local disk | At least 10% | `uploads_full` |
 
-### What happens {#disk-full-effects}
+The limits for one modpack and for all users can be changed in [felis.toml](/en/reference/configuration#felis-toml). An interrupted upload can be resumed. If it is not resumed within 24 hours, the uploaded part is deleted.
 
-- **Pods are evicted.** Kubelet's disk-pressure eviction removes pods, control-plane components included; the panel and sign-in are then unavailable until space is freed and the pods are scheduled again.
-- **Images may be removed.** After evictions, kubelet can garbage-collect images no running pod uses. Platform components and game images are pulled from public registries and server runtime images are kept in the in-cluster registry, so a removed image is pulled again on the next attempt without operator action.
-- **Backups stop safely.** A backup Job refuses to write an archive that would leave less than 10% free (`not enough free disk for the archive`), and daily restore points pause while the backup store is at its cap. A database backup that fails on a full disk removes its half-written `.partial` file, and the earlier bundles stay intact.
+## Reference {#storage-reference}
 
-### Free space and recover {#free-space}
+### Where data is stored {#disk-layout}
 
-1. Find what fills the disk:
+| Content | Location | Size |
+| --- | --- | --- |
+| Worlds | Under `/var/lib/rancher/k3s/storage`, one directory per server | Grows with the world |
+| World backups | `*_minecraft_felis-backups` | Each about the compressed size of the server files |
+| Database | `*_felis_felis-postgres-data` | Tens of MB |
+| Database backups | `*_felis_felis-backups` | A few MB each |
+| Image registry | `*_felis_felis-registry-data` | Grows with the Java versions used by servers and with custom images |
+| Download cache for server software | `*_felis_felis-artifacts` | Up to about 9 GB; the least recently used files are deleted automatically |
+| Uploads | `*_felis_felis-uploads` | Up to the [upload limits](#upload-limits) |
+| Container images | `/var/lib/rancher/k3s/agent/containerd` | A few GB |
 
-   ```bash
-   df -h /var/lib/rancher
-   sudo du -sh /var/lib/rancher/k3s/storage/* | sort -h | tail
-   sudo k3s crictl images
-   ```
+Provide at least 40 GB on the host, and 60 GB or more for many servers or custom images.
 
-   The largest consumers are usually k3s's container images and the world and backup volumes under `/var/lib/rancher/k3s/storage`.
+### Volume sizes {#volume-sizes}
 
-2. Free space with one or more of these:
+The volume sizes in the Helm values are only requests. The default storage does not enforce them, and all volumes share the free space of the same file system:
 
-   - Delete backups that are no longer needed on the servers' backup pages, and lower the retention or set a backup store cap on **Platform settings → Notifications and retention → Backup and audit retention**. Archives of deleted backups are removed at the next cleanup run ([World cleanup](/en/operations/backup#world-cleanup)).
-   - Remove images no running container uses: `sudo k3s crictl rmi --prune`.
-   - Remove `/var/lib/rancher/k3s.old` once a move to a separate disk has run for a day ([Move the data to its own disk](#move-data)).
-   - Grow the disk ([Grow the disk](#grow-disk)).
+| Volume | Helm value | Default |
+| --- | --- | --- |
+| `felis-postgres-data` | `postgres.storageSize` | 10Gi |
+| `felis-registry-data` | `registry.storageSize` | 20Gi |
+| `felis-uploads` | `uploads.storageSize` | 5Gi |
+| `felis-artifacts` | `artifacts.storageGi` | 10 (a number without a unit, in GiB) |
+| Both `felis-backups` | `backups.storageSize` | 20Gi each |
+| `felis-watchdog` | Fixed | 64Mi |
 
-3. Wait for the node's disk-pressure condition to clear. After space is freed the node can report `DiskPressure:True` for up to about 5 minutes; pods that need scheduling wait for it.
+### Automatic cleanup {#disk-monitoring}
 
-4. Delete a pod that is stuck pulling its image to retry at once, or wait for the next retry. The workload then converges on its own.
+- **World backups** are deleted according to the [retention settings](/en/guide/platform-settings#retention).
+- **Database backups**: a fixed number of each kind is kept; see [Content and retention](/en/operations/backup#bundle-contents). Backups created manually are not deleted automatically.
+- **Image registry**: unused images are removed every 6 hours, and their space is released every 24 hours. Images that were pushed within the last 24 hours, are on the whitelist or are used by a server are kept.
+- **Container images**: when more than 85% of the disk is used, k3s deletes unused images automatically.
 
-::: danger
-Do not delete volumes under `/var/lib/rancher/k3s/storage` or world claims by hand to free space. A world exists only in its volume; deleting it loses the world unless a backup exists.
-:::
-
-### When an image does not come back {#disk-full-images}
-
-1. Check the registry:
-
-   ```bash
-   sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=registry
-   ```
-
-2. Check the mirror file: `/etc/rancher/k3s/registries.yaml` must map `registry.felis.svc:5000` to the address of the registry Service.
-
-   ```bash
-   sudo cat /etc/rancher/k3s/registries.yaml
-   sudo k3s kubectl -n felis get service registry -o jsonpath='{.spec.clusterIP}{"\n"}'
-   ```
-
-   When the two differ, rerun the installer; it rewrites the file and restarts k3s only when the content changed.
-
-3. When a Java runtime image the servers need is missing, copy it into the registry again:
-
-   ```bash
-   sudo felis mirror-build-tools
-   ```
-
-   For registry problems, see [Troubleshooting](/en/operations/troubleshooting#registry-errors).
+The watchdog continuously checks the disk that holds the k3s data directory; see [What the watchdog checks](/en/operations/monitoring#watchdog).

@@ -1,121 +1,125 @@
 ---
 title: Uninstall and reinstall
-description: Removing Felis from the controller host and worker nodes, what each kind of uninstall keeps and deletes, and reinstalling afterwards.
+description: Choose how to uninstall, save the data to be kept, uninstall Felis from the host or a worker node, and install it again.
 ---
 
 # Uninstall and reinstall {#uninstall-and-reinstall}
 
-This page is for operators. It explains how to remove Felis from the controller host and from worker nodes, what each kind of uninstall keeps and deletes, and how to reinstall afterwards.
+## Choosing how to uninstall {#choose}
 
-## Saving data before an uninstall {#before-uninstall}
+| Purpose | Option | Worlds and accounts |
+| --- | --- | --- |
+| Stop using Felis for a while, or reinstall it on the same host | None | Kept, and available again after reinstalling |
+| Remove Felis and all of its data | `--purge` | Deleted permanently |
+| Remove a worker node from the cluster | See [Uninstalling a worker node](#uninstall-worker) | Must be migrated first |
 
-The default uninstall keeps k3s along with Felis's namespaces, data volumes and Secrets, and takes a database bundle first; running the install command again on the same host afterwards brings back the existing accounts, servers and worlds, see [Reinstalling](#reinstall).
+For a change of hosts, first restore the platform on the new host as described in [Moving to another host](/en/operations/offsite#move-host), then uninstall the old one.
 
-With `--purge`, or when k3s is removed, the data is deleted or leaves the cluster. Copy the data you need off the host first:
+## Saving data {#before-uninstall}
 
-1. Take a database bundle now and copy it to another machine; see [Database backups](/en/operations/backup#bundle-schedule) and [Copying off the host](/en/operations/backup#copy-off-host).
-2. Download the world backups you need from the server pages; see [Restoring and exporting worlds](/en/operations/backup#restore-worlds).
+Before using `--purge` or `--remove-k3s`, save the data that is still needed:
 
-## Uninstall {#uninstall}
+- **Only the worlds**: select **Export world** on the **Backups** tab of each server; see [Downloading backups](/en/guide/server-backups#download).
+- **Accounts, servers and worlds**: set up an [off-site copy](/en/operations/offsite#offsite-configure) and complete one copy. After reinstalling, the platform can be rebuilt from it.
 
-The uninstall script `deploy/uninstall.sh` removes what the installer put on the host. It first prints what it will remove and asks for confirmation: type `yes`, or `purge` with `--purge`; `--yes` skips the question.
+## Uninstalling {#uninstall}
 
-```bash
-# remove Felis, keep the data and k3s
+::: code-group
+
+```bash [Keep the data]
 curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall.sh | sudo bash -s -- --yes
-# remove Felis and all of its data
+```
+
+```bash [Delete all data]
 curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall.sh | sudo bash -s -- --purge
 ```
 
-| Option | Description |
-| --- | --- |
-| `--purge` | Deletes Felis's namespaces (`felis`, `minecraft`, `felis-build`) with every data volume in them (the database, database bundles, the image registry, uploads, worlds and world archives), the MinecraftServer CRD, and `/var/lib/felis`, including the volume directories an earlier uninstall moved there. When k3s holds only Felis, k3s is removed as well, as described below |
-| `--keep-k3s` | Keeps k3s. This is the default without `--purge`; together with `--purge`, it deletes all of Felis's data and keeps k3s |
-| `--remove-k3s` | Runs k3s's own uninstaller, which deletes k3s and every workload in it; when k3s also holds anything besides Felis, the script lists it before asking for confirmation. Without `--purge`, the volume directories are moved to `/var/lib/felis/retained/` first |
-| `--no-backup` | Takes no database bundle before the uninstall |
-| `--yes` | Does not ask for confirmation |
-
-Without options, the script runs these steps in order:
-
-1. It runs the Job `felis-db-backup-uninstall-<time>`, which takes a database bundle on the volume `felis-backups`, and prints that volume's directory on the host. When the backup fails or does not finish within 15 minutes, the script stops and removes nothing; if you do not need the bundle, run it again with `--no-backup`.
-2. It switches Felis's data volumes to the `Retain` reclaim policy.
-3. It uninstalls the Helm release `felis`, which stops felis-api, felis-operator, the game proxy, PostgreSQL, the image registry and the other components. The namespaces, data volumes, Secrets and MinecraftServer resources stay in the cluster.
-4. It stops every game server, including the login space and the lobby, and the servers save their worlds as they shut down; unfinished builds in the namespace `felis-build` are deleted.
-5. It removes the `felis` command from the host along with the settings the installer wrote, listed below.
-
-Every kind of uninstall removes:
-
-- the `felis` command on the controller host (`/usr/local/bin/felis`) and `/etc/profile.d/felis.sh`;
-- the k3s node configuration the installer wrote (`10-felis-*.yaml` in `/etc/rancher/k3s/config.yaml.d/`);
-- the panel port 30443/tcp and the game port 25565/tcp the installer opened in firewalld; k3s's ports, the cluster ranges and the rules `felis node allow-peer` added go only when k3s goes too.
-
-With `--purge` and neither `--keep-k3s` nor `--remove-k3s`, the script decides from the cluster's contents. When k3s holds only Felis, it removes k3s. When k3s holds any of the following, the script lists it and keeps k3s:
-
-- namespaces other than those of k3s and Felis;
-- objects a user created in the namespace `default`;
-- Helm releases other than `felis`.
-
-When k3s stays, the script deletes Felis's namespaces and CRD. When `/etc/rancher/k3s/registries.yaml` holds only the mirror the installer wrote, the script deletes the file and restarts k3s; when the file also holds other mirrors, it stays as it is, and the script asks you to remove its `registry.felis.svc:5000` entry by hand.
-
-When the k3s service is stopped, the script starts k3s and waits up to two minutes. When k3s still does not answer, the script stops k3s again, prints the last fatal error in the k3s log, and asks you to repair k3s or pass `--remove-k3s`. When the cluster has the Helm release `felis` and the host has no `helm` command, the script stops and asks you to install Helm 3.14 or newer first.
-
-::: danger
-`--purge` deletes the database, the database bundles, every world and every world archive, irreversibly. Before running it, make sure the data you need has been copied off the host as described in [Saving data before an uninstall](#before-uninstall).
 :::
 
-### What is kept and what is deleted {#kept-data}
+The script first lists what will be removed. With `--purge`, `purge` must be entered to confirm.
 
-| Item | Default | `--remove-k3s` | `--purge` |
+::: danger `--purge` cannot be undone
+It deletes all worlds, backups and accounts. Before running it, make sure that all required data has been [saved](#before-uninstall).
+:::
+
+An uninstall that keeps the data first creates a database backup, then stops all servers and saves their worlds. If the backup fails, the script stops and removes nothing, and the servers keep running. If this backup is not needed, run the script again with `--no-backup`.
+
+### Options {#uninstall-options}
+
+| Option | Description |
+| --- | --- |
+| `--purge` | Deletes all data of Felis. If k3s contains nothing but Felis, k3s is uninstalled as well |
+| `--keep-k3s` | Used with `--purge`; deletes the data but keeps k3s |
+| `--remove-k3s` | Uninstalls k3s and everything in it. Without `--purge`, the data is moved to `/var/lib/felis/retained/`, for manual retrieval only; a new installation does not use it |
+| `--no-backup` | Does not create a database backup |
+| `--yes` | Does not ask for confirmation |
+
+### What is kept and deleted {#kept-data}
+
+| Content | Default | `--remove-k3s` | `--purge` |
 | --- | --- | --- | --- |
-| Felis's namespaces, Secrets and server definitions | Kept in the cluster | Deleted with k3s | Deleted |
-| Data volumes (the database, database bundles, the image registry, uploads, worlds and world archives) | Kept in the cluster with the `Retain` reclaim policy | Once every pod has stopped, the volume directory `/var/lib/rancher/k3s/storage` is moved as a whole to `/var/lib/felis/retained/k3s-storage-<time>/` | Deleted |
-| The database bundle taken before the uninstall | Written to the volume `felis-backups` | Written to the volume `felis-backups`, and moved with the volume directory | Not taken |
-| k3s | Kept | Removed | Removed when k3s holds only Felis |
+| Worlds, backups, database and uploads | Kept | Moved to `/var/lib/felis/retained/` | Deleted |
+| Keys and server configuration | Kept | Deleted | Deleted |
+| k3s | Kept | Uninstalled | Uninstalled if only Felis uses it |
 | `/var/lib/felis` | Kept | Kept | Deleted |
-| Helm (`/usr/local/bin/helm`) | Kept | Kept | Kept |
+| Helm | Kept | Kept | Kept |
 
-The volume directories moved to `/var/lib/felis/retained/` are only for retrieving files by hand; a reinstall does not use them. Delete that directory once you are sure you no longer need it. For a controller high-availability cluster, see [High-availability clusters](#uninstall-ha).
+Each method removes the `felis` command, the k3s configuration written by the installer, and the ports 30443 and 25565 that the installer opened in firewalld.
 
-### Uninstalling a worker node {#uninstall-worker}
+With `--purge`, if k3s contains other namespaces or Helm releases, or objects created by users in the `default` namespace, the script lists them and keeps k3s.
 
-1. Migrate the servers on the node to other nodes; see [Stopped-server migration](/en/guide/distributed#migrate-server). If the node cannot come back online, use a [manual failover](/en/guide/distributed#manual-failover) instead and skip step 2.
-2. Run the uninstall script on the worker. A worker cannot query the cluster, so pass `--remove-k3s`:
+### If the uninstall fails {#uninstall-problems}
+
+| Symptom | Solution |
+| --- | --- |
+| The database backup fails or takes more than 15 minutes | See [The database is unavailable](/en/operations/troubleshooting#database-unavailable), or add `--no-backup` |
+| k3s does not respond | Solve the k3s error that is shown, or add `--remove-k3s` |
+| Helm is missing | Install Helm 3.14 or later, then run the script again |
+| The script asks for the manual removal of `registry.felis.svc:5000` | The file contains other registries. Edit `/etc/rancher/k3s/registries.yaml`, delete this entry, and restart k3s |
+
+## Cleaning up other items {#remove-packages}
+
+The script keeps Helm and system packages, because other programs may use them. If Helm is no longer needed, delete `/usr/local/bin/helm`.
+
+### Cleaning up Cloudflare {#cloudflare-cleanup}
+
+If Cloudflare Tunnel was used and no new installation is planned, delete the following in Cloudflare:
+
+1. The tunnel created for Felis (Zero Trust → Networks → Tunnels)
+2. The DNS records and public hostnames of `console` and `op.console`
+3. The Access application of the admin console
+
+## Uninstalling a worker node {#uninstall-worker}
+
+1. [Migrate](/en/guide/distributed#migrate-server) the servers on the node to another node. If the node cannot be recovered, use a [manual failover](/en/guide/distributed#manual-failover) and skip step 2.
+2. Run this on the worker node:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall.sh | sudo bash -s -- --remove-k3s --yes
    ```
 
-3. On the controller host, delete the node from the cluster and revoke its firewall rules:
+3. Delete the node on the controller. With firewalld enabled, also remove its rule:
 
    ```bash
    sudo k3s kubectl delete node <node name>
-   sudo felis node revoke-peer <worker IP>
+   sudo felis node revoke-peer <worker address>
    ```
 
-### High-availability clusters {#uninstall-ha}
+## Uninstalling a high-availability cluster {#uninstall-ha}
 
-A controller high-availability cluster keeps the database and worlds on Longhorn volumes replicated across the controllers. When the uninstall script runs on any controller:
+This section applies only to [controller high availability](/en/guide/distributed#controller-ha):
 
-- The default uninstall and `--purge` act on the whole cluster: the default uninstall removes the Helm release `felis` and keeps the volumes in the cluster; `--purge` deletes Felis's namespaces and every volume, including the Longhorn replicas on the other controllers. The Longhorn the installer deployed (namespace `longhorn-system` and Helm release `longhorn`) belongs to Felis and does not count as content other than Felis.
-- `--remove-k3s` without `--purge` takes only this controller out of the cluster: Felis and its volumes keep running on the other controllers, and the script creates no database bundle. Afterwards, follow the script's prompt to delete the node and revoke its rules on any remaining controller; see [Removing a controller](/en/guide/distributed#controller-ha-remove). When no other controller is online, the script refuses, because the Longhorn replicas cannot be read once k3s is removed; use the default uninstall to keep the data, or copy the data off the host first and then use `--purge`.
-- When `--purge` removes k3s from this host, the script first deletes Felis's volumes through the cluster, then removes k3s and deletes `/var/lib/longhorn` on this host. Then run the uninstall script with `--purge` on each remaining controller. The last controller cannot answer because the cluster has lost its majority, so it needs `--purge --remove-k3s`.
+| Purpose | Procedure |
+| --- | --- |
+| Remove one controller and keep the platform running | Run the script with `--remove-k3s` on that controller, then [remove the controller](/en/guide/distributed#controller-ha-remove) |
+| Stop using the whole platform and keep the data | Run the script without options on any one controller |
+| Delete the whole platform and all data | Run the script with `--purge` on one controller after another, and with `--purge --remove-k3s` on the last one |
 
-### Removing host packages {#remove-packages}
-
-Helm and the distribution packages stay installed after every kind of uninstall, since other software may use them. To return the host to a bare state, delete `/usr/local/bin/helm` and remove the other packages you no longer need with the distribution's package manager.
-
-### Cleaning up Cloudflare {#cloudflare-cleanup}
-
-The Cloudflare side outlives the host. Once you are sure you will not reinstall, delete at Cloudflare:
-
-1. The tunnel created for Felis: Zero Trust → Networks → Tunnels.
-2. The DNS records and Public Hostnames for the panel and operator console hostnames.
-3. The Access application for the operator console.
+If no other controller is online, `--remove-k3s` is refused, because the data could no longer be read.
 
 ## Reinstalling {#reinstall}
 
-Run the install command as described in [Installation](/en/guide/deployment#install) to reinstall.
+Run the [install command](/en/guide/deployment#install) again with the same channel as before:
 
-After a default uninstall, the reinstall brings the existing installation back on the kept namespaces, data volumes and Secrets: the database, the secrets, the platform configuration `felis.toml` and the settings saved in the panel keep their content from before the uninstall, accounts, servers and worlds come back with them, and the setup wizard does not run again. The servers that were running before the uninstall are started again by felis-operator. Helm values set before the uninstall were deleted with the Helm release; set them again after the reinstall, see [Helm values](/en/reference/configuration#helm-values).
-
-After `--purge` or a removal of k3s, a reinstall creates a brand-new installation: it generates new secrets and an empty database, prints a new one-time setup link, and the [setup wizard](/en/guide/deployment#setup-wizard) has to be completed again. Accounts, servers and worlds are not restored automatically.
+- **After a default uninstall**: accounts, servers, worlds and settings are all restored, and no setup is needed. Values changed with Helm must be [set again](/en/reference/configuration#helm-values).
+- **After `--purge` or `--remove-k3s`**: the result is a new platform, and the [setup](/en/guide/deployment#setup-wizard) must be completed again. If an off-site copy exists, the platform can be [rebuilt from it](/en/operations/offsite#rebuild). Worlds downloaded to a computer must be [imported](/en/guide/import-world) again.

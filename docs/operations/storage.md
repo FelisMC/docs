@@ -1,152 +1,163 @@
 ---
 title: 存储与磁盘
-description: Felis 的数据存放位置、扩容磁盘与将数据迁移到独立磁盘的方法、上传内容的存储位置，以及磁盘写满后的恢复。
+description: 磁盘空间不足时释放空间、扩容磁盘、将数据迁移到独立磁盘，以及更改上传内容的存储位置。
+searchWords:
+  storage: 硬盘 硬盘空间
+  disk-full: 硬盘满了 磁盘满了
 ---
 
 # 存储与磁盘 {#storage}
 
-本页面向主机管理员，说明 Felis 写入磁盘的内容及其增长情况、扩容磁盘或将数据迁移到独立磁盘的方法、投稿上传内容的存储位置，以及磁盘写满后的恢复方法。
+Felis 的全部数据保存在主机的 `/var/lib/rancher/k3s` 目录下，默认与系统共用一块磁盘。单台服务器的磁盘占用由[磁盘配额](/guide/server-resources#disk-quota)限制。
 
-## 磁盘布局 {#disk-layout}
+## 查看磁盘占用 {#disk-usage}
 
-### 数据存放位置 {#disk-usage}
-
-Felis 的全部数据都以 k3s 卷的形式保存在 `/var/lib/rancher/k3s` 下：
-
-| 内容 | 位置 | 大小 |
-| --- | --- | --- |
-| 世界 | `/var/lib/rancher/k3s/storage` 下每台服务器一个卷 | 随各世界增长 |
-| 世界归档 | `minecraft` 命名空间中的 `felis-backups` 卷 | 每份保留的备份约为一个压缩后的数据卷 |
-| 控制面数据库 | `felis-postgres-data` 卷 | 数十 MB，主要是审计日志 |
-| 数据库备份包 | `felis` 命名空间中的 `felis-backups` 卷 | 每份数 MB；默认保留 14 份每日备份包和 10 份升级前备份包 |
-| 集群内镜像仓库 | `felis-registry-data` 卷 | 随服务器运行时镜像与自定义构建增长 |
-| 投稿上传内容 | 上传内容保存在本机时为 `felis-uploads` 卷 | 不超过上传限制（见[上传存储](#upload-storage)） |
-| 看门狗状态 | `felis-watchdog` 卷 | 不足 1 MB |
-| k3s 容器镜像 | `/var/lib/rancher/k3s/agent/containerd` | 数 GB，随使用的游戏镜像增加 |
-
-世界备份会归档服务器的完整数据卷，包括依赖库和缓存，因此标准 Paper 服务器在世界尚未增长时，其归档约为 170 MB（见[备份包含的内容](/operations/backup#backup-contents)）。
-
-### 卷容量 {#volume-sizes}
-
-各卷在首次安装时按 Helm 参数申请容量，参数的修改方法见[Helm 参数](/reference/configuration#helm-values)：
-
-| 卷 | Helm 参数 | 默认申请容量 |
-| --- | --- | --- |
-| `felis-postgres-data` | `postgres.storageSize` | 10Gi |
-| `felis-registry-data` | `registry.storageSize` | 20Gi |
-| `felis-uploads` | `uploads.storageSize` | 5Gi |
-| 两个 `felis-backups` | `backups.storageSize`（两个卷各自申请） | 20Gi |
-| `felis-watchdog` | 固定 | 64Mi |
-
-在 k3s 的 local-path 存储上，申请的容量不会强制生效：每个卷都是节点磁盘上的一个目录，可以超出申请容量。因此所有卷共用存放 `/var/lib/rancher/k3s` 的文件系统。已创建的卷声明不随参数变化而改变容量。
-
-限制增长的机制：
-
-- **世界归档**：备份保留策略及可选的备份存储上限（见[保留策略](/operations/backup#retention)）。若写入归档后归档文件系统的可用空间将低于 10%，备份 Job 拒绝写入。
-- **数据库备份包**：按标签保留固定份数（见[备份包内容与保留](/operations/backup#bundle-contents)）。
-- **镜像仓库**：felis-api 每 6 小时删除一次无人使用的镜像清单。最近 24 小时内推送的镜像、白名单中的镜像、服务器固定使用的镜像，以及每个平台仓库最新的 5 个带标签构建都会保留。镜像仓库 Pod 中的 `gc` 容器每 24 小时回收一次不再被任何清单引用的镜像层，释放其占用的空间；Pod 启动时距上次回收已满 24 小时则立即回收。回收期间镜像仓库只读，推送暂时被拒绝，拉取不受影响；日志见 `sudo k3s kubectl -n felis logs deploy/registry -c gc`。
-
-主机至少应准备 **40 GB**；世界和自定义镜像增多后，建议 60 GB 以上。文件系统占用超过 85% 时，k3s 开始删除缓存镜像，接近 95% 时会驱逐 Pod。
-
-### 磁盘监控 {#disk-monitoring}
-
-看门狗监控其所在节点上 k3s 数据目录所在的文件系统。可用空间低于 15% 持续 15 分钟时发出警告；低于 5% 持续 5 分钟时发出严重告警。任一节点上的 kubelet 磁盘压力在 2–5 分钟后触发严重告警。详见[看门狗](/operations/monitoring#watchdog)。
-
-在主机上查看占用：
+在主机上执行：
 
 ```bash
 df -h /var/lib/rancher
 sudo du -sh /var/lib/rancher/k3s/storage/* | sort -h | tail
 ```
 
-`/var/lib/rancher/k3s/storage` 下的目录名包含卷声明的命名空间与名称，例如 `pvc-<ID>_minecraft_felis-backups`。
+第一条命令显示剩余空间，第二条列出占用最多的目录。目录名包含用途，例如 `pvc-<ID>_minecraft_felis-backups` 为世界备份。
+
+剩余空间也显示在仪表盘的「平台状态」栏，以及「维护与备份 → 状态」中。
+
+## 释放磁盘空间 {#free-space}
+
+::: danger 不要直接删除 storage 目录中的文件
+`/var/lib/rancher/k3s/storage` 保存全部世界、备份与数据库。直接删除其中的目录会造成数据永久丢失，请使用下列方法。
+:::
+
+按生效的快慢选择：
+
+| 方法 | 操作位置 | 生效时间 |
+| --- | --- | --- |
+| 删除不再使用的容器镜像 | 在主机上执行 `sudo k3s crictl rmi --prune` | 立即 |
+| 删除多余的数据库备份 | 「维护与备份 → 备份 → 本机数据库备份 → 删除」 | 立即 |
+| 删除世界备份 | 服务器的「备份」标签页，或「归档」页面 | 15 分钟内 |
+| 减少每台服务器保留的备份份数 | 「平台设置 → 通知与保留 → 备份与审计保留」 | 各服务器下一次备份之后 |
+| 减少每日数据库备份的份数 | 「本机数据库备份 → 每日备份计划」 | 下一次每日备份之后 |
+| 扩大磁盘 | [扩容磁盘](#grow-disk) | 扩容完成后 |
+
+- 缩短备份的保留天数只影响之后创建的备份，设置备份存储上限只限制新的备份，两者均不会立即释放空间。
+- 删除服务器时会先归档世界，需要额外的空间。空间紧张时，先使用其他方法。
+- 升级 PostgreSQL 大版本后，旧数据目录会保留，删除方法见[PostgreSQL 大版本](/operations/upgrade#postgresql-major)。
+- 完成[数据迁移](#move-data)并稳定运行一天后，可以删除 `/var/lib/rancher/k3s.old`。
+
+## 磁盘写满后的恢复 {#disk-full}
+
+磁盘写满时，面板与登录可能不可用，服务器可能停止。处理步骤：
+
+1. 按[释放磁盘空间](#free-space)腾出空间。面板无法打开时，先在主机上执行 `sudo k3s crictl rmi --prune`，仍不足时[扩容磁盘](#grow-disk)。
+2. 等待约 5 分钟，磁盘压力状态解除后，组件自动重新启动。
+3. 执行 `sudo felis status`，确认全部组件已就绪。
+4. 在面板中重新启动已停止的服务器。
+5. 确认最新的数据库备份正常，见[检查备份是否正常](/operations/backup#verify-bundle)。
+
+### 磁盘写满的影响 {#disk-full-effects}
+
+| 剩余空间 | 影响 |
+| --- | --- |
+| 低于 15% | 看门狗在 15 分钟后发送警告邮件；k3s 开始清理未使用的镜像 |
+| 低于 10% | 世界无法备份，整合包无法上传 |
+| 低于 5% | 看门狗在 5 分钟后发送严重告警邮件；系统可能停止面板与服务器以保护主机 |
+
+已有的世界与备份不会因磁盘写满而被删除。
+
+### 镜像未能自动恢复时 {#disk-full-images}
+
+磁盘写满时，系统可能删除未使用的镜像，之后会自动重新下载。组件持续显示 `ImagePullBackOff` 时：
+
+1. 确认主机可以访问互联网，见[端口与防火墙](/guide/requirements#network)。
+2. 重新运行[安装命令](/operations/upgrade#update)，修复镜像仓库的地址设置。
+3. 服务器因缺少 Java 运行时而无法启动时，执行 `sudo felis mirror-build-tools`。
+
+仍未恢复时，见[镜像仓库错误](/operations/troubleshooting#registry-errors)。
 
 ## 扩容磁盘 {#grow-disk}
 
-除非已将数据迁移到独立磁盘（见[将数据迁移到独立磁盘](#move-data)），上述数据都位于根文件系统，因此增加空间即扩大根文件系统。扩容可在服务运行时原地完成：先在云服务商处扩大虚拟磁盘，再扩大分区及其上的文件系统。
+扩容可以在服务器运行期间进行。
 
-前提条件：
-
-- 已在云服务商处扩大虚拟磁盘。
-- 已安装 `growpart`：RHEL 系为 `cloud-utils-growpart`，Debian 和 Ubuntu 为 `cloud-guest-utils`。
-
-::: danger 危险
-输错磁盘或分区编号可能损坏文件系统。请先备份全部世界（第 1 步），并从 `lsblk` 的输出中核对设备名称后再输入。
+::: danger 先备份，并核对设备名称
+输错磁盘或分区编号可能损坏全部数据。
 :::
 
-1. 为每台服务器创建一份最新备份（见[备份全部世界](/operations/backup#backup-now)）。运行中的服务器以不停服方式备份，玩家保持在线。
+1. [备份全部世界](/operations/backup#backup-now)，并为主机创建快照（云服务商提供时）。
+2. 在云服务商的控制台中扩大磁盘。
+3. 安装分区工具：
 
-2. 确认存放 `/` 的磁盘和分区，以及其上是否使用 LVM：
+   ```bash
+   sudo apt install cloud-guest-utils      # Ubuntu / Debian
+   sudo dnf install cloud-utils-growpart   # CentOS / RHEL / Rocky
+   ```
+
+4. 查看磁盘、分区与文件系统，记下挂载在 `/` 的分区：
 
    ```bash
    lsblk -f
    ```
 
-3. 扩大分区。以下示例为 `/dev/vda` 的第 3 个分区：
+5. 扩大分区。以下示例为 `/dev/vda` 的第 3 个分区，磁盘名称与分区编号之间有空格：
 
    ```bash
    sudo growpart /dev/vda 3
    ```
 
-4. 扩大文件系统。使用 LVM 时（RHEL 系默认）：
+6. 按第 4 步显示的类型，执行其中一组命令：
 
    ```bash
+   # ext4（Ubuntu、Debian 常见）
+   sudo resize2fs /dev/vda3
+
+   # XFS，未使用 LVM
+   sudo xfs_growfs /
+
+   # LVM（CentOS、RHEL 常见）
    sudo pvresize /dev/vda3
-   sudo lvextend -r -l +100%FREE /dev/<vg>/root    # -r grows the filesystem with it
+   sudo lvextend -r -l +100%FREE /dev/<卷组>/root
    ```
 
-   不使用 LVM 时，分别对应 XFS 和 ext4：
-
-   ```bash
-   sudo xfs_growfs /                               # xfs
-   sudo resize2fs /dev/vda3                        # ext4
-   ```
-
-5. 确认新容量：
-
-   ```bash
-   df -h /
-   ```
+7. 执行 `df -h /`，确认容量已增加。
 
 ## 将数据迁移到独立磁盘 {#move-data}
 
-Felis 的全部数据位于 `/var/lib/rancher/k3s`：世界、世界归档、数据库及其备份包、镜像仓库和容器镜像。迁移到独立磁盘后，数据增长不影响系统，世界存储写满也不会占满根文件系统。
-
-迁移期间平台停止服务，停机时间为复制时间加一至两分钟。
+将数据移到独立的磁盘后，世界增长不会占满系统盘。迁移期间面板与全部服务器停止，时长约为复制数据的时间。
 
 ::: warning 注意
-第 2 步会停止所有游戏服务器并断开玩家。从第 3 步起到第 4 步 k3s 重新运行为止，面板和游戏代理均不可用。
+以下操作须由熟悉 Linux 磁盘管理的人员执行。开始前[备份全部世界](/operations/backup#backup-now)。
 :::
 
-1. 接入磁盘并创建文件系统。以下示例使用整块磁盘 `/dev/vdb`，请先用 `lsblk` 确认其为空：
+1. 接入新磁盘，用 `lsblk` 确认其名称且内容为空。安装所需工具并创建文件系统，RHEL 系发行版使用 `dnf` 代替 `apt`。以下示例为 `/dev/vdb`：
 
    ```bash
+   sudo apt install xfsprogs rsync
    sudo mkfs.xfs /dev/vdb
    U=$(sudo blkid -s UUID -o value /dev/vdb)
    ```
 
-2. 在面板中停止所有服务器，为每台服务器创建一份备份（见[备份全部世界](/operations/backup#backup-now)），然后暂停看门狗，避免停机期间发送告警：
+2. 在面板中停止全部服务器，然后暂停告警：
 
    ```bash
    sudo k3s kubectl -n felis patch cronjob felis-watchdog -p '{"spec":{"suspend":true}}'
    ```
 
-   配置了外部心跳时，同时在监控服务中暂停该检查。
+   设置了[外部心跳](/operations/monitoring#heartbeat)时，同时在监控服务中暂停该检查。
 
-3. 停止 k3s 并复制数据：
+3. 停止 k3s 并复制数据。在同一个终端中执行，以保留第 1 步的变量 `U`：
 
    ```bash
    sudo systemctl stop k3s
-   sudo /usr/local/bin/k3s-killall.sh       # the containers k3s leaves running, and their mounts
+   sudo /usr/local/bin/k3s-killall.sh
    sudo mkdir -p /mnt/felis-data
    sudo mount UUID=$U /mnt/felis-data
    sudo rsync -aHAX --numeric-ids /var/lib/rancher/k3s/ /mnt/felis-data/
    sudo umount /mnt/felis-data
    ```
 
-   `-X` 保留 k3s 设置的 SELinux 标签。不要对副本执行 `restorecon`，否则 runc 和 CNI 二进制的 `container_runtime_exec_t` 标签会被重置为策略默认值。
+   系统启用 SELinux 时，不要对副本执行 `restorecon`，否则 k3s 无法启动容器。
 
-4. 将磁盘挂载到原路径，并让 k3s 依赖该挂载：
+4. 将新磁盘挂载到原路径，并设置 k3s 仅在磁盘挂载后启动：
 
    ```bash
    sudo mv /var/lib/rancher/k3s /var/lib/rancher/k3s.old
@@ -159,126 +170,94 @@ Felis 的全部数据位于 `/var/lib/rancher/k3s`：世界、世界归档、数
    sudo systemctl start k3s
    ```
 
-   该 drop-in 用于保护数据。k3s 若在空挂载点上启动，会在其中创建一个新的空集群。有了 drop-in，磁盘无法挂载时 k3s 以 `A dependency job for k3s.service failed` 拒绝启动，`nofail` 则保证主机正常开机、便于远程访问。磁盘恢复后，`sudo systemctl start k3s` 会完成挂载并启动。
-
-5. 确认所有 Pod 已就绪，且挂载点指向新磁盘：
+5. 确认挂载点指向新磁盘，且全部组件就绪：
 
    ```bash
-   sudo k3s kubectl -n felis get pods
    findmnt /var/lib/rancher/k3s
+   sudo felis status
    ```
 
-6. 恢复看门狗，然后在面板中启动服务器：
+6. 恢复告警，然后在面板中启动服务器：
 
    ```bash
    sudo k3s kubectl -n felis patch cronjob felis-watchdog -p '{"spec":{"suspend":false}}'
    ```
 
-7. 主机正常运行一天后，释放根磁盘上的旧副本：
+7. 稳定运行一天后，删除旧数据：
 
    ```bash
    sudo rm -rf /var/lib/rancher/k3s.old
    ```
 
-看门狗监控 k3s 数据目录所在的文件系统，迁移后即监控新磁盘。
+磁盘未能挂载时，k3s 以 `A dependency job for k3s.service failed` 拒绝启动，避免创建新的空集群。修复磁盘后执行 `sudo systemctl start k3s` 即可恢复。
 
 ## 上传存储 {#upload-storage}
 
-上传存储保存玩家提交整合包时上传的构建上下文（见[投稿审核](/guide/administration#submissions)）。已通过审核的提交，其上下文会保留，供管理员重新构建镜像；被拒绝的提交，其上传内容在审核结论作出 7 天后删除。
-
-可选两种存储位置：
-
-| 位置 | 面板标签 | 说明 |
-| --- | --- | --- |
-| 本机磁盘 | 「本机存储」 | `felis-uploads` 卷。无需其他配置，适合单节点安装。 |
-| 兼容 S3 的存储桶 | 「兼容 S3 的存储桶」 | 外部存储桶（AWS S3、MinIO、Cloudflare R2 等）。felis-api 以 8 MiB 分块将完成的上下文转发到存储桶，单次上传上限约为 78 GiB。 |
-
-### 上传限制 {#upload-limits}
-
-| 限制 | 数值 | 超出时 |
-| --- | --- | --- |
-| 单个上传的上下文（`[registry] context_max_bytes`） | 1Gi | 面板在上传前拒绝该文件 |
-| 所有用户上传的上下文总量（`[registry] user_uploads_max_bytes`） | 4Gi | `507 uploads_full` |
-| 单个用户保存的上传总量 | 2 GiB | `403 submission_quota_exceeded` |
-| 上传卷的可用空间 | 10% | `507 uploads_full` |
-
-面板以不超过 32 MiB 的分块发送上下文，分块暂存在上传卷的 `.parts/` 下，连接中断后可从已暂存的位置续传。24 小时未更新的暂存上传会被删除。暂存的数据计入上述限制。
+启用[自定义容器镜像](/guide/platform-settings#runtime-mode)后，用户投稿的整合包保存在上传存储中，默认使用本机磁盘。通过审核的投稿会一直保留，以便重新构建；被拒绝的投稿在 7 天后删除。
 
 ### 更改上传存储 {#change-upload-storage}
 
 ::: warning 注意
-更改存储位置会使面板短暂重启。已保存的上传内容保留在原位置，不会迁移到新位置。
+更改后面板会短暂重启。已有的上传内容保留在原位置，不会自动迁移。
 :::
 
-1. 打开「平台设置 → 访问与安全」。
-2. 在「上传存储」卡片中选择「存储位置」：「本机存储」或「兼容 S3 的存储桶」。
-3. 选择存储桶时，填写「服务地址」「存储桶」「区域」（服务商需要时）、「访问密钥 ID」和「访问密钥」。
+1. 打开「平台设置 → 访问与安全」，找到「上传存储」。
+2. 在「存储位置」中选择「兼容 S3 的存储桶」。
+3. 填写「服务地址」「存储桶」「区域」（服务商要求时）、「访问密钥 ID」与「访问密钥」。
 4. 选择「应用存储设置」并确认。
 
-变更前会先检查存储桶；密钥、服务地址或存储桶有误时任务失败，安装保持原状。检查通过后写入配置并重启 felis-api。
+Felis 先检查存储桶，检查未通过时保持原有设置。
 
 ### 存储桶凭据 {#upload-credentials}
 
-存储桶密钥保存在 `felis` 命名空间的 Secret `felis-uploads-s3` 中，不写入数据库，因此不包含在数据库备份包中。更改凭据时通过「上传存储」卡片重新输入密钥。
+访问密钥不包含在数据库备份中。更换密钥时，在「上传存储」中重新填写。
 
-## 磁盘写满后的恢复 {#disk-full}
+### 上传限制 {#upload-limits}
 
-磁盘写满是影响最大的故障。看门狗报告文件系统可用空间低于 15% 时，应尽快释放空间。相关症状及排查方法另见[故障排查](/operations/troubleshooting#disk-full-symptoms)。
+| 限制 | 数值 | 超出时的错误码 |
+| --- | --- | --- |
+| 单个整合包 | 1 GiB | 面板在上传前拒绝 |
+| 单个用户的上传总量 | 2 GiB | `submission_quota_exceeded` |
+| 全部用户的上传总量 | 4 GiB | `uploads_full` |
+| 本机磁盘的剩余空间 | 至少 10% | `uploads_full` |
 
-### 磁盘写满的影响 {#disk-full-effects}
+单个整合包与全部用户的上限可在 [felis.toml](/reference/configuration#felis-toml) 中修改。上传中断后可以继续，24 小时未继续的部分会被删除。
 
-- **Pod 被驱逐。** kubelet 的磁盘压力驱逐会移除 Pod，控制面组件也可能被驱逐，此时面板和登录不可用，直至空间释放、Pod 重新调度。
-- **镜像可能被删除。** 发生驱逐后，kubelet 可能回收未被运行中 Pod 使用的镜像。平台组件和游戏镜像从公共镜像仓库拉取，服务器运行时镜像保存在集群内镜像仓库中，被删除的镜像会在下次尝试时自动重新拉取，无需人工处理。
-- **备份安全停止。** 若写入归档后可用空间将低于 10%，备份 Job 拒绝写入（`not enough free disk for the archive`）；备份存储达到上限期间，每日恢复点暂停。磁盘写满导致数据库备份失败时，写了一半的 `.partial` 文件会被删除，之前的备份包保持完好。
+## 参考 {#storage-reference}
 
-### 释放空间并恢复 {#free-space}
+### 数据存放位置 {#disk-layout}
 
-1. 找出占用空间的内容：
+| 内容 | 位置 | 大小 |
+| --- | --- | --- |
+| 世界 | `/var/lib/rancher/k3s/storage` 下，每台服务器一个目录 | 随世界增长 |
+| 世界备份 | `*_minecraft_felis-backups` | 每份约为服务器文件压缩后的大小 |
+| 数据库 | `*_felis_felis-postgres-data` | 数十 MB |
+| 数据库备份 | `*_felis_felis-backups` | 每份数 MB |
+| 镜像仓库 | `*_felis_felis-registry-data` | 随服务器使用的 Java 版本与自定义镜像增长 |
+| 服务端下载缓存 | `*_felis_felis-artifacts` | 最多约 9 GB，自动删除最久未使用的文件 |
+| 上传内容 | `*_felis_felis-uploads` | 不超过[上传限制](#upload-limits) |
+| 容器镜像 | `/var/lib/rancher/k3s/agent/containerd` | 数 GB |
 
-   ```bash
-   df -h /var/lib/rancher
-   sudo du -sh /var/lib/rancher/k3s/storage/* | sort -h | tail
-   sudo k3s crictl images
-   ```
+主机至少准备 40 GB，服务器较多或使用自定义镜像时建议 60 GB 以上。
 
-   占用最多的通常是 k3s 容器镜像，以及 `/var/lib/rancher/k3s/storage` 下的世界卷和备份卷。
+### 卷容量 {#volume-sizes}
 
-2. 通过以下一种或多种方式释放空间：
+Helm 参数中的卷容量仅作为申请值，在默认存储上不会强制限制，各卷共用同一文件系统的剩余空间：
 
-   - 在服务器备份页面删除不再需要的备份，并在「平台设置 → 通知与保留 → 备份与审计保留」中缩短保留时间或设置备份存储上限。已删除备份的归档在下一次回收运行时删除（见[世界回收](/operations/backup#world-cleanup)）。
-   - 删除未被运行中容器使用的镜像：`sudo k3s crictl rmi --prune`。
-   - 迁移到独立磁盘并稳定运行一天后，删除 `/var/lib/rancher/k3s.old`（见[将数据迁移到独立磁盘](#move-data)）。
-   - 扩容磁盘（见[扩容磁盘](#grow-disk)）。
+| 卷 | Helm 参数 | 默认值 |
+| --- | --- | --- |
+| `felis-postgres-data` | `postgres.storageSize` | 10Gi |
+| `felis-registry-data` | `registry.storageSize` | 20Gi |
+| `felis-uploads` | `uploads.storageSize` | 5Gi |
+| `felis-artifacts` | `artifacts.storageGi` | 10（只填写数字，单位为 GiB） |
+| 两个 `felis-backups` | `backups.storageSize` | 各 20Gi |
+| `felis-watchdog` | 固定 | 64Mi |
 
-3. 等待节点的磁盘压力状态解除。释放空间后，节点可能在最长约 5 分钟内仍报告 `DiskPressure:True`，需要调度的 Pod 会等待其解除。
+### 自动清理 {#disk-monitoring}
 
-4. 删除卡在拉取镜像的 Pod 可立即重试，也可等待下一次自动重试。随后工作负载会自行恢复。
+- **世界备份**：按[保留策略](/guide/platform-settings#retention)自动删除。
+- **数据库备份**：每类保留固定份数，见[备份的内容与保留](/operations/backup#bundle-contents)。手动创建的备份不会自动删除。
+- **镜像仓库**：每 6 小时清理无人使用的镜像，每 24 小时释放其占用的空间。最近 24 小时推送、列入白名单或正在被服务器使用的镜像会保留。
+- **容器镜像**：磁盘占用超过 85% 时，k3s 自动清理未使用的镜像。
 
-::: danger 危险
-不要为释放空间而手动删除 `/var/lib/rancher/k3s/storage` 下的卷或世界卷声明。世界只存在于其数据卷中，没有备份时删除即永久丢失。
-:::
-
-### 镜像未能自动恢复时 {#disk-full-images}
-
-1. 检查镜像仓库：
-
-   ```bash
-   sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=registry
-   ```
-
-2. 检查镜像源映射：`/etc/rancher/k3s/registries.yaml` 必须将 `registry.felis.svc:5000` 映射到镜像仓库 Service 的地址。
-
-   ```bash
-   sudo cat /etc/rancher/k3s/registries.yaml
-   sudo k3s kubectl -n felis get service registry -o jsonpath='{.spec.clusterIP}{"\n"}'
-   ```
-
-   两者不一致时，重新运行安装器；安装器会重写该文件，仅在内容变化时重启 k3s。
-
-3. 服务器所需的 Java 运行时镜像缺失时，将其重新复制到镜像仓库：
-
-   ```bash
-   sudo felis mirror-build-tools
-   ```
-
-   镜像仓库问题见[故障排查](/operations/troubleshooting#registry-errors)。
+看门狗持续检查 k3s 数据目录所在的磁盘，见[看门狗的检查项目](/operations/monitoring#watchdog)。
