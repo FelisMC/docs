@@ -7,6 +7,7 @@ import {
   NolebaseEnhancedReadabilitiesScreenMenu,
 } from '@nolebase/vitepress-plugin-enhanced-readabilities/client'
 import { NolebaseHighlightTargetedHeading } from '@nolebase/vitepress-plugin-highlight-targeted-heading/client'
+import { openMovedSection } from './movedSections'
 import '@nolebase/vitepress-plugin-enhanced-readabilities/client/style.css'
 import '@nolebase/vitepress-plugin-highlight-targeted-heading/client/style.css'
 import './style.css'
@@ -23,6 +24,7 @@ export default {
       },
       spotlight: { defaultToggle: true },
     })
+    if (!import.meta.env.SSR) openMovedSection()
   },
   Layout: () => h(DefaultTheme.Layout, null, {
     'nav-bar-content-after': () => h(NolebaseEnhancedReadabilitiesMenu),

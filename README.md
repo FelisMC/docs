@@ -18,7 +18,7 @@ bun run docs:build
 bun run docs:preview
 ```
 
-文档放在 `docs/`，导航与侧栏在 `docs/.vitepress/config.mts`，主题样式在 `docs/.vitepress/theme/style.css`。
+文档放在 `docs/`，顶部导航在 `docs/.vitepress/config.mts`，侧栏在 `docs/.vitepress/sidebar.mts`，搜索设置在 `docs/.vitepress/search.mts`，主题样式在 `docs/.vitepress/theme/style.css`。章节移动到其他页面时，在 `docs/.vitepress/theme/movedSections.ts` 中登记原页面、新页面与章节标识，使旧链接继续有效。
 
 ## 中英文内容
 

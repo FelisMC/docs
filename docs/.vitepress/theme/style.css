@@ -73,10 +73,3 @@ html[lang='zh-CN'] { --vp-code-copy-copied-text-content: '已复制'; }
 /* Table headers stay on one line, so a short column is never squeezed to one CJK
    character per line; a wide table scrolls inside its own box. */
 .vp-doc th { white-space: nowrap; }
-
-/* The home page shows the transparent logo on the page background, a little larger than
-   VitePress's square default because the cat is wider than tall. */
-.VPHero .image-bg { display: none; }
-@media (min-width: 960px) {
-  .VPHero .image-src { max-width: 400px; max-height: 400px; }
-}
