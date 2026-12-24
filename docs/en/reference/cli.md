@@ -85,7 +85,7 @@ When a staff account exists, the console first confirms who is running it with a
 
 **Panel**: None. The console works without the panel by design.
 
-**See also**: [Emergency access](/en/operations/access#break-glass).
+**See also**: [Emergency access](/en/operations/owner-recovery#break-glass).
 
 ### felis version {#version}
 
@@ -165,7 +165,7 @@ sudo felis db audit-export [-since date] [-until date] > audit.jsonl
 - `-since` (inclusive) and `-until` (exclusive) take a date (`2026-01-31`, at UTC midnight) or an RFC 3339 instant.
 - The records go to standard output; redirect them to save a file on the host.
 
-**Panel**: **Maintenance & Backups → Backups → Export audit log**.
+**Panel**: **Maintenance & Backups → Backups → Audit log export**.
 
 **See also**: [Exporting the audit log](/en/operations/monitoring#audit-export).
 
@@ -211,7 +211,7 @@ sudo felis domain set [-yes] <root domain>
 - `check` reports, item by item, whether the config Secrets, the running felis-api, the login space, the game proxy and DNS use the current domain; the exit status is 1 while any item lags behind.
 - Without `-yes`, `set` only describes the effect of the change and changes nothing; with `-yes`, it makes the change. felis-api restarts once the change is saved, which can end the command early; run `sudo felis domain check` when felis-api is back to confirm the result.
 
-**What it changes**: changing the domain restarts felis-api and the game proxy, which disconnects every player, and every user signs in again. For prerequisites and follow-up steps, see [Changing the root domain](/en/operations/access#change-domain).
+**What it changes**: changing the domain restarts felis-api and the game proxy, which disconnects every player, and every user signs in again. For prerequisites and follow-up steps, see [Setting or changing the root domain](/en/operations/access#change-domain).
 
 **Panel**: **Platform settings → Access and security** → **Access and domain** → **Root domain**.
 
@@ -240,12 +240,12 @@ felis node fence [-yes] -name <node>
 | `token revoke` | Revokes an unused join token; the token ID is 6 characters. |
 | `allow-peer` | Allows the given address to reach the k3s API (6443/tcp) and VXLAN (8472/udp) in firewalld. |
 | `revoke-peer` | Removes the rules `allow-peer` added. |
-| `approve` | Approves a joined worker so that it can run game servers; for the checks, see [Node approval](/en/guide/distributed#node-approval). |
+| `approve` | Approves a joined worker so that it can run game servers; for the checks, see [If approval is refused](/en/guide/distributed#node-approval). |
 | `fence` | Fences a lost worker: marks it unschedulable, withdraws its approval and releases its servers so that they can start on another node. Without `-yes`, it only describes the effect and changes nothing. |
 
 - `allow-peer` and `revoke-peer` need firewalld to be running; otherwise the command says to configure these two ports by hand.
 - `approve` and `fence` run in felis-api as platform tasks; `fence` accepts only a worker that has gone offline.
-- A worker joins the cluster with `felis node join` on the worker itself; see [Adding workers](/en/guide/distributed#add-workers).
+- A worker joins the cluster with `felis node join` on the worker itself; see [Adding worker nodes](/en/guide/distributed#add-workers).
 
 **Panel**: **Platform settings → Distributed → Execution nodes**.
 

@@ -11,7 +11,7 @@ This page describes the image the Felis login space (the system server `login`) 
 
 The login space is the always-on authentication gate. Its image combines LOOHP/Limbo and the Felis login plugin (`felis-limbo`). felis-api creates the login space as a system server when it starts: it always stays running (`DesiredState=Running`) and is exempt from idle stop and world cleanup. The Helm value `velocity.loginImage` names the image; when it is empty, the official image matching the Felis version is used.
 
-When the [player entry policy](/en/guide/players#entry-policy) requires a panel account link, every new connection reaches the login space first. It is also the only safe fallback: when a backend stops or is starting, players return to the login space, so authentication is never bypassed. The login plugin does two jobs: the readiness check and the in-game sign-in.
+When the [player entry policy](/en/guide/player-entry#entry-policy) requires a panel account link, every new connection reaches the login space first. It is also the only safe fallback: when a backend stops or is starting, players return to the login space, so authentication is never bypassed. The login plugin does two jobs: the readiness check and the in-game sign-in.
 
 ## Readiness {#readiness}
 
@@ -96,7 +96,7 @@ To change the scene and other content:
 3. Add Limbo-compatible plugins if needed. Paper world ZIPs and Paper plugins do not work in Limbo.
 4. Start the login space.
 
-The page also provides runtime logs, backups and restore, and image and resource settings. Each time felis-api starts, it moves the login space back to the image named by the Helm value `velocity.loginImage`; to keep a custom image, set that value, see [Building the image](#build). Limbo does not support RCON commands, so the console shows logs only; change the configuration through the file manager. A custom image must keep the Felis login plugin and support the forwarding protocol the game proxy uses.
+The page also provides runtime logs, backups and restore, and image and resource settings. Each time felis-api starts, it moves the login space back to the image named by the Helm value `velocity.loginImage`; to keep a custom image, set that value, see [Build the image](#build). Limbo does not support RCON commands, so the console shows logs only; change the configuration through the file manager. A custom image must keep the Felis login plugin and support the forwarding protocol the game proxy uses.
 
 ## Build the image {#build}
 

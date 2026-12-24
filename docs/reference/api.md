@@ -61,7 +61,7 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 
 会话有效期为 12 小时，使用期间自动续期：带会话的请求最多每分钟一次把到期时间延长至此后 12 小时。连续 12 小时未使用的会话失效，需要重新登录。
 
-安装位于 Cloudflare Access 之后时，felis-api 是否校验管理控制台请求的 Access 令牌见 [Cloudflare Tunnel 与 Access](/operations/access#cloudflare)。登录相关接口按来源地址和登录标识分别限流，同一标识无论对应账户是否存在都计入同一额度，超出限制时返回 `429 rate_limited` 并附带 `Retry-After` 响应头。每个来源网络发送登录验证码另有每小时份额，用尽后返回 `429 mail_rate_limited`。
+安装位于 Cloudflare Access 之后时，felis-api 是否校验管理控制台请求的 Access 令牌见 [使用 Cloudflare Tunnel](/operations/access#cloudflare)。登录相关接口按来源地址和登录标识分别限流，同一标识无论对应账户是否存在都计入同一额度，超出限制时返回 `429 rate_limited` 并附带 `Retry-After` 响应头。每个来源网络发送登录验证码另有每小时份额，用尽后返回 `429 mail_rate_limited`。
 
 ### API 密钥 {#api-keys}
 
@@ -71,7 +71,7 @@ API 密钥让脚本以创建者本人的身份调用外部接口。请求头的�
 curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v1/me/servers
 ```
 
-- **开启条件**：所有者在平台设置中开启后才可创建与使用密钥，默认关闭，见[API 密钥](/guide/administration#api-keys)。关闭后所有已有密钥立即失效，重新开启后未过期也未撤销的密钥恢复可用。
+- **开启条件**：所有者在平台设置中开启后才可创建与使用密钥，默认关闭，见[允许用户创建 API 密钥](/guide/platform-settings#api-keys)。关闭后所有已有密钥立即失效，重新开启后未过期也未撤销的密钥恢复可用。
 - **身份**：密钥代表创建它的账户。同一请求同时带有会话 Cookie 与 API 密钥时返回 `401`。
 - **会话限定的操作**：部分操作不接受 API 密钥，返回 `403 session_required`，见[会话限定的操作](#session-only)。
 - **有效期与数量**：每个密钥都必须设置有效期，普通密钥最长 365 天。每个账户最多 10 个密钥。
@@ -92,7 +92,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | `admin` | 外部 | 管理员或所有者的会话，且请求经管理控制台域名到达 |
 | `owner` | 外部 | 所有者的会话，且请求经管理控制台域名到达 |
 
-管理控制台只对工作人员开放：普通用户的会话从管理控制台域名发出的任何请求都返回 `403 forbidden`。管理员或所有者经玩家控制台域名登录时，只具有 `app` 等级的权限。角色说明见[平台管理](/guide/administration#roles)。
+管理控制台只对工作人员开放：普通用户的会话从管理控制台域名发出的任何请求都返回 `403 forbidden`。管理员或所有者经玩家控制台域名登录时，只具有 `app` 等级的权限。角色说明见[角色](/guide/administration#roles)。
 
 ### 会话限定的操作 {#session-only}
 
@@ -105,7 +105,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 ### 首次设置锁定 {#setup-lockdown}
 
-仍处于首次设置阶段的账户（例如尚未验证邮箱的新所有者）只能调用标记为 `x-felis-setup-allowed` 的操作，其余操作返回 `403 setup_required`。完成设置向导后限制解除，见[安装与部署](/guide/deployment#setup-wizard)。
+仍处于首次设置阶段的账户（例如尚未验证邮箱的新所有者）只能调用标记为 `x-felis-setup-allowed` 的操作，其余操作返回 `403 setup_required`。完成设置向导后限制解除，见[完成初始化](/guide/deployment#setup-wizard)。
 
 ## 通用行为 {#common-behaviour}
 
@@ -147,7 +147,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 服务端软件 | `/api/v1/software…` | `app` | 可选核心、游戏版本、构建与所需 Java 版本 |
 | 账户 | `/api/v1/account/…` | `app` | 账号绑定、邮箱、Passkey、会话管理、API 密钥、账户迁移 |
 | 服务器操作 | `/api/v1/servers/{name}/…` | `app` | 唤醒、停止、重启、认领、状态、退役、任务记录 |
-| 启动设置 | `GET /api/v1/servers/{name}/startup-settings` | `app` | 本服服主与管理员读取 JVM 参数、启动参数、用户环境变量与停止命令 |
+| 启动设置 | `GET /api/v1/servers/{name}/startup-settings` | `app` | 服务器所有者与管理员读取 JVM 参数、启动参数、用户环境变量与停止命令 |
 | 控制台与玩家 | `/api/v1/servers/{name}/console`、`…/command`、`…/access/…`、`…/allowlist` | `app` | 控制台事件流与 RCON 命令；白名单、封禁、踢出、OP、LuckPerms |
 | 文件 | `/api/v1/servers/{name}/files…`、`…/file` | `app` | 浏览、编辑、上传（含分片上传）、下载、解压、重命名 |
 | 备份与导出 | `/api/v1/backups`、`/api/v1/servers/{name}/backup`、`…/restore-backup`、`…/world/export`、`/api/v1/exports/…` | `app` | 世界备份列表、立即备份、恢复、导出与下载 |
@@ -166,23 +166,23 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 `GET /api/v1/servers/{name}/startup-settings` 仅允许该服务器的所有者与管理员读取，返回 `java_flags`、`args`、`env` 与 `stop_commands` 四个数组。`env` 的每项包含 `name` 与 `value`，空值以空字符串返回；平台托管的环境变量不包含在响应中。这些值不出现在公开服务器状态或服务器列表中。
 
-服务器所有者通过 `PATCH /api/v1/me/servers/{name}` 修改，管理员通过 `PATCH /api/v1/servers/{name}` 修改，请求体使用相同的四个字段。省略字段或传入 `null` 保留原值，传入 `[]` 清空对应设置；环境变量的清空只移除用户设置，保留平台托管值。所有字段先校验，再一起保存；不符合限制时返回 `400 bad_startup_settings`。并发变更无法合并时返回 `409 conflict`，须重新读取后重试。高级启动设置的限制与生效时间见[高级启动设置](/guide/servers#startup-settings)。
+服务器所有者通过 `PATCH /api/v1/me/servers/{name}` 修改，管理员通过 `PATCH /api/v1/servers/{name}` 修改，请求体使用相同的四个字段。省略字段或传入 `null` 保留原值，传入 `[]` 清空对应设置；环境变量的清空只移除用户设置，保留平台托管值。所有字段先校验，再一起保存；不符合限制时返回 `400 bad_startup_settings`。并发变更无法合并时返回 `409 conflict`，须重新读取后重试。高级启动设置的限制与生效时间见[JVM 与启动参数](/guide/server-settings#startup-settings)。
 
 ### 额外端口 {#server-extra-ports}
 
-服主使用 `PATCH /api/v1/me/servers/{name}`，管理员使用 `PATCH /api/v1/servers/{name}`，通过 `extraPorts` 数组设置额外端口，例如 `{"extraPorts":[{"protocol":"UDP","port":24454},{"protocol":"TCP","port":8123}]}`。每项只接受 `protocol`（`TCP` 或 `UDP`）与内部 `port`（1–65535），最多五项，同协议端口不可重复。托管游戏、RCON 和健康检查 TCP 端口返回 `400 bad_extra_ports`。客户端不能指定对外端口；省略或传入 `null` 保留原值，`[]` 清空。全部字段校验成功后一起保存，运行中修改不会重启游戏。
+服务器所有者使用 `PATCH /api/v1/me/servers/{name}`，管理员使用 `PATCH /api/v1/servers/{name}`，通过 `extraPorts` 数组设置额外端口，例如 `{"extraPorts":[{"protocol":"UDP","port":24454},{"protocol":"TCP","port":8123}]}`。每项只接受 `protocol`（`TCP` 或 `UDP`）与内部 `port`（1–65535），最多五项，同协议端口不可重复。托管游戏、RCON 和健康检查 TCP 端口返回 `400 bad_extra_ports`。客户端不能指定对外端口；省略或传入 `null` 保留原值，`[]` 清空。全部字段校验成功后一起保存，运行中修改不会重启游戏。
 
 管理者状态与自己的服务器列表可返回 `extraPorts`，每项包含 `protocol`、`port`，以及确认应用后的 `nodePort` 和可用时的完整直连 `address`。`extraPortsPending` 表示尚未确认应用；未确认的外口和地址不会充作有效映射。公共状态不返回这些字段。地址使用节点对外 IP，不使用 Cloudflare Tunnel 域名。
 
-世界释放、服务器认领、服务器分配与账户删除会清空额外端口和高级启动设置，将自动启动策略恢复为 `owner-only`，并等待端口撤销确认；清理未完成时保留原所有权，HTTP 请求可返回 `409 extra_ports_pending`，稍后可重试。使用方式见[额外 TCP 与 UDP 端口](/guide/servers#extra-ports)。
+世界释放、服务器认领、服务器分配与账户删除会清空额外端口和高级启动设置，将自动启动策略恢复为 `owner-only`，并等待端口撤销确认；清理未完成时保留原所有权，HTTP 请求可返回 `409 extra_ports_pending`，稍后可重试。使用方式见[额外端口](/guide/server-settings#extra-ports)。
 
 ### 磁盘用量 {#server-disk-usage}
 
-服务器状态与列表中的 `disk` 仅对该服服主和管理员返回，包含 `usedBytes`、`limitBytes`、`sampledAt` 与 `stale`。没有成功采样时省略 `disk`；停止后的服务器仍可返回用量。`diskFull` 表示配额是否阻止启动，公共状态也可返回该标记，但不包含具体用量。
+服务器状态与列表中的 `disk` 仅对该服务器的所有者和管理员返回，包含 `usedBytes`、`limitBytes`、`sampledAt` 与 `stale`。没有成功采样时省略 `disk`；停止后的服务器仍可返回用量。`diskFull` 表示配额是否阻止启动，公共状态也可返回该标记，但不包含具体用量。
 
 `stale: true` 不仅表示样本已过期，也可能表示清理后新样本已低于配额、仍在等待平台确认解除满额限制。启动限制以 `diskFull` 为准。
 
-满额时，启动和重启接口返回 `409 disk_full`。已有的满额限制会保留到新的有效样本确认低于配额；采样失败或过期不能解除限制。正常停止、文件管理与下载继续可用。统计口径与更新延迟见[磁盘用量与配额](/guide/servers#disk-quota)。
+满额时，启动和重启接口返回 `409 disk_full`。已有的满额限制会保留到新的有效样本确认低于配额；采样失败或过期不能解除限制。正常停止、文件管理与下载继续可用。统计口径与更新延迟见[磁盘配额](/guide/server-resources#disk-quota)。
 
 ### 平台任务接口 {#platform-tasks}
 

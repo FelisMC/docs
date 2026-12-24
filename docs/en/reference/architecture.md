@@ -55,7 +55,7 @@ Multi-node deployment is experimental. The controller node runs the k3s server a
 
 - **Where worlds live**: a world is a ReadWriteOnce volume on its node's local-path storage. Moving a world to another node requires stopping the server and migrating it through the archive service.
 - **Failover**: when a worker is lost, the Owner can restore its worlds on other nodes from each server's newest intact backup, by hand or through automatic failover. Servers running on workers take live replicas at a set interval, which reduces the progress a failover loses.
-- **Control-plane availability**: the cluster has a single controller node, which is a single point of failure for the control plane and the public entry; control operations pause while it restarts, and the worlds on it cannot be failed over.
+- **Control-plane availability**: by default there is a single controller node, which is a single point of failure for the control plane and the public entry; control operations pause while it restarts, and the worlds on it cannot be failed over. To remove this single point of failure, deploy [controller high availability](/en/guide/distributed#controller-ha) as a new installation.
 
 See [Multi-node deployment](/en/guide/distributed#overview) for the procedures and [Known limitations](/en/reference/limitations#multi-node) for the current limits.
 
@@ -98,7 +98,7 @@ The following Helm values add exceptions; see [Helm values](/en/reference/config
 ### Player joins {#player-join}
 
 1. The player connects to `<server>.<root_domain>` or the root domain. The game proxy runs in online mode and confirms the player's identity with Mojang and the configured authentication sources through the internal face's session verification.
-2. The game proxy follows the [player entry policy](/en/guide/players#entry-policy). When a panel account link is required, a new connection enters the login space first; a player who has not linked an account gets a binding code there and completes the link in the panel.
+2. The game proxy follows the [player entry policy](/en/guide/player-entry#entry-policy). When a panel account link is required, a new connection enters the login space first; a player who has not linked an account gets a binding code there and completes the link in the panel.
 3. Once the link is complete, the login space asks for the player's release; the game proxy confirms the link again and sends the player to the lobby or to the target server it remembered.
 4. When the target server is asleep, the game proxy wakes it through the internal face and the player waits in the lobby; once the server is ready, the proxy transfers the player and reports the join.
 
@@ -122,4 +122,4 @@ The full list of operations is under [Operations run from the panel](/en/operati
 3. felis-api creates a build job in the `felis-build` namespace. The job's init container reads the build context from the internal face with the `build` service token, BuildKit builds the image, and Trivy scans it. The BuildKit and Trivy images come from copies in the image registry, which the CronJob `felis-build-tools` keeps current. On a node that supports user namespaces, the build Pod runs in a user namespace of its own, where root holds no privileges on the host; on other nodes, rootless BuildKit runs as an ordinary user.
 4. The resulting image is pushed to the in-cluster registry and added to the image whitelist, from where it can be selected when creating a server.
 
-See [Platform administration](/en/guide/administration#submissions) for the review process.
+See [Reviewing submissions](/en/guide/images#review) for the review process.

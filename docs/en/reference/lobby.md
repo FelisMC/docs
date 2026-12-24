@@ -9,7 +9,7 @@ This page describes the image the Felis lobby (the system server `lobby`) runs: 
 
 ## Overview {#overview}
 
-The lobby is the optional hub server. Its image combines Paper 26.3, the Felis lobby plugin (`felis-paper`) and LuckPerms. felis-api creates the lobby as a system server when it starts, exempt from idle stop and world cleanup: running (`DesiredState=Running`) when the Minecraft EULA was accepted at install time (the install command's `--accept-eula`), otherwise stopped (`DesiredState=Stopped`), after which it can be enabled or disabled at any time under [Player entry policy](/en/guide/players#entry-policy). The Helm value `velocity.lobbyImage` names the image; when it is empty, the official image matching the Felis version is used.
+The lobby is the optional hub server. Its image combines Paper 26.3, the Felis lobby plugin (`felis-paper`) and LuckPerms. felis-api creates the lobby as a system server when it starts, exempt from idle stop and world cleanup: running (`DesiredState=Running`) when the Minecraft EULA was accepted at install time (the install command's `--accept-eula`), otherwise stopped (`DesiredState=Stopped`), after which it can be enabled or disabled at any time under [Player entry policy](/en/guide/player-entry#entry-policy). The Helm value `velocity.lobbyImage` names the image; when it is empty, the official image matching the Felis version is used.
 
 The lobby provides the `/menu` server menu; see [Lobby menu](/en/reference/plugins#lobby-menu) for its behaviour.
 
@@ -26,7 +26,7 @@ A player reaches the lobby only after the login space has authenticated and rele
 - Felis refuses to create a system server whose fallback is `lobby`.
 - The game proxy's default landing and waiting targets both point at `login`.
 
-The [player entry policy](/en/guide/players#entry-policy) can change where players go after authentication, for example straight to a main server; with such a policy the lobby can be stopped.
+The [player entry policy](/en/guide/player-entry#entry-policy) can change where players go after authentication, for example straight to a main server; with such a policy the lobby can be stopped.
 
 ## Default behaviour {#default-behaviour}
 
@@ -66,7 +66,7 @@ The **Content & maintenance** part provides:
 - **Console & runtime logs**: read the logs and run lobby commands, for example to set the spawn or manage players.
 - **Map backups & restore**: save a backup before changing the map, plugins or image, or restore an existing backup.
 - **Lobby builder access**: enter a Minecraft profile name and choose **Allow building** or **Deny building**. Changing builder access requires the lobby to be running.
-- **Manage images & versions**: change the lobby image and resource settings. Each time felis-api starts, it moves the lobby back to the image named by the Helm value `velocity.lobbyImage`; to keep a custom image, set that value, see [Building the image](#build).
+- **Manage images & versions**: change the lobby image and resource settings. Each time felis-api starts, it moves the lobby back to the image named by the Helm value `velocity.lobbyImage`; to keep a custom image, set that value, see [Build the image](#build).
 
 ### Replace the map {#replace-map}
 

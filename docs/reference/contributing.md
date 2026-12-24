@@ -118,7 +118,7 @@ curl -X POST http://127.0.0.1:5173/api/v1/__mock/reset
 curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
 ```
 
-验证尚未合入 `main` 的改动时，构建控制面镜像并导入 k3s 的 containerd，再以本地 chart 部署。`e2e.yml` 中构建镜像（Build local linux/amd64 …）、导入 k3s（Install k3s and import built image）与部署 chart（Deploy Felis Helm chart）的步骤给出了完整的命令。通道和安装器行为见[安装与部署](/guide/deployment#channels)。
+验证尚未合入 `main` 的改动时，构建控制面镜像并导入 k3s 的 containerd，再以本地 chart 部署。`e2e.yml` 中构建镜像（Build local linux/amd64 …）、导入 k3s（Install k3s and import built image）与部署 chart（Deploy Felis Helm chart）的步骤给出了完整的命令。通道和安装器行为见[发布通道](/guide/deployment#channels)。
 
 镜像的版本号决定 `felis update` 的比较对象。测试更新相关功能时，通过 Dockerfile 的 `FELIS_VERSION` 构建参数写入版本号；未写入版本号的 `go build` 产物显示 `dev`，并禁用更新报告。见[后端](/guide/building#backend)。
 

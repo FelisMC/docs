@@ -116,7 +116,7 @@ sequenceDiagram
 
 ## 账号绑定 {#account-link}
 
-玩家在游戏中执行 `/link` 时，插件读取已验证的 online-mode UUID，请求 felis-api 生成一次性的 8 位绑定码并显示在聊天中。未提供认证来源时，felis-api 根据 UUID 的版本推导：版本 3 的 UUID 视为第三方认证源，其余视为 Mojang。玩家随后在面板中提交绑定码；felis-api 去掉首尾空白并转为大写后核对。绑定码有效时写入绑定关系并删除绑定码；同一用户重复验证不会产生重复记录，已停用或已删除用户的绑定会被接管。玩家使用方式见[玩家接入](/guide/players#account-linking)。
+玩家在游戏中执行 `/link` 时，插件读取已验证的 online-mode UUID，请求 felis-api 生成一次性的 8 位绑定码并显示在聊天中。未提供认证来源时，felis-api 根据 UUID 的版本推导：版本 3 的 UUID 视为第三方认证源，其余视为 Mojang。玩家随后在面板中提交绑定码；felis-api 去掉首尾空白并转为大写后核对。绑定码有效时写入绑定关系并删除绑定码；同一用户重复验证不会产生重复记录，已停用或已删除用户的绑定会被接管。玩家使用方式见[关联 Minecraft 账号](/guide/account#account-linking)。
 
 ```mermaid
 sequenceDiagram

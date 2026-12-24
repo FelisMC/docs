@@ -24,8 +24,8 @@ Felis 的配置分为四层：
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `domain` | 空 | 首次安装时的根域名。留空时通过主机地址访问。安装后由面板管理，见[更换根域名](/operations/access#change-domain)。 |
-| `access.mode` | `local` | 首次安装时的访问方式：`local`、`reverse-proxy` 或 `cloudflare`。安装后由面板管理，见[访问方式](/operations/access#access-methods)。 |
+| `domain` | 空 | 首次安装时的根域名。留空时通过主机地址访问。安装后由面板管理，见[设置或更换根域名](/operations/access#change-domain)。 |
+| `access.mode` | `local` | 首次安装时的访问方式：`local`、`reverse-proxy` 或 `cloudflare`。安装后由面板管理，见[选择访问方式](/operations/access#access-methods)。 |
 | `access.panelNodePort` | `30443` | 面板和 API 的 HTTPS NodePort。 |
 | `storageClassName` | 空 | 持久卷使用的 StorageClass，留空时使用集群默认值（k3s 为 `local-path`）。 |
 | `postgres.storageSize` | `10Gi` | 数据库卷申请的容量。 |
@@ -37,9 +37,9 @@ Felis 的配置分为四层：
 | `velocity.enabled` | `true` | 是否部署游戏代理、登录空间与正式大厅。 |
 | `velocity.gamePort` | `25565` | 游戏代理在节点上监听的端口。 |
 | `velocity.image`、`velocity.loginImage`、`velocity.lobbyImage` | 空 | 游戏代理、登录空间与正式大厅的镜像。留空时使用与 Felis 版本对应的官方镜像。felis-api 启动时把仍使用 Felis 镜像的登录空间与正式大厅切换到此处的镜像；在面板中改用其他镜像的保持该镜像。 |
-| `velocity.xmx` | `512M` | 游戏代理的堆内存上限。在面板中设置过内存上限后以面板的值为准，见[游戏代理内存](/guide/requirements#proxy-heap)。 |
+| `velocity.xmx` | `512M` | 游戏代理的堆内存上限。在面板中设置过内存上限后以面板的值为准，见[调整游戏代理内存](/guide/requirements#proxy-heap)。 |
 | `velocity.lobbyEula` | `false` | 同意 Minecraft EULA 并在安装时启动正式大厅，等同于安装命令的 `--accept-eula`。 |
-| `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper` 的开关与 cron 表达式。在面板中设置过数据库每日备份时间后，`cronjobs.dbBackup.schedule` 不再生效，见[每日备份计划](/operations/backup#daily-schedule)。 |
+| `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper`、`offsite` 的开关与 cron 表达式。在面板中设置过数据库每日备份时间后，`cronjobs.dbBackup.schedule` 不再生效，见[修改备份时间与份数](/operations/backup#daily-schedule)。 |
 | `networkPolicies.serverEgressAllowCIDRs` | 空 | 允许游戏服务器访问的额外网段，见[网络隔离](/reference/architecture#network-isolation)。 |
 | `networkPolicies.velocityCIDRs` | 空 | 允许访问游戏服务器端口 25565 的额外网段，例如集群外的代理。 |
 | `networkPolicies.packageSourceCIDRs` | 空 | 构建 Pod 可以访问的外部软件源网段。为空时构建 Pod 无法访问外网。 |
@@ -131,7 +131,7 @@ prefix = "LS"
 url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJoined"
 ```
 
-面板的「平台 → 认证源」页面首次使用时会导入此列表。所有者在该页面保存列表后，以面板中的列表为准。另见[认证源](/guide/players#auth-sources)。
+面板的「平台 → 认证源」页面首次使用时会导入此列表。所有者在该页面保存列表后，以面板中的列表为准。另见[认证源](/guide/player-entry#auth-sources)。
 
 ### [archive] {#archive}
 
@@ -148,7 +148,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `scheduled_keep` | `7` | 每台服务器保留的恢复点数量。 |
 | `scheduled_retention` | `90d` | 每个恢复点的保留时长。 |
 
-面板中的「备份与审计保留」卡片会覆盖本表中除 `local_path` 与 `warn_before` 以外的全部配置项。另见[世界备份](/operations/backup#world-backups)和[每日恢复点](/operations/backup#restore-points)。
+面板中的「备份与审计保留」卡片会覆盖本表中除 `local_path` 与 `warn_before` 以外的全部配置项。另见[世界备份的类型](/operations/backup#world-backups)和[每日恢复点](/operations/backup#restore-points)。
 
 ### [audit] {#audit}
 
@@ -156,7 +156,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | --- | --- | --- |
 | `retention` | `365d` | 审计记录的保留时长。`"forever"` 表示保留全部记录；最短为 `30d`。 |
 
-面板中的「备份与审计保留」卡片会覆盖该配置项。另见[审计日志](/guide/administration#audit-log)。
+面板中的「备份与审计保留」卡片会覆盖该配置项。另见[审计日志](/guide/platform-settings#audit-log)。
 
 ### [registry] {#registry}
 
@@ -180,7 +180,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `trivy_db_repository` | `<registry>/mirror/trivy-db:2` | 漏洞数据库所在的仓库。 |
 | `trivy_java_db_repository` | `<registry>/mirror/trivy-java-db:1` | Java 数据库所在的仓库。 |
 
-另见[上传存储](/operations/storage#upload-storage)和[构建流水线与投稿审核](/guide/administration#submissions)。
+另见[上传存储](/operations/storage#upload-storage)和[构建流水线与投稿审核](/guide/images#submissions)。
 
 ### [registry.s3] {#registry-s3}
 
@@ -202,7 +202,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | 配置节 | 配置项 | 取值 |
 | --- | --- | --- |
 | `[server]` | `listen` | `:8080`。 |
-| `[server]` | `root_domain` | 根域名。在面板中更换，见[更换根域名](/operations/access#change-domain)。 |
+| `[server]` | `root_domain` | 根域名。在面板中更换，见[设置或更换根域名](/operations/access#change-domain)。 |
 | `[database]` | `url` | 连接地址，包含数据库密码。`minecraft` 命名空间中的副本使用 `felis_jobs` 角色的登录。 |
 | `[k8s]` | `namespace` | `minecraft`，游戏服务器所在的命名空间。 |
 | `[velocity]` | `game_port` | Helm 参数 `velocity.gamePort`。 |
@@ -225,7 +225,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `felis-service-token`、`felis-limbo-token`、`felis-build-token`、`felis-ops-token` | 游戏代理、登录空间、构建任务和运维操作访问内部 API 的令牌。 |
 | `felis-forwarding-secret` | Velocity 转发密钥，`minecraft` 命名空间中另有一份副本。 |
 | `felis-registry-auth` | 镜像仓库的写入、构建与清理令牌。 |
-| `felis-api-tls` | 面板的 TLS 证书和私钥，见[面板证书](/operations/access#tls)。 |
+| `felis-api-tls` | 面板的 TLS 证书和私钥，见[自签名证书](/operations/access#tls)。 |
 | `felis-smtp`、`felis-uploads-s3` | 邮件中继密码与上传存储桶的凭据，由面板写入。 |
 | `felis-cloudflared` | Cloudflare Tunnel 的令牌，使用该访问方式时由面板写入。 |
 
@@ -293,7 +293,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 - 上传存储（`[registry]`、`[registry.s3]` 和 Secret `felis-uploads-s3`）；
 - 根域名（`[server] root_domain` 与采用默认名称的主机名）。
 
-部分设置只存在于面板中，没有对应的配置项：玩家进入策略、启动与唤醒策略和故障切换。另见[平台设置](/guide/administration#platform-settings)。
+部分设置只存在于面板中，没有对应的配置项：玩家进入策略、启动与唤醒策略和故障切换。另见[平台设置](/guide/platform-settings#platform-settings)。
 
 ### 优先级顺序 {#precedence-order}
 

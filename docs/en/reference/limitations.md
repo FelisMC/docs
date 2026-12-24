@@ -1,49 +1,50 @@
 ---
 title: Known limitations
-description: Features Felis does not implement yet or implements only in part, and what they mean for operators and players.
+description: Features that Felis does not support or supports only in part, and possible alternatives.
 ---
 
 # Known limitations {#limitations}
 
-This page lists the features Felis does not implement yet or implements only in part, and explains what each means for operators, Admins and players and how to work with it. Before you deploy or upgrade, check that none of these limitations affects your intended use.
+This page lists features that Felis does not support or supports only in part. Before installing, make sure that these limitations do not affect the intended use.
 
 ## Release status {#release-status}
 
-Felis provides development snapshots only; no public release assets are published. Development snapshots are for developers testing on isolated hosts and must not be used in production. Installing a development build requires selecting the `dev` channel explicitly; see [Installation](/en/guide/deployment#channels).
-
-## Installation and upgrades {#installation}
-
-- **Offline installation is not supported.** Installation needs HTTPS access to GitHub, the Helm download site, `ghcr.io` and `docker.io`, or `https_proxy`. See [Offline environments](/en/guide/deployment#offline-install) and [Network requirements](/en/guide/requirements#network).
-- **No data migration across PostgreSQL major versions.** After the chart moves PostgreSQL to a new major version, felis-postgres cannot read the old version's data, and the only way back is a rollback to the previous revision. See [PostgreSQL major versions](/en/operations/upgrade#postgresql-major).
-- **After k3s is removed, a reinstall leaves the moved volume directories unused.** The default uninstall keeps k3s and the data, so a reinstall brings the installation back; after k3s is removed, a reinstall gives a fresh installation; see [Uninstall and reinstall](/en/operations/uninstall#reinstall).
-
-## Control plane {#control-plane}
-
-- **felis-api runs as a single replica only.** The felis-api Deployment is fixed at one replica; with the upload volume enabled (the default), an update stops the old Pod before starting the new one, so the API is briefly unavailable. The email code resend cooldown, the submission rate limit and the per-user upload storage budget apply within one process only, and several background tasks run inside the process; scaling felis-api to more replicas would defeat these limits and run the background tasks more than once, so it is not supported.
-- **Updates are neither applied automatically nor announced.** The CronJob `felis-update-check` checks versions once a day, and the result appears under **Maintenance & Backups → Updates**; Felis sends no email or in-game notice about available updates and never installs them on its own. To upgrade, run the install command again on the controller host; see [Upgrading](/en/operations/upgrade#update).
-- **The panel is unavailable while the database is restored.** A restore replaces every table with the bundle's contents; felis-api and felis-operator stop meanwhile, so nobody can sign in to the panel, and servers cannot be started or woken. See [Restoring the database](/en/operations/backup#restore-database).
-
-## Multi-node and high availability {#multi-node}
-
-Multi-node deployment, failover and controller high availability are experimental and have not completed acceptance on multiple real machines. Use them on test hosts only. The specific limits are:
-
-- With a single controller, the controller is a single point of failure for the control plane and the public entry: control operations pause while the controller restarts, and the worlds on the controller cannot be failed over. [Controller high availability](/en/guide/distributed#controller-ha) can only be turned on in a fresh installation; an existing installation is rebuilt from its off-site copy.
-- With controller high availability, each controller's disk holds a replica of every control-plane volume, about 90 GiB at the default sizes.
-- After a failover, the original world volume stays on the lost node's disk and is not cleaned up automatically.
-- The installer does not upgrade k3s on worker nodes.
-
-See [Multi-node deployment](/en/guide/distributed#overview) for the procedures.
-
-## Host and network {#host-network}
-
-- **Game servers cannot reach private networks by default.** The network policies of the `minecraft` namespace allow game servers to reach only DNS and the internet; every private address range and the addresses of the nodes themselves are excluded. Plugins that depend on a local-network service (for example, a permissions plugin connecting to a database on the LAN) need an exception added with the Helm value `networkPolicies.serverEgressAllowCIDRs`; the panel offers no such setting. See [Network isolation](/en/reference/architecture#network-isolation).
+Felis is in early development. It is for testing only and should not be used in production. This documentation describes the latest development snapshot, and an older release may lack some of the features; see [Release channels](/en/guide/deployment#channels).
 
 ## Players and games {#players-and-games}
 
-- **The server list shows only the MOTD Felis generates.** The game proxy builds the server-list information from the server's lifecycle state (online, starting, start failed, sleeping) and the cached player counts; it does not show the MOTD configured on the server itself. A server-list ping never wakes a server.
-- **Username-collision handling is only partly implemented.** The login space refuses UUIDs on the username-collision blacklist. The game proxy does not detect and record username collisions automatically, there is no flow for a new account to inherit the displaced account's data, and the panel has no page to manage the blacklist.
-- **The loader mods are not installed automatically.** The Fabric, Forge and NeoForge mods provide `/link` only, target standalone Minecraft 1.20.x servers, do not load on the 26.x servers the Felis network uses, and are not deployed by the installer. Inside a Felis network, the game proxy's `/link` already serves every server. See [Server plugins](/en/reference/plugins#overview).
+- **Minecraft Java Edition only.** Bedrock Edition (phones, tablets, consoles and Windows) cannot join.
+- **Offline accounts are not accepted.** Players without a Minecraft account can use an account of a third-party authentication site; see [Adding a third-party authentication site](/en/guide/player-entry#add-auth-source).
+- **The text in the server list is generated by the platform.** The list shows the state of the server and the number of online players, and not the MOTD of the server itself. Refreshing the server list does not start a server.
+- **Username conflicts are handled manually.** The platform does not detect conflicts caused by a changed username, and it cannot transfer the existing data. The panel has no page for managing the global blacklist.
+- **The `/link` mods must be installed manually.** The `/link` mods for Fabric, Forge and NeoForge are only for standalone servers with Minecraft 1.20.x. Players who enter through the game proxy can use `/link` on any server without them; see [Server plugins](/en/reference/plugins#overview).
 
-## Build pipeline {#build-pipeline}
+## Managing servers {#managing-servers}
 
-- **A partial failure while approving a submission needs manual handling.** In rare cases, the build starts after a submission is approved but the link between the build and the submission cannot be written; the error returned then names the running build's ID. The build keeps running and pushes its image; do not approve the submission again or resubmit it, or it is built twice. An operator has to correct the build link in the submission record by hand. See [Platform administration](/en/guide/administration#submissions) for submission review.
+- **No SFTP or FTP.** Upload and download files on the **Files** tab of the panel; see [File manager](/en/guide/files).
+- <span id="host-network"></span>**Servers cannot reach the local network by default.** If a plugin needs a database in the local network, add an exception with the Helm value `networkPolicies.serverEgressAllowCIDRs`; see [Network isolation](/en/reference/architecture#network-isolation).
+
+## Installation and upgrades {#installation}
+
+- **No offline installation.** The installation needs access to GitHub, the Helm download site, `ghcr.io` and `docker.io`, or a proxy; see [Offline environments](/en/guide/deployment#offline-install).
+- **No automatic upgrades and no notification of new versions.** Available updates are shown under **Maintenance & Backups → Updates**, and the upgrade is run on the host; see [Upgrading](/en/operations/upgrade#update).
+- **Going back to an older version is usually impossible.** Once a new version has changed the structure of the database, older versions can no longer use it. Restoring a database backup from before the upgrade does not help either; see [Rolling back](/en/operations/upgrade#rollback).
+- **After k3s has been uninstalled, a new installation starts with an empty platform.** To keep the data, use the default uninstall method; see [Reinstalling](/en/operations/uninstall#reinstall).
+
+## Platform {#control-plane}
+
+- **The panel runs as a single instance.** It is briefly unavailable while it restarts, and for a few minutes during an upgrade. Running servers are not stopped, but an upgrade disconnects all online players. Increasing the number of felis-api replicas is not supported.
+- **The panel is unavailable while the database is restored.** Until the restore has finished, nobody can sign in to the panel or start servers; see [Restoring the database](/en/operations/backup#restore-database).
+
+## Multiple machines {#multi-node}
+
+Multi-node deployment, failover and controller high availability are experimental and should be used only on test hosts:
+
+- **When a single controller stops, the platform stops with it.** Worlds on the controller cannot be failed over to another node. [Controller high availability](/en/guide/distributed#controller-ha) can only be enabled in a new installation; an existing platform must be rebuilt from an [off-site copy](/en/operations/offsite#rebuild).
+- **Controller high availability needs a lot of disk space.** Each controller stores a full copy of the platform data, about 90 GiB in total by default.
+- **After a failover, the original worlds stay on the lost node** and must be removed manually.
+- **Worker nodes are not upgraded together with the controller.** After upgrading the controller, run the command printed by the installer on every worker node; see [Upgrading k3s](/en/operations/upgrade#k3s).
+
+## Image builds {#build-pipeline}
+
+- **In rare cases, approving a submission needs manual attention.** If the panel reports that a build has started but could not be linked to the submission, the build still finishes. Do not approve or submit again, as this would build the image twice.

@@ -21,12 +21,12 @@ description: Felis 的 Velocity、Limbo、Paper 插件与加载器模组：功�
 
 各模块的作用：
 
-- **Velocity 插件**（插件 ID `felis-link`）是完整的代理插件：按子域名识别服务器，动态注册后端，唤醒休眠服务器并让玩家等待，按[玩家进入策略](/guide/players#entry-policy)路由，提供 `/link`、`/felis`、`/invite` 命令，并在游戏内批准管理员登录。它通过内部接口直接访问 felis-api，见 [Velocity 路由](#velocity-routing)。
+- **Velocity 插件**（插件 ID `felis-link`）是完整的代理插件：按子域名识别服务器，动态注册后端，唤醒休眠服务器并让玩家等待，按[玩家进入策略](/guide/player-entry#entry-policy)路由，提供 `/link`、`/felis`、`/invite` 命令，并在游戏内批准管理员登录。它通过内部接口直接访问 felis-api，见 [Velocity 路由](#velocity-routing)。
 - **Limbo 插件**把登录空间变成认证网关：提供就绪探测端点，并为尚未绑定的玩家生成绑定码、等待其在面板完成绑定，见[登录空间镜像](/reference/limbo)。
 - **Paper 插件**提供正式大厅的 `/menu` 箱子界面和大厅保护规则。它不持有 felis-api 令牌，只通过 `felis:control` 插件消息通道与游戏代理通信，见[大厅菜单](#lobby-menu)。
 - **Fabric、Forge、NeoForge 模组**只提供 `/link`，用于 Felis 网络之外、开启 online-mode 的独立服务器。
 
-账号绑定的游戏内一步由 `/link` 完成：已在线的玩家执行 `/link`，插件请求 felis-api 为该玩家已验证的 UUID 生成一次性绑定码并显示在聊天中；玩家随后在面板的「账户」页面输入绑定码，完成绑定。登录空间无需玩家输入命令，进入时即生成绑定码。绑定流程见[玩家接入](/guide/players#account-linking)。
+账号绑定的游戏内一步由 `/link` 完成：已在线的玩家执行 `/link`，插件请求 felis-api 为该玩家已验证的 UUID 生成一次性绑定码并显示在聊天中；玩家随后在面板的「账户」页面输入绑定码，完成绑定。登录空间无需玩家输入命令，进入时即生成绑定码。绑定流程见[关联 Minecraft 账号](/guide/account#account-linking)。
 
 发布镜像使用的 Velocity、Limbo 和 Paper 版本与 `deploy/game-stack.lock` 中的固定版本一致：Velocity 对应 `VELOCITY_VERSION`，Limbo 对应 `LIMBO_VERSION`，Paper 对应 `PAPER_JAR_URL` 中的构建。编译依赖与锁文件不一致时，仓库的 Go 测试会失败，见[依赖校验](#dependency-verification)。
 

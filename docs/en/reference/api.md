@@ -61,7 +61,7 @@ Sessions are issued by these sign-in methods:
 
 A session lasts 12 hours and renews while in use: a request carrying the session extends its expiry to 12 hours later, at most once a minute. A session left unused for 12 hours expires and requires signing in again.
 
-When the installation sits behind Cloudflare Access, whether felis-api verifies the Access token on operator console requests is described in [Cloudflare Tunnel and Access](/en/operations/access#cloudflare). The sign-in endpoints are rate-limited per source address and per sign-in identifier; an identifier spends the same quota whether or not an account exists for it. Over the limit they return `429 rate_limited` with a `Retry-After` header. Each source network also has an hourly share of sign-in codes; once it is spent, requests for codes return `429 mail_rate_limited`.
+When the installation sits behind Cloudflare Access, whether felis-api verifies the Access token on operator console requests is described in [Using Cloudflare Tunnel](/en/operations/access#cloudflare). The sign-in endpoints are rate-limited per source address and per sign-in identifier; an identifier spends the same quota whether or not an account exists for it. Over the limit they return `429 rate_limited` with a `Retry-After` header. Each source network also has an hourly share of sign-in codes; once it is spent, requests for codes return `429 mail_rate_limited`.
 
 ### API keys {#api-keys}
 
@@ -71,7 +71,7 @@ An API key lets a script call the external face as the account that created it. 
 curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v1/me/servers
 ```
 
-- **Availability**: the Owner must turn API keys on in the platform settings before keys can be created or used. The setting is off by default; see [API keys](/en/guide/administration#api-keys). When it is turned off, every existing key stops working immediately. When it is turned on again, keys that have neither expired nor been revoked work again.
+- **Availability**: the Owner must turn API keys on in the platform settings before keys can be created or used. The setting is off by default; see [API keys](/en/guide/platform-settings#api-keys). When it is turned off, every existing key stops working immediately. When it is turned on again, keys that have neither expired nor been revoked work again.
 - **Identity**: a key represents the account that created it. A request that carries both a session cookie and an API key returns `401`.
 - **Operations that require a session**: some operations do not accept an API key and return `403 session_required`; see [Session-only operations](#session-only).
 - **Validity and limit**: every key must have an expiry; an ordinary key can last at most 365 days. Each account can hold up to 10 keys.
@@ -92,7 +92,7 @@ The `x-felis-tier` of each operation takes one of these values:
 | `admin` | External | A session of an Admin or the Owner that arrives through the operator console hostname |
 | `owner` | External | A session of the Owner that arrives through the operator console hostname |
 
-The operator console is open to staff only: any request from a User session on the operator console hostname returns `403 forbidden`. An Admin or the Owner signed in through the player console hostname has `app`-tier access only. See [Platform administration](/en/guide/administration#roles) for the roles.
+The operator console is open to staff only: any request from a User session on the operator console hostname returns `403 forbidden`. An Admin or the Owner signed in through the player console hostname has `app`-tier access only. See [Roles](/en/guide/administration#roles) for the roles.
 
 ### Session-only operations {#session-only}
 
@@ -105,7 +105,7 @@ The following operations accept a signed-in session only; a request made with an
 
 ### Setup lockdown {#setup-lockdown}
 
-An account still in first-run setup (for example, a new Owner who has not verified an email address yet) may call only the operations marked `x-felis-setup-allowed`; every other operation returns `403 setup_required`. The restriction ends when the setup wizard is complete; see [Installation](/en/guide/deployment#setup-wizard).
+An account still in first-run setup (for example, a new Owner who has not verified an email address yet) may call only the operations marked `x-felis-setup-allowed`; every other operation returns `403 setup_required`. The restriction ends when the setup wizard is complete; see [Completing the setup](/en/guide/deployment#setup-wizard).
 
 ## Shared behaviour {#common-behaviour}
 
@@ -166,7 +166,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 
 `GET /api/v1/servers/{name}/startup-settings` allows only that server's owner and Admins to read the four arrays `java_flags`, `args`, `env` and `stop_commands`. Each `env` item contains `name` and `value`; empty values are returned as empty strings. Platform-managed environment variables are excluded. These values do not appear in public server status or server lists.
 
-Server owners update them through `PATCH /api/v1/me/servers/{name}`, and Admins through `PATCH /api/v1/servers/{name}`, using the same four fields. Omitting a field or passing `null` keeps its value; passing `[]` clears it. Clearing environment variables removes only user settings and preserves platform-managed values. All fields are validated before they are saved together. Invalid settings return `400 bad_startup_settings`. A concurrent change that cannot be merged returns `409 conflict`; read the settings again before retrying. See [Advanced startup settings](/en/guide/servers#startup-settings) for limits and when changes take effect.
+Server owners update them through `PATCH /api/v1/me/servers/{name}`, and Admins through `PATCH /api/v1/servers/{name}`, using the same four fields. Omitting a field or passing `null` keeps its value; passing `[]` clears it. Clearing environment variables removes only user settings and preserves platform-managed values. All fields are validated before they are saved together. Invalid settings return `400 bad_startup_settings`. A concurrent change that cannot be merged returns `409 conflict`; read the settings again before retrying. See [JVM and startup options](/en/guide/server-settings#startup-settings) for limits and when changes take effect.
 
 ### Additional ports {#server-extra-ports}
 
@@ -174,7 +174,7 @@ Owners use `PATCH /api/v1/me/servers/{name}` and administrators use `PATCH /api/
 
 Manager status and owned server-list rows can include `extraPorts`, with `protocol`, `port`, and a confirmed external `nodePort` plus a complete direct `address` when available. `extraPortsPending` indicates that application is not yet confirmed; unconfirmed external ports and addresses are not presented as valid mappings. Public status omits these fields. Addresses use the node's external IP rather than a Cloudflare Tunnel hostname.
 
-World release, server claim, server assignment and account deletion clear extra ports and advanced startup settings, reset the autostart policy to `owner-only`, and wait for port removal to be confirmed. Incomplete cleanup retains the current ownership; HTTP requests can return `409 extra_ports_pending` and be retried later. See [Additional TCP and UDP ports](/en/guide/servers#extra-ports).
+World release, server claim, server assignment and account deletion clear extra ports and advanced startup settings, reset the autostart policy to `owner-only`, and wait for port removal to be confirmed. Incomplete cleanup retains the current ownership; HTTP requests can return `409 extra_ports_pending` and be retried later. See [Extra ports](/en/guide/server-settings#extra-ports).
 
 ### Disk usage {#server-disk-usage}
 
@@ -182,7 +182,7 @@ Server status and lists return `disk` only to the server owner and administrator
 
 `stale: true` can indicate an expired measurement or a new below-quota measurement awaiting confirmation after cleanup. Use `diskFull` to determine whether startup is blocked.
 
-Start and restart endpoints return `409 disk_full` while the quota blocks startup. An existing block remains until a new successful measurement confirms usage below the quota; failed or stale measurements do not release it. Normal stops, file management and downloads remain available. See [Disk usage and quota](/en/guide/servers#disk-quota) for measurement rules and update delays.
+Start and restart endpoints return `409 disk_full` while the quota blocks startup. An existing block remains until a new successful measurement confirms usage below the quota; failed or stale measurements do not release it. Normal stops, file management and downloads remain available. See [Disk quota](/en/guide/server-resources#disk-quota) for measurement rules and update delays.
 
 ### Platform task endpoints {#platform-tasks}
 

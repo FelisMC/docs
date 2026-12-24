@@ -21,12 +21,12 @@ This page describes the Java plugins and mods in the repository's `plugins/` dir
 
 What each module does:
 
-- **The Velocity plugin** (plugin ID `felis-link`) is a full proxy plugin: it recognizes servers by subdomain, registers backends dynamically, wakes sleeping servers and holds players until they are ready, routes by the [player entry policy](/en/guide/players#entry-policy), provides the `/link`, `/felis` and `/invite` commands, and approves staff logins in the game. It reaches felis-api directly through the internal face; see [Velocity routing](#velocity-routing).
+- **The Velocity plugin** (plugin ID `felis-link`) is a full proxy plugin: it recognizes servers by subdomain, registers backends dynamically, wakes sleeping servers and holds players until they are ready, routes by the [player entry policy](/en/guide/player-entry#entry-policy), provides the `/link`, `/felis` and `/invite` commands, and approves staff logins in the game. It reaches felis-api directly through the internal face; see [Velocity routing](#velocity-routing).
 - **The Limbo plugin** turns the login space into the authentication gate: it serves a readiness endpoint, mints a binding code for players who have not linked an account, and holds them until they complete the link in the panel. See [Login space image](/en/reference/limbo).
 - **The Paper plugin** provides the lobby's `/menu` chest interface and the lobby protection rules. It holds no felis-api token and talks to the game proxy only over the `felis:control` plugin-message channel; see [Lobby menu](#lobby-menu).
 - **The Fabric, Forge and NeoForge mods** provide `/link` only, for standalone online-mode servers outside the Felis network.
 
-`/link` is the in-game step of account linking: a player who is already online runs `/link`, the plugin asks felis-api to mint a one-time code for the player's verified UUID and shows it in chat, and the player enters the code on the panel's **Account** page to complete the link. The login space needs no command: it mints the code when the player arrives. See [Player access](/en/guide/players#account-linking) for the linking flow.
+`/link` is the in-game step of account linking: a player who is already online runs `/link`, the plugin asks felis-api to mint a one-time code for the player's verified UUID and shows it in chat, and the player enters the code on the panel's **Account** page to complete the link. The login space needs no command: it mints the code when the player arrives. See [Linking a Minecraft account](/en/guide/account#account-linking) for the linking flow.
 
 The Velocity, Limbo and Paper versions in the published images are the builds pinned in `deploy/game-stack.lock`: Velocity is `VELOCITY_VERSION`, Limbo is `LIMBO_VERSION`, and Paper is the build in `PAPER_JAR_URL`. The repository's Go tests fail when a compile dependency and the lock disagree; see [Dependency verification](#dependency-verification).
 

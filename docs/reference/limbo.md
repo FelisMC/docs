@@ -11,7 +11,7 @@ description: Felis 登录空间镜像的就绪检查、游戏内登录流程、�
 
 登录空间是常驻的认证网关，镜像由 LOOHP/Limbo 和 Felis 登录插件（`felis-limbo`）组成。felis-api 启动时把它创建为系统服：始终保持运行（`DesiredState=Running`），不参与空闲停服和世界清理。镜像由 Helm 参数 `velocity.loginImage` 指定，留空时使用与 Felis 版本对应的官方镜像。
 
-[玩家进入策略](/guide/players#entry-policy)要求绑定面板账户时，每个新连接首先到达登录空间。它也是唯一安全的回退目的地：后端停止或启动时，玩家回到登录空间，认证不会被绕过。登录插件负责两项工作：就绪检查和游戏内登录。
+[玩家进入策略](/guide/player-entry#entry-policy)要求绑定面板账户时，每个新连接首先到达登录空间。它也是唯一安全的回退目的地：后端停止或启动时，玩家回到登录空间，认证不会被绕过。登录插件负责两项工作：就绪检查和游戏内登录。
 
 ## 就绪检查 {#readiness}
 

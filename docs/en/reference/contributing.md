@@ -118,7 +118,7 @@ For a complete integration and acceptance environment, use a clean Linux virtual
 curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
 ```
 
-To verify changes not yet merged into `main`, build the control-plane image, import it into k3s's containerd, and deploy from the local chart. The steps in `e2e.yml` that build the image (Build local linux/amd64 …), import it into k3s (Install k3s and import built image) and deploy the chart (Deploy Felis Helm chart) give the complete commands. See [Installation](/en/guide/deployment#channels) for the channels and installer behaviour.
+To verify changes not yet merged into `main`, build the control-plane image, import it into k3s's containerd, and deploy from the local chart. The steps in `e2e.yml` that build the image (Build local linux/amd64 …), import it into k3s (Install k3s and import built image) and deploy the chart (Deploy Felis Helm chart) give the complete commands. See [Release channels](/en/guide/deployment#channels) for the channels and installer behaviour.
 
 The image's version determines what `felis update` compares against. When testing update features, stamp a version with the Dockerfile's `FELIS_VERSION` build argument; an unstamped `go build` reports `dev` and has update reporting disabled. See [Backend](/en/guide/building#backend).
 

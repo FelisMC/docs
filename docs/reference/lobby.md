@@ -9,7 +9,7 @@ description: Felis 正式大厅镜像的作用、默认行为、在面板中的�
 
 ## 概览 {#overview}
 
-正式大厅是可选的中转服务器，镜像由 Paper 26.3、Felis 大厅插件（`felis-paper`）和 LuckPerms 组成。felis-api 启动时把它创建为系统服，不参与空闲停服和世界清理：安装时同意了 Minecraft EULA（安装命令的 `--accept-eula`）则处于运行状态（`DesiredState=Running`），否则创建为停止状态（`DesiredState=Stopped`），之后可在面板[玩家进入策略](/guide/players#entry-policy)中随时启用或停用。镜像由 Helm 参数 `velocity.lobbyImage` 指定，留空时使用与 Felis 版本对应的官方镜像。
+正式大厅是可选的中转服务器，镜像由 Paper 26.3、Felis 大厅插件（`felis-paper`）和 LuckPerms 组成。felis-api 启动时把它创建为系统服，不参与空闲停服和世界清理：安装时同意了 Minecraft EULA（安装命令的 `--accept-eula`）则处于运行状态（`DesiredState=Running`），否则创建为停止状态（`DesiredState=Stopped`），之后可在面板[玩家进入策略](/guide/player-entry#entry-policy)中随时启用或停用。镜像由 Helm 参数 `velocity.lobbyImage` 指定，留空时使用与 Felis 版本对应的官方镜像。
 
 大厅提供 `/menu` 服务器菜单，菜单的行为见[大厅菜单](/reference/plugins#lobby-menu)。
 
@@ -26,7 +26,7 @@ description: Felis 正式大厅镜像的作用、默认行为、在面板中的�
 - Felis 拒绝创建回退目标为 `lobby` 的系统服。
 - 游戏代理的默认落点和等待区都指向 `login`。
 
-[玩家进入策略](/guide/players#entry-policy)可以改变认证后的去向，例如直接进入主服务器；使用这类策略时可以停止大厅。
+[玩家进入策略](/guide/player-entry#entry-policy)可以改变认证后的去向，例如直接进入主服务器；使用这类策略时可以停止大厅。
 
 ## 默认行为 {#default-behaviour}
 

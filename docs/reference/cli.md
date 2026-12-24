@@ -85,7 +85,7 @@ sudo felis break-glass
 
 **面板**：无。该控制台按设计在没有面板时也能使用。
 
-**另见**：[应急访问](/operations/access#break-glass)。
+**另见**：[应急访问](/operations/owner-recovery#break-glass)。
 
 ### felis version {#version}
 
@@ -211,7 +211,7 @@ sudo felis domain set [-yes] <根域名>
 - `check` 逐项报告配置 Secret、运行中的 felis-api、登录空间、游戏代理与 DNS 是否已使用当前域名；仍有项目落后时退出状态为 1。
 - `set` 未指定 `-yes` 时只说明更换的影响，不做任何更改；指定 `-yes` 时执行更换。felis-api 在保存更改后重启，命令可能因此提前结束，felis-api 恢复后运行 `sudo felis domain check` 确认结果。
 
-**更改内容**：更换域名会重启 felis-api 与游戏代理，断开所有在线玩家，所有用户须重新登录。前提条件与后续处理见[更换根域名](/operations/access#change-domain)。
+**更改内容**：更换域名会重启 felis-api 与游戏代理，断开所有在线玩家，所有用户须重新登录。前提条件与后续处理见[设置或更换根域名](/operations/access#change-domain)。
 
 **面板**：「平台设置 → 访问与安全」→「访问方式与域名」→「根域名」。
 
@@ -240,7 +240,7 @@ felis node fence [-yes] -name <节点>
 | `token revoke` | 撤销一个尚未使用的接入令牌，令牌 ID 为 6 个字符。 |
 | `allow-peer` | 在 firewalld 中允许指定地址访问 k3s API（6443/tcp）与 VXLAN（8472/udp）。 |
 | `revoke-peer` | 撤销 `allow-peer` 添加的规则。 |
-| `approve` | 批准一个已加入的工作节点，使其可以运行游戏服务器，检查项见[节点验收](/guide/distributed#node-approval)。 |
+| `approve` | 批准一个已加入的工作节点，使其可以运行游戏服务器，检查项见[批准被拒绝](/guide/distributed#node-approval)。 |
 | `fence` | 隔离一个失联的工作节点：设为不可调度，撤销批准，并释放其上的服务器以便在其他节点启动。未指定 `-yes` 时只说明影响，不做任何更改。 |
 
 - `allow-peer` 与 `revoke-peer` 要求 firewalld 正在运行；未运行时命令提示须手动配置这两个端口。

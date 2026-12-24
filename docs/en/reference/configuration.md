@@ -24,7 +24,7 @@ The flags and environment variables of the install command are listed under [Ins
 
 | Value | Default | Description |
 | --- | --- | --- |
-| `domain` | Empty | The root domain at first install. When empty, the panel is reached by the host's address. After installation the panel manages it; see [Changing the root domain](/en/operations/access#change-domain). |
+| `domain` | Empty | The root domain at first install. When empty, the panel is reached by the host's address. After installation the panel manages it; see [Setting or changing the root domain](/en/operations/access#change-domain). |
 | `access.mode` | `local` | The access method at first install: `local`, `reverse-proxy` or `cloudflare`. After installation the panel manages it; see [Access methods](/en/operations/access#access-methods). |
 | `access.panelNodePort` | `30443` | The HTTPS NodePort of the panel and the API. |
 | `storageClassName` | Empty | The StorageClass of the persistent volumes; empty uses the cluster default (`local-path` on k3s). |
@@ -39,12 +39,12 @@ The flags and environment variables of the install command are listed under [Ins
 | `velocity.image`, `velocity.loginImage`, `velocity.lobbyImage` | Empty | The images of the game proxy, the login space and the lobby. When empty, the official images matching the Felis version are used. When felis-api starts, it moves the login space and the lobby to the images set here while they still run a Felis image; one switched to another image in the panel keeps that image. |
 | `velocity.xmx` | `512M` | The game proxy's heap ceiling. Once a ceiling is set in the panel, the panel's value applies; see [Game proxy memory](/en/guide/requirements#proxy-heap). |
 | `velocity.lobbyEula` | `false` | Accepts the Minecraft EULA and starts the lobby at install time, the same as the install command's `--accept-eula`. |
-| `cronjobs.<task>.enabled`, `cronjobs.<task>.schedule` | See [Scheduled tasks](/en/operations/#scheduled-tasks) | The switch and cron expression of the scheduled tasks `dbBackup`, `watchdog`, `updateCheck`, `buildTools` and `reaper`. Once the daily database backup time is set in the panel, `cronjobs.dbBackup.schedule` no longer applies; see [Daily backup schedule](/en/operations/backup#daily-schedule). |
+| `cronjobs.<task>.enabled`, `cronjobs.<task>.schedule` | See [Scheduled tasks](/en/operations/#scheduled-tasks) | The switch and cron expression of the scheduled tasks `dbBackup`, `watchdog`, `updateCheck`, `buildTools`, `reaper` and `offsite`. Once the daily database backup time is set in the panel, `cronjobs.dbBackup.schedule` no longer applies; see [Time and number of backups](/en/operations/backup#daily-schedule). |
 | `networkPolicies.serverEgressAllowCIDRs` | Empty | Additional ranges game servers may reach; see [Network isolation](/en/reference/architecture#network-isolation). |
 | `networkPolicies.velocityCIDRs` | Empty | Additional ranges that may reach game server port 25565, such as a proxy outside the cluster. |
 | `networkPolicies.packageSourceCIDRs` | Empty | External package source ranges build Pods may reach. When empty, build Pods cannot reach the internet. |
 | `networkPolicies.registryNodeCIDRs` | Empty | Node addresses that may pull images from the in-cluster image registry. The installer fills them in once the cluster has a worker node. |
-| `metrics.enabled` | `true` | Opens the metrics ports of felis-api and felis-operator and creates the Services `felis-api-metrics` and `felis-operator-metrics`; see [Scraping](/en/operations/monitoring#scraping). |
+| `metrics.enabled` | `true` | Opens the metrics ports of felis-api and felis-operator and creates the Services `felis-api-metrics` and `felis-operator-metrics`; see [Collecting metrics](/en/operations/monitoring#scraping). |
 | `metrics.scraperNamespaceLabels` | `kubernetes.io/metadata.name: monitoring` | The labels of the namespaces that may reach the metrics ports. |
 | `metrics.serviceMonitor.enabled`, `.labels`, `.interval` | `false`, Empty, `30s` | Whether to create a prometheus-operator ServiceMonitor, and its labels and scrape interval. |
 | `metrics.prometheusRule.enabled`, `.labels` | `false`, Empty | Whether to deploy the alert rules as the PrometheusRule `felis-alerts`, and its labels; see [Alert rules](/en/operations/monitoring#alert-rules). |
@@ -131,7 +131,7 @@ prefix = "LS"
 url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJoined"
 ```
 
-The panel's **Platform → Authentication sources** page imports this list on first use. Once the Owner saves a list there, the panel's list takes precedence. See [Authentication sources](/en/guide/players#auth-sources).
+The panel's **Platform → Authentication sources** page imports this list on first use. Once the Owner saves a list there, the panel's list takes precedence. See [Authentication sources](/en/guide/player-entry#auth-sources).
 
 ### [archive] {#archive}
 
@@ -148,7 +148,7 @@ The panel's **Platform → Authentication sources** page imports this list on fi
 | `scheduled_keep` | `7` | Restore points kept per server. |
 | `scheduled_retention` | `90d` | How long each restore point is kept. |
 
-The **Backup and audit retention** card in the panel overrides every key in this table except `local_path` and `warn_before`. See [World backups](/en/operations/backup#world-backups) and [Daily restore points](/en/operations/backup#restore-points).
+The **Backup and audit retention** card in the panel overrides every key in this table except `local_path` and `warn_before`. See [Types of world backups](/en/operations/backup#world-backups) and [Daily restore points](/en/operations/backup#restore-points).
 
 ### [audit] {#audit}
 
@@ -156,7 +156,7 @@ The **Backup and audit retention** card in the panel overrides every key in this
 | --- | --- | --- |
 | `retention` | `365d` | How long audit rows are kept. `"forever"` keeps every row; the minimum is `30d`. |
 
-The **Backup and audit retention** card in the panel overrides it. See [Audit log](/en/guide/administration#audit-log).
+The **Backup and audit retention** card in the panel overrides it. See [Audit log](/en/guide/platform-settings#audit-log).
 
 ### [registry] {#registry}
 
@@ -180,7 +180,7 @@ The **Backup and audit retention** card in the panel overrides it. See [Audit lo
 | `trivy_db_repository` | `<registry>/mirror/trivy-db:2` | Repository of the vulnerability database. |
 | `trivy_java_db_repository` | `<registry>/mirror/trivy-java-db:1` | Repository of the Java database. |
 
-See [Upload storage](/en/operations/storage#upload-storage) and [Build pipeline and submissions](/en/guide/administration#submissions).
+See [Upload storage](/en/operations/storage#upload-storage) and [Build pipeline and submissions](/en/guide/images#submissions).
 
 ### [registry.s3] {#registry-s3}
 
@@ -202,7 +202,7 @@ The chart writes the following keys at first install, or the matching panel oper
 | Section | Key | Value |
 | --- | --- | --- |
 | `[server]` | `listen` | `:8080`. |
-| `[server]` | `root_domain` | The root domain. Change it in the panel; see [Changing the root domain](/en/operations/access#change-domain). |
+| `[server]` | `root_domain` | The root domain. Change it in the panel; see [Setting or changing the root domain](/en/operations/access#change-domain). |
 | `[database]` | `url` | The connection address, including the database password. The copy in the `minecraft` namespace signs in as the `felis_jobs` role. |
 | `[k8s]` | `namespace` | `minecraft`, the namespace of the game servers. |
 | `[velocity]` | `game_port` | The Helm value `velocity.gamePort`. |
@@ -225,7 +225,7 @@ The following Secrets are in the `felis` namespace. The chart generates them at 
 | `felis-service-token`, `felis-limbo-token`, `felis-build-token`, `felis-ops-token` | The tokens the game proxy, the login space, build jobs and operations tasks use to reach the internal API. |
 | `felis-forwarding-secret` | The Velocity forwarding secret; the `minecraft` namespace holds another copy. |
 | `felis-registry-auth` | The image registry's write, build and prune tokens. |
-| `felis-api-tls` | The panel's TLS certificate and private key; see [Panel certificate](/en/operations/access#tls). |
+| `felis-api-tls` | The panel's TLS certificate and private key; see [Self-signed certificate](/en/operations/access#tls). |
 | `felis-smtp`, `felis-uploads-s3` | The mail relay password and the upload bucket credentials, written by the panel. |
 | `felis-cloudflared` | The Cloudflare Tunnel token, written by the panel when that access method is used. |
 
@@ -293,7 +293,7 @@ The following panel operations change `felis-config` and related resources direc
 - Upload storage (`[registry]`, `[registry.s3]` and the Secret `felis-uploads-s3`);
 - The root domain (`[server] root_domain` and the hostnames that follow the default names).
 
-Some settings exist only in the panel and have no configuration key: the player entry policy, the start and wake policies, and failover. See [Platform settings](/en/guide/administration#platform-settings).
+Some settings exist only in the panel and have no configuration key: the player entry policy, the start and wake policies, and failover. See [Platform settings](/en/guide/platform-settings#platform-settings).
 
 ### Order of precedence {#precedence-order}
 
