@@ -101,7 +101,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 - 管理 API 密钥，即 `/api/v1/account/api-tokens` 下的接口。
 - 增加、删除或更改账户的登录方式，以及退出其他设备。
 - 添加、更改或移除服务器协作者，以及将服务器分配给其他用户。
-- 修改平台设置、管理用户、启动或重试平台任务、导出审计日志等平台管理操作，见[平台任务接口](#platform-tasks)。
+- 修改平台设置、管理用户、启动或重试平台任务、导出审计日志等平台管理操作，见[平台任务接口](#platform-tasks)。全局玩家黑名单的接口除外，所有者的管理密钥可以调用。
 
 ### 首次设置锁定 {#setup-lockdown}
 

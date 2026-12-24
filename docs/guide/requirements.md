@@ -99,7 +99,7 @@ k3s 使用 `10.42.0.0/16` 与 `10.43.0.0/16` 两个内部网段。主机地址�
 
 ### 公网地址 {#public-address}
 
-云主机的网卡通常只有私有地址，公网 IP 由云服务商转发。安装器在阿里云、腾讯云、AWS、Google Cloud 与 Azure 的主机上自动读取公网 IP，并用于设置链接与面板地址。其他云服务商的主机须在安装命令中附加 `--public-ip <公网 IP>`，见[安装选项](/guide/deployment#installer-variables)。使用[主控高可用](/guide/distributed#controller-ha)时，安装器不读取公网 IP，须附加 `--public-ip` 或设置域名。
+云主机的网卡通常只有私有地址，公网 IP 由云服务商转发。安装器在阿里云、腾讯云、AWS、Google Cloud 与 Azure 的主机上自动读取公网 IP，并用于设置链接与面板地址。其他云服务商的主机须在安装命令中附加 `--public-ip <公网 IP>`，见[安装选项](/guide/deployment#installer-variables)。安装器未能读取公网 IP 时，设置链接中显示私有地址，此时附加 `--public-ip <公网 IP>` 重新运行安装命令。使用[主控高可用](/guide/distributed#controller-ha)时，安装器不读取公网 IP，须附加 `--public-ip` 或设置域名。
 
 使用家庭或办公网络中的主机时，在路由器中将 25565/tcp 与 30443/tcp 转发到该主机，并确认宽带具有公网 IPv4 地址。
 

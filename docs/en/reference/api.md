@@ -101,7 +101,7 @@ The following operations accept a signed-in session only; a request made with an
 - Managing API keys, that is, the endpoints under `/api/v1/account/api-tokens`.
 - Adding, removing or changing a way into an account, and signing out other devices.
 - Adding, changing or removing a server's collaborators, and assigning a server to another user.
-- Platform administration such as changing platform settings, managing users, starting or retrying platform tasks and exporting the audit log; see [Platform task endpoints](#platform-tasks).
+- Platform administration such as changing platform settings, managing users, starting or retrying platform tasks and exporting the audit log; see [Platform task endpoints](#platform-tasks). The endpoints of the global player blacklist are an exception: an Owner's admin key can call them.
 
 ### Setup lockdown {#setup-lockdown}
 
