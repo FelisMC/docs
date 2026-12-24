@@ -120,7 +120,7 @@ The following applies to every operation and is not repeated under each one in t
 
 ## Endpoint groups {#endpoints}
 
-The tables below list the main endpoint groups. `{name}` in a path is the server name.
+The tables below list the main endpoint groups. `{name}` in a path is the server ID; see [Creating a server](/en/guide/create-server).
 
 ### Internal face {#internal-endpoints}
 
@@ -129,7 +129,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Health and metrics | `/healthz`, `/readyz`, `/metrics` | `public` | Liveness and readiness probes; Prometheus metrics. `/healthz` belongs to the external face as well |
 | Session verification | `/session/minecraft/hasJoined` | `public` | Multi-source session verification for the game proxy: asks the configured authentication sources in priority order, Mojang first |
 | Server lifecycle | `/api/v1/servers`, `/api/v1/internal/servers/{name}/…` | `service` | Server list, wake, status, claim, readiness callback, join events, lobby menu data |
-| Players | `/api/v1/internal/player/…` | `service` | Menu access decisions, the username-collision blacklist |
+| Players | `/api/v1/internal/player/…` | `service` | Menu access decisions, the global blacklist |
 | Account linking | `/api/v1/internal/account/…` | `service` | Binding codes, link status, account migration |
 | Staff login | `/api/v1/internal/op-login/…` | `service` | Lists pending staff login requests and approves them in the game |
 | Player entry policy | `/api/v1/internal/settings/entry-policy` | `service` | The game proxy and the login space read the current policy |
@@ -146,7 +146,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Current user | `/api/v1/me`, `/api/v1/me/servers`, `/api/v1/me/server-quota` | `app` | Account details, the user's own servers and server quota; creating and changing their own servers within it |
 | Server software | `/api/v1/software…` | `app` | Available cores, game versions, builds and the Java each needs |
 | Account | `/api/v1/account/…` | `app` | Account linking, email, passkeys, sessions, API keys, account migration |
-| Server actions | `/api/v1/servers/{name}/…` | `app` | Wake, stop, restart, claim, status, retirement, job records |
+| Server actions | `/api/v1/servers/{name}/…` | `app` | Wake, stop, cancel a stop (`DELETE …/stop`), restart, claim, status, retirement, job records |
 | Startup settings | `GET /api/v1/servers/{name}/startup-settings` | `app` | The server owner and Admins read JVM arguments, server arguments, user environment variables and stop commands |
 | Console and players | `/api/v1/servers/{name}/console`, `…/command`, `…/access/…`, `…/allowlist` | `app` | The console event stream and RCON commands; whitelist, bans, kicks, OP, LuckPerms |
 | Files | `/api/v1/servers/{name}/files…`, `…/file` | `app` | Browse, edit, upload (including chunked uploads), download, unzip, rename |
@@ -157,7 +157,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Images and builds | `/api/v1/images`, `/api/v1/images/build…` | `admin` | The image whitelist; builds, build logs, cancellation, security scans and SBOMs |
 | Submission review | `/api/v1/submissions…` | `admin` | Approve or reject submissions |
 | User administration | `/api/v1/users…` | `owner` | Users, quotas, sessions, passkeys, game profile links |
-| Platform settings | `/api/v1/settings/…`, `/api/v1/updates/…`, `/api/v1/platform/db-backup` | `owner` | Player entry policy, wake and archive policies, the self-service default quota, heartbeat, failover, mail relay, authentication sources, the API key switch, update report, database backup status |
+| Platform settings | `/api/v1/settings/…`, `/api/v1/updates/…`, `/api/v1/platform/db-backup` | `owner` | Player entry policy, the global blacklist, wake and archive policies, the self-service default quota, heartbeat, failover, mail relay, authentication sources, the API key switch, update report, database backup status |
 | Failover | `/api/v1/nodes/{node}/failover` | `owner` | Read the failover plan and fail over a lost node |
 | Emergency stop | `POST /api/v1/servers/{name}/emergency-stop` | `owner` | Stop a server immediately |
 | Platform tasks | See [Platform task endpoints](#platform-tasks) | `owner` | Change the access method, root domain and upload storage, complete the system servers, approve and fence worker nodes |

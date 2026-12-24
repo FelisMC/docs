@@ -120,7 +120,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 ## 接口分组 {#endpoints}
 
-下表列出主要接口分组。路径中的 `{name}` 是服务器名称。
+下表列出主要接口分组。路径中的 `{name}` 是服务器标识，见[创建服务器](/guide/create-server)。
 
 ### 内部接口 {#internal-endpoints}
 
@@ -129,7 +129,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 健康与指标 | `/healthz`、`/readyz`、`/metrics` | `public` | 存活与就绪探测；Prometheus 指标。`/healthz` 同时属于外部接口 |
 | 会话验证 | `/session/minecraft/hasJoined` | `public` | 游戏代理的多来源会话验证：按优先级依次询问已配置的认证源，Mojang 优先 |
 | 服务器生命周期 | `/api/v1/servers`、`/api/v1/internal/servers/{name}/…` | `service` | 服务器列表、唤醒、状态、认领、就绪回调、进服事件、大厅菜单数据 |
-| 玩家 | `/api/v1/internal/player/…` | `service` | 菜单访问判断、用户名冲突黑名单 |
+| 玩家 | `/api/v1/internal/player/…` | `service` | 菜单访问判断、全局黑名单 |
 | 账号绑定 | `/api/v1/internal/account/…` | `service` | 生成绑定码、查询绑定状态、账户迁移 |
 | 管理员登录 | `/api/v1/internal/op-login/…` | `service` | 列出待批准的管理员登录请求并在游戏内批准 |
 | 玩家进入策略 | `/api/v1/internal/settings/entry-policy` | `service` | 游戏代理和登录空间读取当前策略 |
@@ -146,7 +146,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 当前用户 | `/api/v1/me`、`/api/v1/me/servers`、`/api/v1/me/server-quota` | `app` | 账户信息、本人的服务器与建服配额；在配额内创建与修改本人的服务器 |
 | 服务端软件 | `/api/v1/software…` | `app` | 可选核心、游戏版本、构建与所需 Java 版本 |
 | 账户 | `/api/v1/account/…` | `app` | 账号绑定、邮箱、Passkey、会话管理、API 密钥、账户迁移 |
-| 服务器操作 | `/api/v1/servers/{name}/…` | `app` | 唤醒、停止、重启、认领、状态、退役、任务记录 |
+| 服务器操作 | `/api/v1/servers/{name}/…` | `app` | 唤醒、停止、取消停止（`DELETE …/stop`）、重启、认领、状态、退役、任务记录 |
 | 启动设置 | `GET /api/v1/servers/{name}/startup-settings` | `app` | 服务器所有者与管理员读取 JVM 参数、启动参数、用户环境变量与停止命令 |
 | 控制台与玩家 | `/api/v1/servers/{name}/console`、`…/command`、`…/access/…`、`…/allowlist` | `app` | 控制台事件流与 RCON 命令；白名单、封禁、踢出、OP、LuckPerms |
 | 文件 | `/api/v1/servers/{name}/files…`、`…/file` | `app` | 浏览、编辑、上传（含分片上传）、下载、解压、重命名 |
@@ -157,7 +157,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 镜像与构建 | `/api/v1/images`、`/api/v1/images/build…` | `admin` | 镜像白名单；构建、构建日志、取消、安全扫描与 SBOM |
 | 投稿审核 | `/api/v1/submissions…` | `admin` | 批准或拒绝投稿 |
 | 用户管理 | `/api/v1/users…` | `owner` | 用户、配额、会话、Passkey、游戏角色绑定 |
-| 平台设置 | `/api/v1/settings/…`、`/api/v1/updates/…`、`/api/v1/platform/db-backup` | `owner` | 玩家进入策略、唤醒与归档策略、自助建服默认配额、心跳、故障切换、邮件中继、认证源、API 密钥开关、版本更新报告、数据库备份状态 |
+| 平台设置 | `/api/v1/settings/…`、`/api/v1/updates/…`、`/api/v1/platform/db-backup` | `owner` | 玩家进入策略、全局黑名单、唤醒与归档策略、自助建服默认配额、心跳、故障切换、邮件中继、认证源、API 密钥开关、版本更新报告、数据库备份状态 |
 | 故障切换 | `/api/v1/nodes/{node}/failover` | `owner` | 读取切换计划并对失联节点执行故障切换 |
 | 紧急停止 | `POST /api/v1/servers/{name}/emergency-stop` | `owner` | 立即停止服务器 |
 | 平台任务 | 见[平台任务接口](#platform-tasks) | `owner` | 更改访问方式、根域名与上传存储，补全系统服务器，批准与隔离工作节点 |
