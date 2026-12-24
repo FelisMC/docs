@@ -58,7 +58,7 @@ The start scripts and loader installers included in the modpack are not needed; 
 An `.mrpack` file contains only a list of mods; extracting it does not download them. Mods that support servers can be uploaded from the `mods` folder of a client. Client-only mods, such as shaders and minimap interfaces, may prevent the server from starting.
 :::
 
-Large modpacks start slowly. If a start takes longer than 5 minutes, the platform treats it as a timeout and retries; see [Startup timeout](/en/guide/server-problems#timeout).
+Large modpacks start slowly. By default, the platform treats a start that takes longer than 5 minutes as a timeout and retries. The [Start time limit](/en/guide/server-settings#change-settings) can be raised in the settings before the start.
 
 ## Data packs {#data-packs}
 

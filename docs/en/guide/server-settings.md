@@ -19,6 +19,7 @@ After changing a setting, select **Save Config** at the bottom of the page. **Di
 | CPU Limit | In cores (`1.5`) or millicores (`500m`); empty for no limit | After a restart |
 | Storage | The disk quota; see [Disk quota](/en/guide/server-resources#disk-quota) | Immediately |
 | Start and run | Idle handling, restart after a crash and resume after a host restart; see [Starting, stopping and hibernation](/en/guide/server-power#idle) | Immediately; a change of the idle action to hibernation, after a restart |
+| Start time limit | The longest time from the start until the server is ready, 1–60 minutes, 5 by default. It includes installing the server software and loading the world. Raise it for large modpacks that start slowly | Immediately, including for a start in progress |
 | Autostart policy | See [Autostart policy](/en/guide/server-power#autostart) | Immediately |
 | Tags | See [Tags](/en/guide/servers#tags) | Immediately |
 | Email notifications | See [E-mail notifications](#notifications) | Immediately |

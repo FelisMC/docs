@@ -25,7 +25,7 @@ What happens to the content of the server:
 
 | Content | Change |
 | --- | --- |
-| Worlds and configuration files | Kept. The world is upgraded to the new version when the server starts. When changing from Paper or Purpur to other software, the [directories of the Nether and the End](#dimensions) must be moved. |
+| Worlds and configuration files | Kept. The world is upgraded to the new version when the server starts. The platform arranges the [directories of the Nether and the End](#dimensions) for the new software. |
 | Files in `plugins/` and `mods/` | Kept, and not updated automatically. Plugins do not run on Fabric or Forge, and mods do not run on Paper. Update or disable incompatible files on the **Plugins and mods** tab. |
 | Server files of the previous version | Removed by the platform. |
 | Player inventories, permissions and whitelist | When changing between software that receives forwarded identities and software that does not, the UUIDs of players change and existing data no longer matches; see [Player identity](#identity). |
@@ -41,7 +41,14 @@ In versions before Minecraft 26.1, Paper and Purpur store the Nether and the End
 | Nether | `world_nether/DIM-1` | `world/DIM-1` |
 | End | `world_the_end/DIM1` | `world/DIM1` |
 
-When changing from Paper or Purpur to other software, stop the server first, move `DIM-1` and `DIM1` into `world` on the **Files** tab, then start the server. If they are not moved, the new software generates a new Nether and End; the existing data stays in its old location and is used again once it has been moved. When changing to Paper or Purpur, the software adjusts the directories at its first start.
+At the first start after a change of the software, the Nether and the End are moved automatically to the directories that the new software uses. They must be moved manually in these cases:
+
+- Both directories already contain chunks. The platform keeps both and reports this in the installation output on the console.
+- The new software is a custom jar.
+- A world from the other kind of software is uploaded after the software has been changed and started.
+- The location of the world has been changed with `world-container` in `bukkit.yml` or with the startup arguments `--universe` or `--world`.
+
+To move them manually, stop the server first, move `DIM-1` and `DIM1` to the matching locations in the table on the **Files** tab, then start the server. If a folder of the same name is already there, rename it first. If they are not moved, the software generates a new Nether and End; the existing data stays in its old location and is used again once it has been moved.
 
 Since 26.1, Paper uses nearly the same directory structure as Vanilla. Only a few world data files are in different locations; see the [migration notes](https://docs.papermc.io/paper/migration/) of Paper.
 
@@ -121,7 +128,7 @@ The server software is stored on the world volume of the server. Before each sta
 2. It writes the forwarding configuration for versions that support forwarded identities, and installs a forwarding component if needed.
 3. It starts the server with the chosen Java version.
 
-The first start downloads the server software; for Forge and NeoForge, it also runs the official installer. Later starts only check the existing files, so an installed server can start even while the download site is unavailable.
+The first start downloads the server software; for Forge and NeoForge, it also runs the official installer. The output of the installation is shown on the **Console** tab. Later starts only check the existing files, so an installed server can start even while the download site is unavailable.
 
 ### Download sources {#downloads}
 

@@ -69,4 +69,4 @@ Each server has one owner: the account that created it, claimed it or was assign
 
 The platform Owner has every admin permission and is the only one who can assign a server to another account (Community hosting only), turn on **Protected server**, use [Emergency stop](/en/guide/server-power#emergency-stop) and change the [forwarding mode](/en/guide/server-settings#forwarding-mode).
 
-While **Protected server** is on, only the platform Owner and collaborators can manage the server: collaborators keep their permissions, other admins can only view the status, and a server owner who is not listed as a collaborator cannot open the server.
+While **Protected server** is on, only the platform Owner, the owner of the server and its collaborators can manage it, and other admins can only view its status. A protected server cannot be claimed, given up by its owner or deleted by admins.

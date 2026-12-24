@@ -13,11 +13,11 @@ A server can be started and stopped in the panel, and can also start automatical
 
 Select **Wake** at the top of the server page. For a hibernated server, the button is **Resume**. While the server starts, the **Console** tab shows the current stage; once it is ready, the status changes to **Running**.
 
-One start may take up to 5 minutes. After a timeout, the platform retries 3 times. If the server is still not ready, the status changes to **Failed to start**; see [Server does not start](/en/guide/server-problems).
+By default, one start may take up to 5 minutes; the limit is changed with [Start time limit](/en/guide/server-settings#change-settings) in the settings. After a timeout, the platform retries 3 times. If the server is still not ready, the status changes to **Failed to start**; see [Server does not start](/en/guide/server-problems).
 
 ## Stopping {#stop}
 
-Select **Stop**. If players are online, the server first sends an in-game notice, then disconnects them after 30 seconds, saves the world and shuts down. Once a stop has begun, it cannot be cancelled in the panel; the server can be started again when the status is **Stopped**.
+Select **Stop**. If players are online, the server first sends an in-game notice, then disconnects them after 30 seconds, saves the world and shuts down. During the countdown, **Cancel stop** keeps the server running. After the countdown, wait until the status is **Stopped** before starting the server again.
 
 Entering `stop` in the console has the same effect.
 

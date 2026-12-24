@@ -47,4 +47,4 @@ searchWords:
 - 核心与游戏版本应与原服务器相同，迁移完成并确认正常后再升级。
 - `server.properties` 中的端口、`online-mode` 与 RCON 设置由 Felis 管理，启动时被覆盖，见[由平台管理的设置](/guide/game-settings#managed)。
 - 原服务器使用离线模式（`online-mode=false`）时，玩家的 UUID 与正版 UUID 不同，背包、领地与权限不会自动对应。
-- 在 Paper 与 Fabric 等核心之间更换时，下界与末地的目录不同，见[下界与末地的目录](/guide/software#dimensions)。
+- 原服务器使用 Paper，新服务器使用 Fabric 等核心（或相反）时，两者的下界与末地目录不同。在服务器首次启动之前上传世界，目录由平台自动调整；之后上传时须手动移动，见[下界与末地的目录](/guide/software#dimensions)。

@@ -38,7 +38,7 @@ Select one, check the time and content, and select **Create**.
 5. If the task contains a stop, restart, force stop or backup, choose under **Warn players** how long before the run online players are notified. The default is 5 minutes.
 6. Select **Create**.
 
-**Run now** runs a task immediately to check that it works as intended. The warning set under **Warn players** is not sent in this case. Stop and restart steps still give a 30-second notice in the game; a force stop disconnects players immediately.
+**Run now** runs a task immediately to check that it works as intended. The warning set under **Warn players** is not sent in this case. Stop and restart steps still give a 30-second notice in the game; a force stop disconnects players immediately. During the countdown of a stop step, [Cancel stop](/en/guide/server-power#stop) is available on the server page.
 
 To pause a task, turn off **Enabled**.
 
@@ -78,7 +78,7 @@ For solutions, see [A schedule did not run](/en/operations/troubleshooting#sched
 ## Rules {#rules}
 
 - A task starts within about 15 seconds of its scheduled time. While it runs, it cannot be edited, deleted or run again.
-- If other steps follow a start or restart, the task waits up to 15 minutes for the server to be ready. If other steps follow a stop, it waits until the server has fully stopped.
+- If other steps follow a start or restart, the task waits up to 15 minutes for the server to be ready, or up to the [Start time limit](/en/guide/server-settings#change-settings) if that is longer. If other steps follow a stop, it waits until the server has fully stopped.
 - A task runs with the permissions of the account that last saved it. If that account loses its access or is disabled, or the server changes owner, the task is turned off until an account with access saves it again.
 - A time that does not exist because of a daylight saving change runs one hour earlier. A time that occurs twice runs once.
 - Deleting a server deletes its tasks.

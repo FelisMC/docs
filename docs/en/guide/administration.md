@@ -84,18 +84,14 @@ When self-service is on, regular users can create their own servers within a set
    | --- | --- |
    | Servers | 2 |
    | Memory (GB) | 8 |
-   | CPU (cores) | Leave empty |
+   | CPU (cores) | Leave empty, or 4 |
    | Storage (GB) | 40 |
 
 4. Select **Save default quota**.
 
-An empty field means no limit. `0` means that none of the resource is granted.
+An empty field means no limit. `0` means that none of the resource is granted. With a CPU quota, users must fill in **CPU limit (cores)** when they create a server.
 
-::: warning Leave the CPU field empty
-With a CPU quota, users cannot create servers in the panel. The dialog has no CPU field, so the request is refused because the CPU limit is missing.
-:::
-
-Users must first [link their Minecraft account](/en/guide/account#account-linking), and then select **New server** on the **Servers** page; see [Self-service creation](/en/guide/create-server#self-service). If a user does not see the button, check the runtime mode, the quota and the account link, in this order.
+Users must first [link their Minecraft account](/en/guide/account#account-linking), and then select **New server** on the **Servers** page; see [Self-service creation](/en/guide/create-server#self-service). If the button is unavailable, the page shows the reason.
 
 ## Quotas {#quotas}
 
@@ -130,7 +126,7 @@ The following sign-in methods are available. All of them are set up on the **Acc
 | Passkey | ✓ | ✓ | Requires a domain and a trusted certificate. Stops working after the domain has been changed. |
 | TOTP authenticator | ✓ | ✓ | Not affected by a domain change. Recommended for every account. |
 | Password | ✓ | — | At least 12 characters. Not affected by a domain change. |
-| E-mail code | Conditional | Conditional | Available only if the account has no passkey and mail is set up. |
+| E-mail code | Conditional | Conditional | Available only if the account has no passkey for the current domain. Requires a verified e-mail address and mail to be set up. |
 | Operator sign-in request | ✓ | ✓ | Approved in the game by another admin or the Owner, who must be online. Mail must be set up; see below. |
 
 At least two methods are recommended for each account, for example a passkey and TOTP.

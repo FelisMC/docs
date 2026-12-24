@@ -15,7 +15,7 @@ All servers accept connections on the same port, 25565, and the game proxy forwa
 | Platform setup | Address |
 | --- | --- |
 | A root domain is set | `<subdomain>.<root domain>`, for example `survival.example.com`. The address is shown at the top of the server page and can be copied there. |
-| No domain | The public IP address of the host, for example `203.0.113.10`. The connection enters the [default server](/en/guide/player-entry#single-server). |
+| No domain | The public IP address of the host, for example `203.0.113.10`. If the platform has only one server, the connection enters it; if there are several, it enters the [default server](/en/guide/player-entry#single-server). |
 
 With the default port, no port number is needed after the address.
 
@@ -45,6 +45,8 @@ If the platform [requires panel account linking](/en/guide/player-entry#web-logi
 2. Open the page in the system browser. The built-in browsers of WeChat and QQ cannot use passkeys. If the browser warns that the certificate is not trusted, check that the address is correct, then choose **Advanced** and continue.
 3. Select **Sign in with a binding code**, enter the code, and select **Verify & Sign In**.
 4. Return to the game. The player enters the server within a few seconds.
+
+In Team operations mode (the default), accounts without access to the panel see **Minecraft account linked** after the check and are not signed in to the panel. Return to the game at this point.
 
 By default, the login space waits for 600 seconds and then disconnects; reconnecting gives a new code. Later connections with the same game account do not require a web sign-in.
 

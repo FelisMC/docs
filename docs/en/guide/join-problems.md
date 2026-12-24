@@ -28,7 +28,7 @@ The message is "Connection timed out" or "Connection refused", or the server lis
 | Message | Solution |
 | --- | --- |
 | "Unknown host" | Check the spelling of the address, and confirm that the DNS record of the domain points to the host; see [DNS](/en/guide/requirements#dns). |
-| "Invalid session", or a message that only online-mode clients are accepted | Sign in to the launcher again and retry. Offline accounts cannot connect. For an account from a third-party authentication site, the platform must have [added that site](/en/guide/player-entry#add-auth-source); see [Accounts from third-party authentication sites](/en/guide/players#no-premium-account). If the account and the site are in order, make sure that the game identity is not on the [global blacklist](/en/guide/player-entry#blacklist) of the platform. |
+| "Invalid session", or a message that only online-mode clients are accepted | Sign in to the launcher again and retry. Offline accounts cannot connect. For an account from a third-party authentication site, the platform must have [added that site](/en/guide/player-entry#add-auth-source); see [Accounts from third-party authentication sites](/en/guide/players#no-premium-account). If the account and the site are in order, the platform Owner checks that the game identity is not on the [global blacklist](/en/guide/player-entry#blacklist). |
 | "Authentication servers are down" | Try again later. For a third-party authentication site, select **Test connection** under **Platform → Authentication sources** to check whether the site is available. |
 | "Outdated client" or "Outdated server" | Use the game version of the server. |
 
@@ -36,14 +36,14 @@ The message is "Connection timed out" or "Connection refused", or the server lis
 
 | Message | Cause | Solution |
 | --- | --- | --- |
-| No destination is configured for this entry. Contact the administrator. | The connection used an IP address or an unknown domain, and the platform has no server assigned to such connections. | Use the server's own address, or [choose a default server](/en/guide/player-entry#single-server). |
+| No destination is configured for this entry. Contact the administrator. | The connection used an IP address or an unknown domain, while the platform has a root domain and several servers but no default server; or the platform has no servers yet. | Use the server's own address, or [choose a default server](/en/guide/player-entry#single-server). |
 | Signed in. This address leads to no server; reconnect using the server's own address. | Same as above, after the web sign-in was completed. | Same as above. |
 | The destination is offline. Reconnect later. | The server is stopped, and the platform is set not to start it automatically. | Start the server in the panel, or change [When the destination is offline](/en/guide/player-entry#entry-offline) to **Start automatically and wait**. |
 | The fallback server is unavailable. Reconnect later. | Neither the destination nor the fallback server is running. | Start the fallback server. |
 | The waiting space is unavailable. Contact the administrator. | The login space or the lobby is not running. | Start it under **Admin → Login & lobby**. |
 | The Felis login gate is unavailable. Please reconnect shortly. | The login space or the game proxy is starting or has failed. | Wait and try again. If it continues, see [Players cannot join](/en/operations/troubleshooting#players-cannot-join). |
 | Identity or routing service is unavailable. Reconnect later. | The Felis control plane does not respond. | Same as above. |
-| This game identity is barred. | The game identity is on the platform's [global blacklist](/en/guide/player-entry#blacklist). | Contact the platform Owner. |
+| This game identity is barred. | The game identity is on the platform's [global blacklist](/en/guide/player-entry#blacklist). | Contact the platform Owner, who can remove the identity from the blacklist. |
 | « X » is no longer available. | The server has been deleted. | Check the server address. |
 
 ## The server cannot start automatically {#start-refused}
@@ -68,7 +68,7 @@ These messages mean that the server is starting. Stay connected:
 - "« X » is still starting (N min so far); you'll be moved in when it's ready."
 - "« X » timed out starting; retrying automatically (attempt N)…"
 
-By default, one start may take up to 5 minutes. After a timeout, it is retried automatically, up to 3 times. After "Timed out waiting for « X »." or "« X » is taking longer than expected to start. Reconnect later.", check the status of the server in the panel; see [Server does not start](/en/guide/server-problems).
+By default, one start may take up to 5 minutes; the [start time limit](/en/guide/server-settings#change-settings) can be changed on the **Settings** tab of the server. After a timeout, it is retried automatically, up to 3 times. After "Timed out waiting for « X »." or "« X » is taking longer than expected to start. Reconnect later.", check the status of the server in the panel; see [Server does not start](/en/guide/server-problems).
 
 ## Held in the login space {#login-space}
 
@@ -86,7 +86,7 @@ Messages during the web sign-in:
 | Message | Solution |
 | --- | --- |
 | The binding code is invalid or expired. Obtain a new code. | Reconnect to the server, or run `/link` in the game to get a new code. |
-| The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel. | Turn off [Require panel account linking](/en/guide/player-entry#web-login), so that players can join without signing in to the panel. An account that needs to manage a server can be [added as a collaborator](/en/guide/collaborators). |
+| The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel. | The account may not sign in to the panel. Playing is not affected. An account that needs to manage a server can be [added as a collaborator](/en/guide/collaborators). |
 | This is a staff account — use Operator sign-in instead. | Admins and the Owner sign in on the admin console; see [Sign-in for the Owner and admins](/en/guide/administration#staff-sign-in). |
 
 If the sign-in page does not open and its address starts with `10.`, `172.16`–`172.31` or `192.168.`, the link contains the private address of the host. The platform needs a domain; see [Addresses without a domain](/en/operations/access#no-domain).

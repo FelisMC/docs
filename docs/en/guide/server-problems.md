@@ -22,7 +22,7 @@ All solutions on this page are carried out in the panel. Problems that require s
 | The server process exceeded its memory limit | [Not enough memory for the server](#out-of-memory) |
 | Timed out · retrying; Failed to start | [Startup timeout](#timeout) |
 | The server kept crashing and is no longer restarted | [Repeated crashes](#crash) |
-| Startup blocked or container failed | [Server software installation failed](#install-failed) |
+| The server software could not be installed | [Server software installation failed](#install-failed) |
 | The disk quota blocks starting and restarting | [Disk full](/en/guide/server-resources#disk-full) |
 | The cluster's running-server limit has been reached; The startup cooldown has not elapsed | [Platform limits](#platform-limits) |
 | The world is undergoing restoration, backup, export… | [The world is in use](#world-busy) |
@@ -47,14 +47,12 @@ The server used more memory than its limit and the process was killed (exit code
 
 ## Startup timeout {#timeout}
 
-A server must finish starting within 5 minutes. After a timeout, the platform retries 3 times with the status **Timed out · retrying**, and then changes the status to **Failed to start**.
+By default, a server must finish starting within 5 minutes. After a timeout, the platform retries 3 times with the status **Timed out · retrying**, and then changes the status to **Failed to start**.
 
 1. Check where the log stops, and whether the server is still loading or has reported an error.
 2. If the log shows an error, solve that error. The usual causes are incompatible mods and missing dependencies.
-3. If the server is still loading, add memory and CPU, or remove some mods. The first start, the first world generation and large modpacks take longer.
-4. Select **Retry start**.
-
-If the server really needs more time, an admin can raise the limit on the host; see [A server failed to start](/en/operations/troubleshooting#server-failed). The panel has no such setting.
+3. If the server is still loading, raise the [Start time limit](/en/guide/server-settings#change-settings) in the settings, to at most 60 minutes. Alternatively, add memory and CPU, or remove some mods. The first start, the first world generation and large modpacks take longer.
+4. If the status is **Failed to start**, select **Retry start**.
 
 ## Repeated crashes {#crash}
 
@@ -79,11 +77,11 @@ The `crash-reports` directory contains more detailed reports. Include them when 
 
 ## Server software installation failed {#install-failed}
 
-If the panel shows **Startup blocked or container failed** and **Technical details** contains `Container install-server exited with code 1`, the server files could not be prepared.
+If the panel shows "The server software could not be installed", the server files could not be prepared. **Technical details** shows the last output of the installation, and the **Console** tab shows all of it.
 
 - **Custom jar**: make sure that the path under **Settings → Server software** matches the location of the jar in **Files**. If the jar has not been uploaded yet, upload it before starting the server.
 - **Other server software**: the download site is usually unavailable for a moment. Wait a few minutes and select **Retry start**, or choose another build.
-- If several attempts fail, look up the detailed cause on the host; see [The server software cannot be installed](/en/operations/troubleshooting#software-install).
+- If several attempts fail, look up the error from the installation output; see [The server software cannot be installed](/en/operations/troubleshooting#software-install).
 
 If the message says that the required Java runtime has not been copied to the platform registry yet, the platform is still preparing the runtime. Try again later. If the message persists, see [The Java runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).
 
@@ -118,4 +116,4 @@ The following cannot be solved on the server page of the panel. With access to t
 - messages about storage volumes, image pulls or nodes;
 - a server that shows **Status unavailable** for a long time;
 - disk usage that stays unavailable;
-- a need for a higher quota, more host memory or a longer startup limit.
+- a need for a higher quota or more host memory.

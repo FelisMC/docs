@@ -25,7 +25,7 @@ Limbo has no RCON, so Felis cannot use its usual RCON readiness probe, and a pla
 
 A player who reaches the login space has had their UUID verified by the game proxy in online mode but has not linked a panel account yet. When the player joins, the plugin runs this flow off the tick thread:
 
-1. Checks the username-collision blacklist and disconnects a barred UUID. The genuine account with the same name has a different UUID and passes.
+1. Checks the [global blacklist](/en/guide/player-entry#blacklist) and disconnects a barred UUID.
 2. Mints a one-time binding code for the verified UUID through the felis-api internal face.
 3. Opens a login book with a clickable link to the player console and sends the binding code in chat. It tells the player to finish in the system browser: in-app browsers such as those of WeChat and QQ do not support passkeys.
 4. Checks the link status every second. Once the player has entered the code in the panel, the plugin asks for the player's release over the `felis:control` channel and repeats the request with backoff until the player has left; the game proxy confirms the link again and sends the player to the lobby or to the target server it remembered.
@@ -44,7 +44,7 @@ When the player entry policy uses the login space as the waiting place while a s
 | felis-api still unavailable | `登录服务暂不可用，请稍后重连 / Login service unavailable, please reconnect shortly.` |
 | Sign-in window expired | `登录超时，请重连 / Login timed out. Please reconnect.` |
 | Could not reach the lobby after the release | `进入大厅失败，请重连 / Could not reach the lobby. Please reconnect.` |
-| Username-collision blacklist match | `该用户名已被回收保护 / This username is under reclaim protection. Contact staff.` |
+| Global blacklist match | `此游戏身份已被禁止登录，请联系平台所有者 / This game identity is barred. Contact the platform owner.` |
 
 ## Configuration {#configuration}
 

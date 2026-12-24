@@ -25,7 +25,7 @@ Limbo 没有 RCON，无法使用 Felis 通常的 RCON 就绪探测；仅检查 T
 
 到达登录空间的玩家已由游戏代理以 online-mode 验证了 UUID，但尚未绑定面板账户。玩家加入后，插件在 tick 线程之外执行以下流程：
 
-1. 检查用户名冲突黑名单，断开被禁止的 UUID 的连接。同名的正版玩家使用不同的 UUID，不受影响。
+1. 检查[全局黑名单](/guide/player-entry#blacklist)，断开被禁止的 UUID 的连接。
 2. 通过 felis-api 内部接口，为已验证的 UUID 生成一次性绑定码。
 3. 打开一本登录书，其中包含指向玩家控制台的可点击链接，并在聊天中发送绑定码。提示玩家在系统浏览器中完成登录：微信、QQ 等应用的内置浏览器不支持 Passkey。
 4. 每秒查询一次绑定状态。玩家在面板中输入绑定码后，插件通过 `felis:control` 通道请求放行，并在玩家离开之前按退避间隔重发；游戏代理再次确认绑定状态后，把玩家送往正式大厅或之前记住的目标服务器。
@@ -44,7 +44,7 @@ Limbo 没有 RCON，无法使用 Felis 通常的 RCON 就绪探测；仅检查 T
 | felis-api 持续不可用 | `登录服务暂不可用，请稍后重连 / Login service unavailable, please reconnect shortly.` |
 | 登录等待时间到期 | `登录超时，请重连 / Login timed out. Please reconnect.` |
 | 放行后未能进入大厅 | `进入大厅失败，请重连 / Could not reach the lobby. Please reconnect.` |
-| 命中用户名冲突黑名单 | `该用户名已被回收保护 / This username is under reclaim protection. Contact staff.` |
+| 命中全局黑名单 | `此游戏身份已被禁止登录，请联系平台所有者 / This game identity is barred. Contact the platform owner.` |
 
 ## 配置 {#configuration}
 

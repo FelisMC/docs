@@ -24,7 +24,7 @@ Neither level includes giving up or deleting the server or managing collaborator
 
 1. Make sure that the person has a panel account. If not, the platform Owner [creates a user](/en/guide/administration#create-user). In Community hosting, the person can also run `/link` in the game and sign in to the panel with the binding code, which creates the account.
 2. As an admin, open the **Settings** tab of the server and find **Server collaborators** under **Access control and protection**.
-3. Search for the account by username or full e-mail address and choose it under **Select an account**.
+3. Search for the account by username or full e-mail address and choose it under **Select an account**. The person can view and copy their username under **Account details** on the **Account** page.
 4. Choose **Operator** or **Manager** as the **Collaborator role** and select **Add collaborator**.
 
 After signing in to the panel, the collaborator finds the server under **Servers**.

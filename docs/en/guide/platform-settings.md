@@ -36,9 +36,7 @@ To change the mode:
 
 The change takes effect immediately. Existing servers, worlds, ownership and quotas are kept. After a switch to Team operations, regular users who have no role on any server can no longer sign in to the panel.
 
-::: warning Caution
-Turning on **Require panel account linking** in Team operations mode keeps new players out: they are asked to sign in to the panel, which this mode does not allow them to do.
-:::
+With **Require panel account linking** on in Team operations mode, new players enter the game after they submit the binding code. An account is created for them, but it cannot sign in to the panel.
 
 ### Optional components {#optional-components}
 

@@ -47,4 +47,4 @@ To move a server from another panel or host, upload `plugins` or `mods`, `config
 - Use the same server software and game version as the original server. Upgrade only after the move is complete and the server works.
 - The port, `online-mode` and RCON settings in `server.properties` are managed by Felis and are overwritten at startup; see [Settings managed by the platform](/en/guide/game-settings#managed).
 - If the original server used offline mode (`online-mode=false`), its player UUIDs differ from those of Minecraft accounts, so inventories, claims and permissions are not matched automatically.
-- Between Paper and other software such as Fabric, the Nether and the End are stored in different directories; see [Directories of the Nether and the End](/en/guide/software#dimensions).
+- If the original server uses Paper and the new one uses other software such as Fabric, or the other way round, the Nether and the End are stored in different directories. The platform arranges them if the world is uploaded before the first start of the server. After that, they must be moved manually; see [Directories of the Nether and the End](/en/guide/software#dimensions).

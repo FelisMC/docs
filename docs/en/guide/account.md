@@ -8,9 +8,9 @@ searchWords:
 
 # Panel accounts {#account}
 
-A panel account is used to manage servers in a browser. The account of the platform Owner is created during [installation](/en/guide/quick-start#owner), and admin accounts are created by the Owner. All other accounts are created automatically at the first sign-in with a binding code from the game and have no username or password.
+A panel account is used to manage servers in a browser. The account of the platform Owner is created during [installation](/en/guide/quick-start#owner), and admin accounts are created by the Owner. All other accounts are created automatically at the first sign-in with a binding code from the game. They have no password, and their username is the UUID of the Minecraft account.
 
-Apart from signing in, everything on this page is done on the **Account** page of the panel.
+Apart from signing in, everything on this page is done on the **Account** page of the panel. **Account details** on that page shows the username, role and account ID of the current account.
 
 ## Signing in {#sign-in}
 
@@ -22,7 +22,7 @@ Binding codes work for all accounts except those of the Owner and admins. The st
 2. Open the panel address in the system browser. If the browser warns that the certificate is not trusted, check that the address is correct, then choose **Advanced** and continue.
 3. Select **Sign in with a binding code**, enter the code, and select **Verify & Sign In**.
 
-In Team operations mode (the default), only admins and the owners and collaborators of servers can sign in to the panel. Other accounts see "The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel." An admin must first [assign a server](/en/guide/administration#assign-server) to the account or [add it as a collaborator](/en/guide/collaborators#add-collaborator).
+In Team operations mode (the default), only admins and the owners and collaborators of servers can sign in to the panel. Other accounts see "The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel." An admin must first [assign a server](/en/guide/administration#assign-server) to the account or [add it as a collaborator](/en/guide/collaborators#add-collaborator). If the [player entry policy](/en/guide/player-entry#entry-policy) requires a linked panel account, these accounts can still enter a binding code to complete the link. The page then shows **Minecraft account linked**, and the player can return to the game and enter the server.
 
 ### Other sign-in methods {#sign-in-again}
 
@@ -56,6 +56,8 @@ A passkey signs in with a fingerprint, face recognition or the PIN of the device
 2. Complete the verification in the browser.
 
 Passkeys require the panel to be opened at a domain with a trusted certificate. They cannot be registered at an IP address or with a self-signed certificate. If an account has only one passkey and neither a verified e-mail address nor an enabled authenticator, that passkey cannot be deleted. The platform Owner is exempt while password sign-in is enabled.
+
+A passkey works only under the domain for which it was registered. After the platform has changed its domain, existing passkeys are marked "Registered under another domain". Register a new passkey, then delete the old one.
 
 ### Authenticator (TOTP) {#totp}
 

@@ -27,7 +27,7 @@ Docker 可以与 Felis 共存。其他程序占用 25565 或 30443 端口时，�
 
 ### 没有域名可以使用吗？ {#no-domain}
 
-可以。玩家使用主机的公网 IP 地址连接，进入平台指定的[默认服务器](/guide/player-entry#single-server)。没有域名时无法使用 Passkey，浏览器打开面板时会提示证书不受信任。
+可以。玩家使用主机的公网 IP 地址连接。平台上仅有一台服务器时直接进入该服务器，有多台时进入[默认服务器](/guide/player-entry#single-server)。没有域名时无法使用 Passkey，浏览器打开面板时会提示证书不受信任。
 
 ### 没有公网 IP 可以使用吗？ {#no-public-ip}
 
@@ -45,7 +45,7 @@ Docker 可以与 Felis 共存。其他程序占用 25565 或 30443 端口时，�
 
 ### 连接时提示「未配置此入口的目标服务器」怎么办？ {#no-destination}
 
-连接使用了 IP 地址，而平台没有指定默认服务器。由平台所有者[指定默认服务器](/guide/player-entry#single-server)。
+连接使用了 IP 地址或未知的域名，而平台设有根域名和多台服务器，无法判断目标。使用服务器自己的地址连接，或由平台所有者[指定默认服务器](/guide/player-entry#single-server)。
 
 ### 玩家需要注册账户吗？ {#need-account}
 
@@ -117,7 +117,7 @@ Felis 仅支持[邮件通知](/guide/server-settings#notifications)。需要接�
 
 ### 安装完成后打不开面板怎么办？ {#panel-unreachable}
 
-最常见的原因是安全组未放行 30443/tcp，或设置链接使用了主机的私有地址。依次检查[面板打不开](/operations/troubleshooting#panel-unreachable)中的项目。
+最常见的原因是云服务商的安全组未放行 30443/tcp。依次检查[面板打不开](/operations/troubleshooting#panel-unreachable)中的项目。
 
 ### 如何更新 Felis？ {#update}
 

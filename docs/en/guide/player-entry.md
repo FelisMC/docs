@@ -21,29 +21,27 @@ Without a domain of your own, `<public IP>.nip.io` can be used as the root domai
 
 ## Default server {#single-server}
 
-With an IP address, the platform cannot tell from the address which server is meant. Without a default server, such connections are refused with the message "No destination is configured for this entry. Contact the administrator."
+With an IP address, the platform cannot tell from the address which server is meant, so players enter the default server. If no default server has been chosen and the lobby is disabled, the platform selects one automatically:
 
-If there is only one server, or if all players connect with the IP address, choose a default server as follows:
+| Servers on the platform | Connections by IP address or unknown domain |
+| --- | --- |
+| One | Enter that server |
+| Several, without a root domain | Enter the server that was created first |
+| Several, with a root domain | Refused with the message "No destination is configured for this entry. Contact the administrator." |
 
-1. In the **Player entry policy**, set **Entry mode** to **Direct to main server**.
-2. Choose the server under **Main server**.
-3. Set **When the destination is offline** to **Start automatically and wait**.
-4. Set **Startup waiting space** to **Login space (Limbo)**.
-5. Make sure that **Require panel account linking** is off.
-6. Select **Save entry policy**.
-7. Open the **Settings** tab of the server, set **Autostart policy** to **Public — any player join wakes it**, and save.
+The automatically selected server is shown under **Default destination (optional)**. To use another server:
 
-After that, entering the public IP address of the host in Minecraft Java Edition is enough to connect. No port number is needed. On a cloud server, 25565/tcp must also be allowed in the security group; see [Ports](/en/guide/requirements#ports).
+1. In the **Player entry policy**, choose the server under **Default destination (optional)**.
+2. Select **Save entry policy**.
 
-::: warning Check step 3 after choosing Direct to main server
-Choosing **Direct to main server** changes **When the destination is offline** to **Reject with an explanation**. With that value, connecting does not wake a hibernated server.
-:::
+Entering the public IP address of the host in Minecraft Java Edition is enough to connect. No port number is needed. On a cloud server, 25565/tcp must be allowed in the security group; see [Ports](/en/guide/requirements#ports). To let player connections wake the server, set **Autostart policy** to **Public — any player join wakes it** on the **Settings** tab of that server, and make sure that [When the destination is offline](#entry-offline) is **Start automatically and wait**.
 
-With several servers, use one of these methods:
+Other servers can be reached in these ways:
 
-- Keep **Route by hostname** and choose the server for connections by IP address under **Default destination (optional)**. The other servers are reached by domain name.
-- Without a domain, use a [nip.io address](/en/operations/access#no-domain), which gives each server an address of its own.
-- From the default server, run `/felis go <server>` in the game to go to another server.
+- Once a root domain is set, use the address of each server. Without a domain of your own, use a [nip.io address](/en/operations/access#no-domain).
+- From the default server, run `/felis go <server>` in the game.
+
+To send all connections to the same server, set **Entry mode** to [**Direct to main server**](#entry-mode).
 
 ## Web sign-in {#web-login}
 
@@ -54,9 +52,7 @@ With several servers, use one of these methods:
 | Off (default in Team operations mode) | Players enter directly after the authentication source has verified them. If a panel account is needed, run `/link` in the game. |
 | On (default in Community hosting) | On the first connection, players stay in the login space until they have entered a binding code in the browser, which also creates a panel account. Suitable for platforms where players create or claim servers in the panel. |
 
-::: warning Keep this off in Team operations mode
-In Team operations mode, only admins and the owners and collaborators of servers can sign in to the panel. If **Require panel account linking** is on in this mode, new players cannot complete the web sign-in and therefore cannot enter any server.
-:::
+If **Require panel account linking** is on in Team operations mode, new players enter the game after they submit the binding code. An account is created for them, but it cannot sign in to the panel. In this mode, only admins and the owners and collaborators of servers can sign in to the panel.
 
 With either setting, a game account must be verified by an authentication source. Offline accounts cannot connect.
 
@@ -105,10 +101,10 @@ The configuration saved in the panel takes precedence over the `[[auth_source]]`
 | Option | Destination after verification |
 | --- | --- |
 | Route by hostname | The server that the address belongs to. If the address belongs to no server, the **Default destination (optional)**. |
-| Direct to main server | The **Main server**, whatever address was used to connect. |
+| Direct to main server | The **Main server**, whatever address was used to connect. **When the destination is offline** and **Require panel account linking** keep their current settings. |
 | Lobby | The lobby, where players choose a server. Available only while the [lobby](#lobby) is enabled. |
 
-Without a default destination, connections whose address belongs to no server are handled as follows. With the lobby enabled, they go to the lobby. With the lobby disabled, players who must sign in on the web are told after signing in to use a server address, and other players are refused.
+Without a default destination, connections whose address belongs to no server are handled as follows. With the lobby enabled, they go to the lobby. With the lobby disabled, they go to the server that the platform [selects automatically](#single-server). If there is none, players who must sign in on the web are told after signing in to use a server address, and other players are refused.
 
 ### When the destination is offline {#entry-offline}
 
@@ -203,4 +199,12 @@ Only the platform Owner can change files, restore backups and edit the advanced 
 
 ## Global blacklist {#blacklist}
 
-The global blacklist records, by UUID, the game identities that are not allowed to log in. It applies to all servers and is independent of the player entry policy. The panel has no page for editing it. To keep a player out of one server, [ban the player](/en/guide/server-players#ban) on that server.
+The global blacklist records, by UUID, the game identities that are not allowed to log in. It applies to all servers and is independent of the player entry policy. Only the platform Owner can change it. To keep a player out of one server, [ban the player](/en/guide/server-players#ban) on that server.
+
+1. Open **Platform → Platform settings → Player entry** and go to **Global blacklist**.
+2. Choose the **Authentication source** and enter a **Profile name or UUID** and a **Reason** (1–200 characters). Some third-party sources do not support lookup by name and require the UUID the profile has in that source.
+3. Select **Add to blacklist**.
+
+To lift the block, select **Remove from blacklist** in the list and confirm.
+
+Changes take effect at the next login and do not disconnect players who are online. To disconnect a player immediately, [kick the player](/en/guide/server-players#ban) on the **Players** tab of the server; on Felis-nano, do this on the Velocity proxy or the game server. Game identities linked to an admin or the platform Owner cannot be added.

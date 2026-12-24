@@ -27,7 +27,7 @@ Docker can run next to Felis. If another program uses port 25565 or 30443, the i
 
 ### Can it be used without a domain? {#no-domain}
 
-Yes. Players connect with the public IP address of the host and enter the [default server](/en/guide/player-entry#single-server) of the platform. Without a domain, passkeys are unavailable and browsers warn about the certificate when opening the panel.
+Yes. Players connect with the public IP address of the host. If the platform has only one server, they enter it directly; if it has several, they enter the [default server](/en/guide/player-entry#single-server). Without a domain, passkeys are unavailable and browsers warn about the certificate when opening the panel.
 
 ### Can it be used without a public IP? {#no-public-ip}
 
@@ -45,7 +45,7 @@ Offline accounts cannot connect. Without a Minecraft account, an account from a 
 
 ### What does "No destination is configured for this entry" mean? {#no-destination}
 
-The connection used an IP address, and the platform has no default server. The platform Owner [chooses a default server](/en/guide/player-entry#single-server).
+The connection used an IP address or an unknown domain, and the platform has a root domain and several servers, so the destination is not clear. Connect with the server's own address, or have the platform Owner [choose a default server](/en/guide/player-entry#single-server).
 
 ### Do players need to register an account? {#need-account}
 
@@ -117,7 +117,7 @@ Felis supports [e-mail notifications](/en/guide/server-settings#notifications) o
 
 ### What if the panel does not open after installation? {#panel-unreachable}
 
-The most common causes are a security group that does not allow 30443/tcp, and a setup link that contains the private address of the host. Check the items in [The panel does not open](/en/operations/troubleshooting#panel-unreachable).
+The most common cause is a security group of the cloud provider that does not allow 30443/tcp. Check the items in [The panel does not open](/en/operations/troubleshooting#panel-unreachable).
 
 ### How is Felis updated? {#update}
 
