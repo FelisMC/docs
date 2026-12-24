@@ -48,7 +48,7 @@ The container runs as UID 65532 and mounts `felis.toml` and the `certs/` directo
 
 2. Create `.env` in the deployment directory with the following variables. Compose reads the file at start; its mode should be `0600`:
 
-   ```bash
+   ```ini
    FELIS_TAG=latest
    FELIS_DB_PASSWORD=<random string>
    FELIS_SERVICE_TOKEN=<random string>
@@ -105,7 +105,16 @@ The container runs as UID 65532 and mounts `felis.toml` and the `certs/` directo
 | 8443/tcp | All addresses | The panel (HTTPS) |
 
 ::: warning
-The `hasJoined` endpoint takes no token, so open the internal port to the proxy alone. When the proxy runs on another host, change `127.0.0.1:8081:8081` in `docker-compose.yml` to the host's private address, for example `10.0.0.5:8081:8081`, and allow only the proxy's address to reach that port in the firewall.
+The `hasJoined` endpoint takes no token, so open the internal port to the proxy alone. When the proxy runs on another host, change `127.0.0.1:8081:8081` in `docker-compose.yml` to the host's private address, for example `10.0.0.5:8081:8081`, and allow only the proxy's address to reach that port.
+
+Docker forwards the port itself, so the rules of firewalld and ufw on the host have no effect on it. Restrict the source in the security group of the cloud provider, or run this on the Felis-nano host:
+
+```bash
+sudo iptables -I DOCKER-USER -p tcp -m conntrack --ctdir ORIGINAL \
+  --ctorigdstport 8081 ! -s <proxy address> -j DROP
+```
+
+The rule is lost when the host restarts and must be added again.
 :::
 
 ## Connecting the proxy {#proxy}
@@ -198,10 +207,10 @@ When `felis.toml` has an `[smtp]` section, the setup page sends a code to the e-
 
 ## Upgrading {#upgrade}
 
-1. Back up the database:
+1. Back up the database from the deployment directory. The backup file is saved in the home directory of the current user:
 
    ```bash
-   sudo docker compose exec -T postgres pg_dump -U felis -Fc felis > felis-nano-$(date +%F).dump
+   sudo docker compose exec -T postgres pg_dump -U felis -Fc felis > ~/felis-nano-$(date +%F).dump
    ```
 
 2. Change `FELIS_TAG` in `.env` to the new version, then pull the images and start again:
@@ -218,7 +227,7 @@ To restore the database from a backup:
 
 ```bash
 sudo docker compose stop felis-nano
-sudo docker compose exec -T postgres pg_restore -U felis -d felis --clean --if-exists < felis-nano-<date>.dump
+sudo docker compose exec -T postgres pg_restore -U felis -d felis --clean --if-exists < ~/felis-nano-<date>.dump
 sudo docker compose start felis-nano
 ```
 

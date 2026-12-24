@@ -48,7 +48,7 @@ Felis-nano 不包含服务器管理、大厅与登录空间、备份、镜像构
 
 2. 在部署目录中创建 `.env`，写入下列变量。Compose 启动时自动读取该文件，文件权限应为 `0600`：
 
-   ```bash
+   ```ini
    FELIS_TAG=latest
    FELIS_DB_PASSWORD=<随机字符串>
    FELIS_SERVICE_TOKEN=<随机字符串>
@@ -105,7 +105,16 @@ Felis-nano 不包含服务器管理、大厅与登录空间、备份、镜像构
 | 8443/tcp | 所有地址 | 面板（HTTPS） |
 
 ::: warning 注意
-`hasJoined` 接口不使用令牌，内部端口只应对代理开放。代理位于其他主机时，将 `docker-compose.yml` 中的 `127.0.0.1:8081:8081` 改为主机内网地址，例如 `10.0.0.5:8081:8081`，并在防火墙中只允许代理的地址访问该端口。
+`hasJoined` 接口不使用令牌，内部端口只应对代理开放。代理位于其他主机时，将 `docker-compose.yml` 中的 `127.0.0.1:8081:8081` 改为主机内网地址，例如 `10.0.0.5:8081:8081`，并只允许代理的地址访问该端口。
+
+端口由 Docker 直接转发，主机上的 firewalld 与 ufw 规则对其不起作用。须在云服务商的安全组中限制来源，或在 Felis-nano 主机上执行：
+
+```bash
+sudo iptables -I DOCKER-USER -p tcp -m conntrack --ctdir ORIGINAL \
+  --ctorigdstport 8081 ! -s <代理地址> -j DROP
+```
+
+该规则在主机重启后失效，须重新执行。
 :::
 
 ## 连接代理 {#proxy}
@@ -198,10 +207,10 @@ sudo docker compose exec -u 0 felis-nano felis nano setup
 
 ## 升级 {#upgrade}
 
-1. 备份数据库：
+1. 在部署目录中备份数据库，备份文件保存在当前用户的主目录：
 
    ```bash
-   sudo docker compose exec -T postgres pg_dump -U felis -Fc felis > felis-nano-$(date +%F).dump
+   sudo docker compose exec -T postgres pg_dump -U felis -Fc felis > ~/felis-nano-$(date +%F).dump
    ```
 
 2. 将 `.env` 中的 `FELIS_TAG` 改为新版本，然后拉取镜像并重新启动：
@@ -218,7 +227,7 @@ sudo docker compose exec -u 0 felis-nano felis nano setup
 
 ```bash
 sudo docker compose stop felis-nano
-sudo docker compose exec -T postgres pg_restore -U felis -d felis --clean --if-exists < felis-nano-<日期>.dump
+sudo docker compose exec -T postgres pg_restore -U felis -d felis --clean --if-exists < ~/felis-nano-<日期>.dump
 sudo docker compose start felis-nano
 ```
 

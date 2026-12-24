@@ -133,9 +133,16 @@ The following steps use Caddy, which requests and renews the certificate automat
    }
    ```
 
-4. Run `sudo systemctl reload caddy`, open `https://op.console.example.com` in a browser, and make sure that there is no certificate warning.
+4. Start Caddy and load the configuration:
+
+   ```bash
+   sudo systemctl enable --now caddy
+   sudo systemctl reload caddy
+   ```
+
+   Open `https://op.console.example.com` in a browser and make sure that there is no certificate warning.
 5. Open **Platform settings → Access and security**, change **Access method** to **Own reverse proxy**, select **Apply access method** and confirm.
-6. Close 30443/tcp in the security group and the firewall, so that nobody can bypass the reverse proxy and forge a client address.
+6. Close 30443/tcp in the security group of the cloud provider, so that the panel can be reached only through the reverse proxy. If the reverse proxy runs on another machine, keep the port open to the address of that machine only. For a host in a home or office network, remove the forwarding of this port in the router. k3s forwards the port itself, so the rules of firewalld and ufw on the host have no effect on it.
 
 nginx or Traefik must meet these requirements:
 
@@ -143,6 +150,7 @@ nginx or Traefik must meet these requirements:
 - The `Host` header is passed on unchanged.
 - The client address is appended to `X-Forwarded-For`.
 - Large request bodies are allowed. Files are uploaded in chunks of up to 32 MiB, so `client_max_body_size` must be raised accordingly in nginx.
+- For nginx on a host with SELinux enabled (the default on Rocky Linux, CentOS, Fedora and others), `sudo setsebool -P httpd_can_network_connect 1` has been run, which allows nginx to connect to the upstream.
 
 If the reverse proxy runs on another machine or behind a CDN, enter its outgoing addresses or CIDR ranges under **Additional trusted proxy addresses**. Otherwise all visitors appear with the same address, and the sign-in rate limit applies to all of them together.
 

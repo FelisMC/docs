@@ -133,16 +133,24 @@ nip.io 由第三方运营，服务中断或主机更换 IP 后，上述地址不
    }
    ```
 
-4. 执行 `sudo systemctl reload caddy`，在浏览器中打开 `https://op.console.example.com`，确认没有证书警告。
+4. 启动 Caddy 并加载配置：
+
+   ```bash
+   sudo systemctl enable --now caddy
+   sudo systemctl reload caddy
+   ```
+
+   在浏览器中打开 `https://op.console.example.com`，确认没有证书警告。
 5. 打开「平台设置 → 访问与安全」，将「访问方式」改为「自有反向代理」，选择「应用访问方式」并确认。
-6. 在安全组与防火墙中关闭 30443/tcp，避免绕过反向代理伪造访客地址。
+6. 在云服务商的安全组中关闭 30443/tcp，使面板只能通过反向代理访问。反向代理位于其他机器时，只对该机器的地址开放。主机位于家庭或办公网络时，在路由器中删除该端口的转发。k3s 直接转发该端口，主机上的 firewalld 与 ufw 规则对其不起作用。
 
 使用 nginx 或 Traefik 时，须满足以下要求：
 
 - 上游为 `https://127.0.0.1:30443`，并跳过上游证书校验；
 - 原样转发 `Host` 请求头；
 - 将访客地址追加到 `X-Forwarded-For`；
-- 允许足够大的请求体。上传以分片进行，每片最大 32 MiB，nginx 须相应调高 `client_max_body_size`。
+- 允许足够大的请求体。上传以分片进行，每片最大 32 MiB，nginx 须相应调高 `client_max_body_size`；
+- 主机启用 SELinux（Rocky Linux、CentOS、Fedora 等的默认设置）并使用 nginx 时，执行 `sudo setsebool -P httpd_can_network_connect 1`，允许 nginx 连接上游。
 
 反向代理位于其他机器或 CDN 之后时，在「额外信任的代理地址」中填写其出口地址或 CIDR 网段。未填写时，所有访客显示为同一地址，登录限流会同时作用于所有访客。
 
