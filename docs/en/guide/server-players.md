@@ -1,0 +1,80 @@
+---
+title: Whitelist, operators and bans
+description: Turn on the whitelist and add players, grant operator status, kick and ban players, and manage LuckPerms permissions.
+searchWords:
+  op: administrator admin cheats
+---
+
+# Whitelist, operators and bans {#players}
+
+The **Players** tab shows the players online and manages the whitelist, the ban list and the [wake list](/en/guide/server-power#wake-list). Operator status is granted with a console command.
+
+## Whitelist {#whitelist}
+
+The whitelist limits which players can join the server. It is off by default.
+
+### Adding players {#whitelist-add}
+
+1. Open the **Players** tab and find the whitelist.
+2. Choose the **Account source**:
+
+   | Account source | Accounts |
+   | --- | --- |
+   | Minecraft official | Mojang and Microsoft accounts |
+   | Players who joined this server | Any account that has joined this server before, including accounts from third-party authentication sites |
+   | Name of a third-party authentication source | Accounts of that authentication site (skin site); not selectable if marked "(lookup unavailable)" |
+
+3. Enter the player name and select **Add**.
+
+For players with an account from a third-party authentication site, the recommended way is to let them join once while the whitelist is off, and then add them with **Players who joined this server**, using the name shown on the server.
+
+To remove a player, select the remove button of the entry and confirm.
+
+### Turning on the whitelist {#whitelist-on}
+
+While the server is running, run `whitelist on` on the **Console** tab. It takes effect immediately. Alternatively, enable **Whitelist** in the form of `server.properties`; this takes effect after a restart.
+
+::: tip Whitelist and wake list
+The whitelist determines who can join the server. The wake list determines who can start a stopped server by connecting to it; see [Autostart policy](/en/guide/server-power#autostart).
+:::
+
+## Operators {#op}
+
+An operator (OP) is an administrator inside the game. Operator status is independent of the permissions in the panel. To grant it:
+
+1. Make sure that the player has joined the server before and that the server is **Running**.
+2. Run `op <player name>` on the **Console** tab.
+
+To revoke it, run `deop <player name>`. The server owner, collaborators at the **Manager** level and admins can run both commands.
+
+For permissions by group, use [LuckPerms](#luckperms). For permissions in the panel, add a [collaborator](/en/guide/collaborators).
+
+## Kicking and banning {#ban}
+
+While the server is running, the list of online players on the **Players** tab offers two actions:
+
+- **Kick** disconnects the player, who can join again.
+- **Ban** disconnects the player and prevents them from joining again.
+
+To ban a player who is not online, choose the account source in the ban list, enter the player name and add it. While the server is running, only players who joined recently can be banned or pardoned; to ban others, stop the server first.
+
+To lift a ban, select **Pardon** in the ban list.
+
+## Rules for the lists {#access-lists}
+
+- The whitelist and bans are stored by player UUID. Players with the same name may come from different account sources. With the wrong source, the player is still treated as not listed.
+- If a player from a third-party authentication source has the same name as a player with a Minecraft account, the name has a prefix, for example `LS_Kitty`.
+- The lists can be changed while the server is running or fully stopped. While it is hibernated, starting or stopping, wait until it runs or has fully stopped.
+- Changes take effect immediately while the server is running, and at the next start while it is stopped.
+
+If the list of online players cannot be displayed, select **View raw server reply** to see what the server returned.
+
+## LuckPerms permissions {#luckperms}
+
+[LuckPerms](https://luckperms.net/) is a widely used permission plugin that assigns in-game permissions by group. Once LuckPerms is [installed](/en/guide/plugins#install) and running on the server, permissions can be edited on the **LuckPerms** tab:
+
+1. Select an online player, or look up a player by name.
+2. Select **Add Parent Group** or **Remove Parent Group** to change the groups of the player.
+3. To grant a single permission, enter the permission node (for example `essentials.fly`), its value (grant or deny) and an optional world, and select **Add Permission**.
+
+**Recent Actions History** lists the changes made; **Revert** undoes one. Lookup by name works only for players who have joined the server since LuckPerms was installed.

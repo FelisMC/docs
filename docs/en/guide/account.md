@@ -1,0 +1,108 @@
+---
+title: Panel accounts
+description: Sign in to the panel, set up an e-mail address and passkeys, link a Minecraft account, create API keys, and transfer servers to another account.
+searchWords:
+  sign-in: log in login cannot sign in forgot password
+  email: verification code
+---
+
+# Panel accounts {#account}
+
+A panel account is used to manage servers in a browser. The account of the platform Owner is created during [installation](/en/guide/quick-start#owner), and admin accounts are created by the Owner. All other accounts are created automatically at the first sign-in with a binding code from the game and have no username or password.
+
+Apart from signing in, everything on this page is done on the **Account** page of the panel.
+
+## Signing in {#sign-in}
+
+### With a binding code from the game {#sign-in-with-code}
+
+Binding codes work for all accounts except those of the Owner and admins. The steps are the same for the first and every later sign-in:
+
+1. Enter any server on the platform and run `/link` in the game to get an 8-character binding code and the panel address. The code is valid for 10 minutes and can be used once.
+2. Open the panel address in the system browser. If the browser warns that the certificate is not trusted, check that the address is correct, then choose **Advanced** and continue.
+3. Select **Sign in with a binding code**, enter the code, and select **Verify & Sign In**.
+
+In Team operations mode (the default), only admins and the owners and collaborators of servers can sign in to the panel. Other accounts see "The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel." An admin must first [assign a server](/en/guide/administration#assign-server) to the account or [add it as a collaborator](/en/guide/collaborators#add-collaborator).
+
+### Other sign-in methods {#sign-in-again}
+
+A session renews itself while in use and ends after 12 hours without activity. The following methods can also be used to sign in again:
+
+| Method | Needed beforehand | Steps |
+| --- | --- | --- |
+| E-mail code | A [verified e-mail address](#email) | On the sign-in page, enter the e-mail address, select **Send Code**, and enter the 6-digit code from the e-mail. |
+| Passkey | A [registered passkey](#passkey) | On the sign-in page, select **Sign in with Passkey**. |
+| Authenticator (TOTP) | An [enabled authenticator](#totp) | On the sign-in page, select **Sign in with authenticator (TOTP)**, then enter the e-mail address or username and the current code. |
+| Sign-in link | [Created](/en/guide/administration#user-details) by the platform Owner | Open the link in a browser. It is valid for 24 hours and can be used once. |
+
+Run `/felis web` in the game to see the panel address. For the Owner and admins, see [Sign-in for the Owner and admins](/en/guide/administration#staff-sign-in).
+
+## Setting up sign-in methods {#account-settings}
+
+At least one method that does not depend on the game is recommended, so that the panel remains accessible when the game is not.
+
+### E-mail address {#email}
+
+1. Under **Email Verification**, enter the e-mail address and select **Send Code**.
+2. Enter the 6-digit code from the e-mail and select **Verify**. The code is valid for 10 minutes.
+
+To use another address, select **Change email** and repeat these steps; sessions on other devices are then signed out. If the page says that mail delivery is not configured on this deployment, the platform Owner must first [configure the mail service](/en/guide/platform-settings#mail-relay).
+
+### Passkey {#passkey}
+
+A passkey signs in with a fingerprint, face recognition or the PIN of the device:
+
+1. Under **Passkeys**, enter a **Device Nickname** and select **Add Passkey**.
+2. Complete the verification in the browser.
+
+Passkeys require the panel to be opened at a domain with a trusted certificate. They cannot be registered at an IP address or with a self-signed certificate. If an account has only one passkey and neither a verified e-mail address nor an enabled authenticator, that passkey cannot be deleted. The platform Owner is exempt while password sign-in is enabled.
+
+### Authenticator (TOTP) {#totp}
+
+1. Under **Authenticator and password**, select **Configure TOTP**, then **QR code**, and scan it with an app such as Google Authenticator or Microsoft Authenticator.
+2. Enter the 6-digit code shown in the app and select **Verify & enable**.
+
+## Linking a Minecraft account {#account-linking}
+
+An account must be linked to a Minecraft account before it can claim, start, stop and manage servers. An account that first signed in with a binding code is already linked.
+
+### Linking an existing panel account {#link-existing}
+
+1. Run `/link` in the game to get a binding code.
+2. Under **Minecraft link**, enter the code and select **Link**.
+
+A Minecraft account can be linked to only one panel account. To use another one, select **Unlink** first, then link the new account. A regular user needs a verified e-mail address or a passkey before unlinking their only Minecraft account. If linking fails, see [Linking or claiming fails](/en/operations/troubleshooting#account-link-errors).
+
+The Owner and admins can also link by profile name: choose an **Authentication source**, enter the **Minecraft profile name or UUID**, select **Look up profile**, then **Confirm profile link**.
+
+## Signed-in devices {#sessions}
+
+**Signed-in devices** lists the browser sessions of the current account. If an unknown device appears, sign out its session or select **Sign out other devices**. Signing out other devices also revokes all API keys of the account.
+
+## API keys {#api-keys}
+
+An API key lets a script call the Felis API as this account. It is available after the platform Owner has [enabled API keys](/en/guide/platform-settings#api-keys):
+
+1. Under **API keys**, select **Create key**, enter a name and choose a validity period.
+2. Copy and store the key. It is shown once and cannot be viewed again after the dialog is closed.
+
+An account can have up to 10 keys. After a key is revoked with **Revoke**, scripts that use it stop working immediately. For the request format, see [API keys](/en/reference/api#api-keys).
+
+## Theme {#panel-appearance}
+
+Select **Theme** at the bottom of the sidebar (in the top bar on mobile devices) and choose **Light**, **Dark** or **System**. The choice is stored in the current browser.
+
+## Transfer to another account {#account-migration}
+
+After a change of Minecraft account, all servers of the old panel account can be transferred to the new one:
+
+1. Run `/felis migrate` in the game with the old account.
+2. Sign in to the old account in the panel, open **Account → Account migration**, and confirm the identity with **Confirm with passkey** or **Send a code to my email**.
+3. Enter the **Account ID** shown on the **Account** page of the new account and select **Issue code**. The transfer code is shown once and is valid for 10 minutes.
+4. Sign in to the new account, enter the transfer code under **Account migration**, and select **Redeem**.
+
+::: warning
+After the transfer, the old account is retired. Scheduled tasks of the transferred servers are turned off until the new account has reviewed and saved them again.
+:::
+
+If the quota of the new account is too small, the transfer is refused. Once the quota has been raised, the same code can be used again while it is valid; after that, issue a new one. The account of the platform Owner can only receive servers.

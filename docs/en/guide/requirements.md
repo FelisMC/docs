@@ -1,135 +1,206 @@
 ---
 title: Requirements
-description: Supported operating systems, hardware sizing, disk, network, DNS and time requirements of a Felis host.
+description: Host sizing, required ports, and the requirements for the system, disk, swap space, domain and clock.
 ---
 
 # Requirements {#requirements}
 
-This page is for operators planning a Felis host. It lists the supported operating systems, how much CPU, memory and disk to provide, the ports, network ranges and DNS records Felis uses, and the address and clock requirements. Installation itself is described in [Installation](/en/guide/deployment#install).
+Before installing Felis, prepare a host as follows:
 
-## Supported hosts {#supported-hosts}
+| Item | Minimum | Notes |
+| --- | --- | --- |
+| System | 64-bit Linux with systemd | Ubuntu 24.04 LTS is recommended; see [Supported systems](#supported-hosts) |
+| CPU | 2 cores | See [Sizing](#sizing) |
+| Memory | 4 GB | Below 3.5 GiB, game servers cannot be created |
+| Swap space | 2 GB | Hibernation needs more; see [Swap space](#swap) |
+| Disk | 40 GB | 60 GB or more with many worlds; see [Disk](#disk) |
+| Address | A static IPv4 address | See [Static address](#static-address) |
+| Inbound ports | 25565/tcp, 30443/tcp | See [Ports](#ports) |
 
-Felis installs on a single Linux host by default. Spreading game servers over several machines is optional and described in [Multi-node deployment](/en/guide/distributed#overview).
-
-The host needs:
-
-- a 64-bit x86 (`x86_64`) or ARM (`aarch64`) processor. 32-bit hosts are not supported;
-- systemd as the init system, with the memory cgroup controller k3s needs enabled;
-- root access;
-- `curl`, `tar` and `sha256sum`.
-
-The installer downloads and installs only k3s, Helm and the `felis` command, and every other component runs as a container in k3s, so the distribution's package manager does not matter. Ubuntu 24.04 LTS (x86_64) and CentOS Stream 9 (aarch64, with firewalld active and SELinux enforcing) are the reference platforms. On an SELinux host of the Red Hat or SUSE family, k3s's install script also installs k3s-selinux.
-
-PostgreSQL runs inside k3s as the `felis-postgres` Deployment, with its data on a persistent volume. A k3s server already installed on the host is reused, and Felis adds its namespaces to that cluster. To enable the memory cgroup controller on a Raspberry Pi, add `cgroup_memory=1 cgroup_enable=memory` to `/boot/firmware/cmdline.txt` and reboot.
+A domain is optional. Without one, use the IP address of the host to open the panel and join the game.
 
 ## Sizing {#sizing}
 
-### What the platform uses {#platform-usage}
+### Recommended sizes {#recommendations}
 
-Approximate memory use of an idle platform:
-
-| Component | Memory |
-| --- | --- |
-| k3s (API server, controllers, scheduler, kubelet) | about 370 MiB |
-| k3s's containerd and the pods' shims | about 170 MiB |
-| CoreDNS and the local-path volume provisioner | about 105 MiB |
-| Velocity, the game proxy (idle; grows with players) | about 175 MiB |
-| felis-api, felis-operator | about 85 MiB together |
-| Image registry | about 25 MiB |
-| PostgreSQL | about 40 MiB, plus page cache |
-| **Infrastructure total** | **about 1 GB** |
-
-The system servers come on top: the login space (Limbo, about 0.16 GB in use) and the optional lobby (Paper, about 0.7–0.85 GB in use when enabled). Installing with `--accept-eula` accepts the Minecraft EULA and starts the lobby; otherwise the lobby stays off and can be turned on or off at any time after installation under [Player entry policy](/en/guide/players#entry-policy). Every game server adds the memory its owner assigned to it: the pod's limit equals its request, and the Java heap is derived from it. Quotas cap the memory per user ([Quotas](/en/guide/administration#quotas)).
-
-### Recommendations {#recommendations}
-
-| Concurrent players | Game servers running | CPU | RAM | Game proxy heap |
+| Players online at the same time | Game servers running | CPU | Memory | Game proxy heap |
 | --- | --- | --- | --- | --- |
-| up to 20 | 1–2 small | 2 vCPU | 4 GB + 2 GB swap | 512M (default) |
-| up to 100 | 3–5 | 4 vCPU | 8–16 GB | 1G |
-| up to 300 | 5–10 | 8 vCPU | 16–32 GB | 2G |
-| over 300 | more | 8+ vCPU | 32 GB or more | 3G–4G |
+| Up to 20 | 1–2 small ones | 2 vCPU | 4 GB + 2 GB swap | 512M (default) |
+| Up to 100 | 3–5 | 4 vCPU | 8–16 GB | 1G |
+| Up to 300 | 5–10 | 8 vCPU | 16–32 GB | 2G |
+| Over 300 | More | 8 vCPU or more | 32 GB or more | 3G–4G |
 
-The player counts are planning figures: a Minecraft server's cost depends mostly on what its players do (view distance, redstone, mods). Size RAM as follows: about 1 GB for the infrastructure, about 0.2 GB for the login space (about 1 GB together with the lobby when enabled), plus the sum of the servers expected to run at the same time, then add a quarter for the page cache and PostgreSQL.
+These are estimates. Actual usage depends on view distance, redstone and mods. To calculate the memory needed, take about 1.2 GB for the platform itself (about 2 GB with the lobby enabled), add the memory of all servers that run at the same time, and add a quarter.
 
-Some cloud images set `vm.swappiness` to 0, which keeps the kernel from swapping until memory runs out, so the host stalls reclaiming its page cache. A host with swap enabled should keep the kernel default of 60.
+If one host is not enough, more machines can be added; see [Multi-node and high availability](/en/guide/distributed).
 
-### Small hosts {#small-hosts}
+### Hosts with little memory {#small-hosts}
 
-On a "2 GB" cloud host that reports about 1.6 GiB, the memory left after the idle platform is too little for a Paper server: starting one keeps the host paging, and the platform stops responding. A single-node installation whose host has less than 3.5 GiB of memory therefore runs only the platform: the panel and the API refuse new game servers (error code `host_too_small`), and existing servers are unaffected. Game servers need a host with at least 4 GB of memory (see [Recommendations](#recommendations)), or a worker node in a [multi-node deployment](/en/guide/distributed). The check uses the host's actual memory, so the host can create servers once it has more memory.
+On a host with less than 3.5 GiB of memory, the panel refuses to create game servers (error code `host_too_small`). Existing servers are not affected. A cloud server sold as "2 GB" can run the panel, but the remaining memory is not enough for a Paper server. After memory has been added to the host, servers can be created without reinstalling.
 
-### Game proxy memory {#proxy-heap}
+### Resources used by the platform {#platform-usage}
 
-The game proxy (Velocity) needs little memory per player. Its heap ceiling defaults to `512M`. Raise it when the proxy's log (`sudo k3s kubectl -n felis logs deploy/felis-velocity`) shows long garbage-collection pauses or `OutOfMemoryError`.
+| Component | Memory when idle |
+| --- | --- |
+| k3s (API server, controllers, scheduler, kubelet) | About 370 MiB |
+| containerd of k3s and Pod shims | About 170 MiB |
+| CoreDNS and the local-path storage provisioner | About 105 MiB |
+| Velocity, the game proxy (grows with players) | About 175 MiB |
+| felis-api and felis-operator | About 85 MiB together |
+| Image registry | About 25 MiB |
+| PostgreSQL | About 40 MiB, plus page cache |
+| **Total** | **About 1 GB** |
+| Login space (Limbo) | About 0.16 GB more |
+| Lobby (optional, off by default) | About 0.7–0.85 GB more |
 
-The Owner changes the ceiling under **Game proxy** on **Platform settings → Access and security**, written as `<n>M` or `<n>G` from 256M to 4G. The change is recorded in the audit log as `platform.host.host-settings`. A value set in the panel takes precedence over the Helm value `velocity.xmx` (see [Helm values](/en/reference/configuration#helm-values)) and is kept across upgrades and installer reruns.
-
-::: warning
-Changing the heap ceiling restarts the game proxy, which disconnects every player online. Make the change at a quiet hour.
-:::
-
-## Disk {#disk}
-
-Provide at least **40 GB** of disk, and 60 GB or more once worlds and custom images accumulate. The worlds, world archives, database, registry, uploads and container images are stored under `/var/lib/rancher/k3s` and share one filesystem; the requested volume sizes are not enforced. To keep this data off the system disk, put `/var/lib/rancher/k3s` on a disk of its own ([Move the data to its own disk](/en/operations/storage#move-data)).
-
-The space each part takes, and how to grow the disk later, are described in [Storage and disks](/en/operations/storage#disk-layout).
-
-## Network {#network}
+## Ports and firewall {#network}
 
 ### Ports {#ports}
 
-| Port | Protocol | Purpose | Reached from |
-| --- | --- | --- | --- |
-| 25565 | TCP | the game proxy; players connect here | players |
-| 30443 | TCP | the panel and API over HTTPS | panel users, or the reverse proxy in front of the panel; closed to the public when a Cloudflare Tunnel serves the panel |
-| 6443 | TCP | the Kubernetes API (k3s) | the host and its pods; worker nodes in a multi-node deployment |
-| 8472 | UDP | VXLAN traffic between k3s nodes | the other nodes in a multi-node deployment |
-| 6444, 10248–10259 | TCP | k3s's supervisor, kubelet, kube-proxy, controller manager and scheduler | the host itself |
+Allow the following ports from the internet, both in the security group of the cloud provider and in the firewall of the host:
 
-How the panel is reached (directly, through your own reverse proxy, or through Cloudflare Tunnel) is described in [Access methods](/en/operations/access#access-methods). Network requirements between nodes are described in [Isolation and network requirements](/en/guide/distributed#isolation).
+| How the panel is reached | Ports to allow |
+| --- | --- |
+| Direct access (default) | 25565/tcp, 30443/tcp |
+| Own reverse proxy | 25565/tcp, 80/tcp, 443/tcp |
+| Cloudflare Tunnel | 25565/tcp |
 
-### Firewall and network ranges {#firewall}
+Players connect to the game through 25565/tcp, and browsers open the panel through 30443/tcp. The access methods are compared in [Access methods](/en/operations/access#access-methods).
 
-On a host with firewalld active, the installer adds rules that open the panel port 30443/tcp and the game port 25565/tcp, and puts k3s's pod and service ranges in the trusted zone. 6443/tcp and 8472/udp stay closed to the public; before adding a remote worker node, open them with `sudo felis node allow-peer <worker address>`. Without firewalld, the installer prints a warning, and the same traffic must be admitted in the firewall by hand; any other firewall in front of the host must admit it too.
+If you add [extra ports](/en/guide/server-settings#extra-ports) to a server, for example for voice chat, also allow the external ports shown in the panel. They are between 30000 and 32767.
 
-k3s uses `10.42.0.0/16` for pods and `10.43.0.0/16` for services. The host's address and the networks it routes to must lie outside these ranges; a Docker network inside them is the usual conflict. A wider route that covers them, such as a `10.0.0.0/8` VPN, makes addresses in those ranges unreachable from the host.
+The following ports must not be open to the internet:
+
+| Port | Purpose | Allowed from |
+| --- | --- | --- |
+| 6443/tcp | Kubernetes API (k3s) | The host itself; other nodes in a multi-node deployment |
+| 8472/udp | Network traffic between k3s nodes | Other nodes in a multi-node deployment |
+| 2379–2380/tcp, 10250/tcp | etcd and kubelet | The host itself; other controllers in a deployment with controller high availability |
+| 6444/tcp, 10248–10249/tcp, 10256–10259/tcp | Internal components of k3s | The host itself only |
+
+### Host firewall {#firewall}
+
+- **firewalld** (CentOS, Fedora and others): the installer allows 25565/tcp and 30443/tcp and trusts the internal networks of k3s. No manual steps are needed.
+- **ufw** (Ubuntu, Debian): the installer does not change ufw. If ufw is enabled, run:
+
+  ```bash
+  sudo ufw allow 25565/tcp
+  sudo ufw allow 30443/tcp
+  sudo ufw allow from 10.42.0.0/16
+  sudo ufw allow from 10.43.0.0/16
+  ```
+
+- **No firewall enabled**: nothing to do. The ports 6443/tcp and 8472/udp mentioned by the installer matter only for multi-node deployments.
+
+Before a worker node joins, 6443/tcp and 8472/udp must be allowed between the controller and that node. For the commands for ufw and firewalld, see [Adding worker nodes](/en/guide/distributed#add-workers).
+
+k3s uses the internal networks `10.42.0.0/16` and `10.43.0.0/16`. The address of the host, Docker networks and VPN routes must not overlap with them. Otherwise the host cannot reach the components of the platform.
+
+### Public address {#public-address}
+
+The network interface of a cloud server usually has only a private address, and the cloud provider forwards the public IP address to it. The setup link printed by the installer uses the address of the interface, so on a cloud server it must be replaced with the public IP address; see [Opening the setup link](/en/guide/deployment#setup-link).
+
+For a host in a home or office network, forward 25565/tcp and 30443/tcp to the host in the router, and make sure that the internet connection has a public IPv4 address.
+
+### Static address {#static-address}
+
+Before installing, give the host a static address or a DHCP reservation. k3s and the network isolation rules use the address the host had at installation. After the address has changed, the install command must be run again; see [The address of the host has changed](/en/operations/troubleshooting#host-address-changed). Changing the hostname after installation does not affect Felis.
 
 ### Outbound access {#outbound}
 
-The host needs outbound HTTPS, directly or through `https_proxy`, to the download sources of the installation, listed under [Offline environments](/en/guide/deployment#offline-install). After installation, these tasks still need the internet:
+The host must be able to reach the download sources over HTTPS. The addresses and the use of a proxy are described in [Offline environments](/en/guide/deployment#offline-install). After installation, internet access is still needed to create servers, copy Java runtimes and check for updates. Time synchronisation needs outbound UDP 123.
 
-| Task | What it reaches |
+## Disk {#disk}
+
+Provide at least 40 GB. Worlds, backups, the database and container images are all stored under `/var/lib/rancher/k3s` on the same file system.
+
+- Provide 60 GB or more for many worlds, long backup retention or custom images.
+- To keep the data apart from the system disk, mount a separate disk at `/var/lib/rancher/k3s` before installing, or [move the data](/en/operations/storage#move-data) later.
+
+For the space used by each part and ways to add space, see [Storage and disks](/en/operations/storage#disk-layout).
+
+## Swap space {#swap}
+
+The installer does not create swap space, so it must be added manually. Swap space has two purposes: it keeps the host responsive when memory is short, and it holds the memory of hibernated servers (hibernation is the default [idle action](/en/guide/server-power#idle)). If there is not enough swap space, idle servers are stopped instead.
+
+The size must be at least the total memory of the servers that may be hibernated at the same time, and no less than 2 GB:
+
+| Host | Servers that hibernate | Recommended size |
+| --- | --- | --- |
+| 4 GB of memory | One server with 2 GB | 4 GB |
+| 8 GB of memory | Two servers with 3 GB each | 8 GB |
+| Any | Hibernation is not used | 2 GB |
+
+Check the existing swap space first:
+
+```bash
+swapon --show
+```
+
+If nothing is printed, run the following commands to create a swap file of 4 GB and enable it at every boot. For another size, change `4G` in the first line:
+
+```bash
+sudo fallocate -l 4G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+Some cloud providers set `vm.swappiness` to 0 in their system images, which prevents swap from being used. Check it with `sysctl vm.swappiness`. If the value is 0, restore the default of the kernel:
+
+```bash
+echo 'vm.swappiness = 60' | sudo tee /etc/sysctl.d/90-swappiness.conf
+sudo sysctl --system
+```
+
+## Domain (optional) {#dns}
+
+To use your own domain, add the following DNS records. All of them point to the public IP address of the host:
+
+| Record | Purpose |
 | --- | --- |
-| Build tool sync (`felis-build-tools`) | The Java runtimes servers need and the vulnerability scan database |
-| Version check (`felis-update-check`) | Felis release information on GitHub |
-| Creating or updating a server | The download source of the server software and the chosen version |
+| `<root domain>` | Game address |
+| `*.<root domain>` | Address of each server, for example `survival.example.com` |
+| `console.<root domain>` | Panel |
+| `op.console.<root domain>` | Admin console. The wildcard does not cover this level, so this record must be added separately. |
 
-Allow outbound UDP 123 for time synchronization ([Time synchronization](#time-sync)).
+The domain is set in the setup wizard or later in the panel; see [Setting or changing the root domain](/en/operations/access#change-domain). If the panel is served through Cloudflare Tunnel, only `<root domain>` and `*.<root domain>` point to the host, and the Cloudflare proxy must be turned off for them (DNS only).
 
-## DNS {#dns}
+## Time synchronisation {#time-sync}
 
-Felis serves everything under one root domain, set in the **Access method** step of the setup wizard and changeable later in the panel ([Changing the root domain](/en/operations/access#change-domain)). Without a root domain, the panel and the game are reached at the host's address.
+Sign-in codes, sessions and certificates depend on accurate time. Run `timedatectl`, which should show `System clock synchronized: yes`. If it does not, turn on the time synchronisation of the system:
 
-| Name | Used for |
-| --- | --- |
-| `<name>.<root>` | each game server, as players address it |
-| `console.<root>` | the panel |
-| `op.console.<root>` | the admin console |
+```bash
+sudo timedatectl set-ntp true
+```
 
-With a domain of your own, create records that lead to the host for `<root>`, `*.<root>`, `console.<root>` and `op.console.<root>`. The wildcard does not cover `op.console.<root>`, a third-level name, so give it its own record. When a Cloudflare Tunnel serves the panel, only `<root>` and `*.<root>` need to point at the host. How players join is described in [Player access](/en/guide/players#joining).
+If the firewall restricts outbound traffic, allow UDP 123.
 
-## Static address {#static-address}
+## Supported systems {#supported-hosts}
 
-An installation is bound to the host's address: the k3s node uses the address it was installed with, and the installer writes every address of the host and of each node into the game servers' egress deny list, so game servers cannot reach the host. Give the host a static address or a DHCP reservation before installing. After the host's address changes, run the install command again so the deny list includes the new address. The installer pins the k3s node name to the hostname at installation (`/etc/rancher/k3s/config.yaml.d/05-node-name.yaml`), so a later hostname change does not affect the node. When the hostname changed before the node name was pinned and k3s registered a node under the new name, run the install command again: an installation with a single controller returns to its original node name and removes the node registered under the new name. The installer goes by the node name k3s actually runs as, so this holds even if the hostname has since changed back.
+The host must have:
 
-## Public address {#public-address}
+- a 64-bit x86 (`x86_64`) or ARM (`aarch64`) processor;
+- systemd as its init system, with the memory cgroup controller enabled;
+- root access;
+- `curl`, `tar` and `sha256sum`.
 
-Players and browsers reach the host at its public IPv4 address. On a cloud host, the host's own address is usually private (in `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` or `100.64.0.0/10`), and the provider forwards a public address to it; a host on a home or office network is reached through port forwarding on its router. Forward the game port 25565 and the panel port 30443 in the provider's security group or the router, and use the public address in the DNS records.
+Ubuntu 24.04 LTS (x86_64) and CentOS Stream 9 (aarch64, with firewalld and SELinux enabled) are the reference platforms. The installer does not check the version of the distribution, and other recent distributions usually work as well. On hosts of the Red Hat or SUSE family with SELinux enabled, the k3s install script also installs k3s-selinux.
 
-## Time synchronization {#time-sync}
+On a Raspberry Pi, add `cgroup_memory=1 cgroup_enable=memory` to `/boot/firmware/cmdline.txt` and restart it.
 
-The host's clock must be kept by NTP. Sign-in codes and sessions expire by it, and certificate checks fail on a clock far off.
+If k3s, Helm, Docker or similar software is already installed, see [Hosts with existing software](/en/guide/deployment#existing-software).
 
-- Enable the distribution's time synchronization service, for example with `timedatectl set-ntp true` or chrony.
-- Allow outbound UDP 123; a firewall that drops it keeps the clock unsynchronized.
-- Check the state with `timedatectl` (expect `System clock synchronized: yes` and `NTP service: active`).
+## Game proxy memory {#proxy-heap}
+
+The heap of the game proxy (Velocity) is limited to 512M by default. Raise the limit for a large number of players, or if `OutOfMemoryError` appears in the proxy log (`sudo k3s kubectl -n felis logs deploy/felis-velocity`):
+
+1. Open **Platform settings → Access and security** and find **Game proxy**.
+2. Enter the **Heap ceiling** as `<n>M` or `<n>G`, from 256M to 4G, and select **Apply**.
+
+::: warning Caution
+Changing the limit restarts the game proxy and disconnects all online players.
+:::
+
+The setting in the panel takes precedence over the Helm value `velocity.xmx` and is kept after upgrades.

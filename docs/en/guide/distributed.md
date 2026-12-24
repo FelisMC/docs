@@ -1,139 +1,180 @@
 ---
-title: Multi-node deployment
-description: Adding worker nodes to a Felis cluster, with stopped-server migration and failover.
+title: Multi-node and high availability
+description: Add a second machine for game servers, move servers between machines, handle lost nodes, and install several controllers.
 ---
 
-# Multi-node deployment {#distributed}
+# Multi-node and high availability {#distributed}
 
-This page describes how to extend a single-node Felis into a multi-node deployment of a controller node and worker nodes, and how to use stopped-server migration and failover. It is for operators familiar with Linux, k3s and network configuration.
+By default, Felis is installed on one host. When the resources of a single host are not enough, other Linux machines can be added to run game servers. When the service must continue after a controller stops, several controllers can be installed. The following sections require familiarity with Linux and network configuration.
 
 ::: warning Experimental
-Multi-node deployment, failover and controller high availability are experimental and have not completed multi-machine acceptance. Before enabling them, complete the [acceptance checks](#acceptance) in an isolated test environment and take a database backup.
+Multi-node deployment, failover and controller high availability are experimental. Before enabling them, complete the [acceptance checks](#acceptance) in a test environment and back up all data.
 :::
 
 ## Overview {#overview}
 
-A multi-node deployment is directed by one controller node, and game servers run on the controller and on approved worker nodes:
+The host on which Felis is installed is called the **controller**. Machines added later are called **worker nodes** (**Worker** in the panel). Players always connect to the controller, and servers can run on any machine.
 
-- A stopped server can be migrated to another node; see [Stopped-server migration](#migrate-server).
-- When a worker is lost, its worlds can be restored on other nodes from their newest intact backups, started by the Owner or automatically; see [Failover](#failover).
-
-With a single controller, the controller is a single point of failure for the control plane and the public entry: when it is lost, the whole control plane is unavailable. To remove this single point of failure, install three or more controllers from scratch with [controller high availability](#controller-ha).
+- The world of a server is stored on the disk of the machine that the server runs on. It does not move automatically.
+- If a worker node is lost, the servers on it stop. Other servers are not affected.
+- With a single controller, the whole platform is unavailable while the controller is down.
 
 ### Architecture {#architecture}
 
 | Role | Components |
 | --- | --- |
-| Controller | The k3s server and the Felis control plane: the API, the operator, PostgreSQL, the image registry, the archive service, the game proxy, the login space and the lobby. |
-| Worker | The k3s agent and containerd, and the game Pods and maintenance jobs the control plane creates. |
+| Controller | Panel, database, image registry, archive service, game proxy, login space and lobby; can also run game servers |
+| Worker node | Game servers and their backup and file jobs |
 
-Each server's world is kept on the local storage of its node. Admins choose the execution node when creating a server; ordinary server owners cannot choose nodes or volumes. A lost node refuses new tasks, the operator withdraws the backends and readiness of the servers on it, and the game proxy sends players to a fallback target as usual; worlds move to another node only when the Owner starts a failover or automatic failover is on. See [Architecture](/en/reference/architecture#multi-node) for the component layout.
+For the layout of the components, see [Architecture](/en/reference/architecture#multi-node).
 
-## Requirements {#requirements}
+## Managing nodes {#node-operations}
 
-- Every node uses the same CPU architecture and k3s version as the controller, and the hosts are trusted and maintained by the administrators.
-- Every node uses a fixed address; see [Fixed address](/en/guide/requirements#static-address).
-- Workers can reach 6443/tcp on the controller, and the k3s VXLAN traffic on 8472/udp is allowed between the nodes. Both are open to known nodes only.
-- A new host to join has no k3s installed yet.
+The Owner manages nodes under **Platform settings → Distributed**:
 
-## Node operations {#node-operations}
+- **Execution nodes** shows the state of each node and the servers on it, with **Approve** and **Fail over**.
+- **Failover** sets automatic failover and world replicas; see [Automatic failover](#automatic-failover).
 
-The Owner manages a multi-node deployment under **Platform settings → Distributed**:
-
-| Card | Purpose |
-| --- | --- |
-| Execution nodes | Shows each node's role, online, approval, fencing and version state, offers **Approve**, and offers **Fail over** for lost nodes. |
-| Failover | Sets automatic failover and the world replica interval; see [Automatic failover](#automatic-failover). |
-
-A server's execution node is chosen when the server is created; a stopped server is migrated from its console page.
+When admins create a server, they choose the node under **Execution node**. For servers created by regular users, the platform chooses the node.
 
 ## Adding worker nodes {#add-workers}
 
-1. On the controller, allow the worker's address to reach 6443/tcp and 8472/udp:
+### Preparation {#requirements}
 
-   ```bash
+- The worker node runs 64-bit Linux, has the same CPU architecture as the controller, and has no k3s installed.
+- The controller and the worker node both have static addresses; see [Static address](/en/guide/requirements#static-address).
+- The k3s version must be the same as on the controller. The commands below take care of this.
+
+::: warning Adding a node runs the install command again
+Step 6 runs the install command again on the controller. If there is a new version, this also upgrades Felis and disconnects all players. Choose a quiet time, or keep the current version as described in that step.
+:::
+
+### Steps {#add-worker-steps}
+
+1. **Open the ports.** Open them only to the other machine, never to the internet:
+
+   | Location | Port | Allowed from |
+   | --- | --- | --- |
+   | Controller | 6443/tcp, 8472/udp | Worker node |
+   | Worker node | 8472/udp | Controller |
+
+   ::: code-group
+
+   ```bash [ufw]
+   # On the controller
+   sudo ufw allow from <worker address> to any port 6443 proto tcp
+   sudo ufw allow from <worker address> to any port 8472 proto udp
+   # On the worker node
+   sudo ufw allow from <controller address> to any port 8472 proto udp
+   sudo ufw allow from 10.42.0.0/16
+   sudo ufw allow from 10.43.0.0/16
+   ```
+
+   ```bash [firewalld]
+   # On the controller; step 4 configures the worker node automatically
    sudo felis node allow-peer <worker address>
    ```
 
-2. On the controller, create a join token. The token is single-use and valid for 10 minutes by default (at most 1 hour); it is revoked once the first new node is ready or when it expires. With `--out`, the token is written to a file readable by root only:
+   :::
+
+   If no host firewall is enabled, open them in the security group of the cloud provider.
+
+2. **Create a join token.** Run this on the controller. The token can be used once and is valid for 10 minutes; `--ttl` extends this to up to 1 hour:
 
    ```bash
-   sudo felis node token --ttl 10m --out /root/worker.token
+   sudo felis node token --ttl 30m --out /root/worker.token
    ```
 
-   On a release installation, the command also prints the worker install command with a checksum, matching the controller's version.
+   Copy `/root/worker.token` to the worker node with SCP.
 
-3. Copy the token file to the worker over trusted SSH or SCP, then install the software on the worker. The installer installs only the k3s agent and the `felis` command, and does not start the k3s agent:
+3. **Install the worker node.** Run this on the worker node:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker
    ```
 
-4. Join the cluster on the worker. The token must come from a file or standard input; a token on the command line would appear in the process list, so it is refused:
+   If the controller runs a release, use the install command printed in step 2 instead, so that the versions match.
+
+4. **Join the cluster.** Run this on the worker node:
 
    ```bash
    sudo felis node join --server https://<controller address>:6443 --token-file /root/worker.token
    ```
 
-   The command writes the k3s agent configuration, opens 8472/udp to the controller in the worker's firewall, starts the k3s agent, and sets the in-cluster image registry as the node's mirror. `--name` sets the node name.
+   Add `--name` to set the name of the node. Afterwards, delete `/root/worker.token` on the controller and on the worker node. While the file exists, a new token cannot be written to the same path.
 
-5. On the controller, run the [install command](/en/guide/deployment#install) again. Once the installer finds a joined worker, it turns on multi-node mode and lets every node pull server images from the in-cluster image registry. Servers created before multi-node mode keep running on the node that holds their world.
+5. **Check that the node has joined.** Run `sudo felis node list` on the controller. The new node should be in the list.
 
-6. Approve the node under **Execution nodes** in the panel; see [Node approval](#node-approval).
+6. **Enable multi-node mode.** Run the install command again on the controller. If the controller runs a development snapshot:
 
-To list the nodes and join tokens on the controller, or revoke an unused token:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
+   ```
+
+   If the controller runs a release, an upgrade can be avoided by using the current version. Look it up with `sudo felis version`, then run:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/vX.Y.Z/deploy/install.sh | sudo bash -s -- --version vX.Y.Z
+   ```
+
+   Repeat this step after adding any node. It also prevents game servers from reaching the address of the new node.
+
+7. **Approve the node.** Open **Platform settings → Distributed** and select **Approve** for the node under **Execution nodes**.
+
+Existing servers keep running on their machine. To move them, [migrate](#migrate-server) them.
+
+### If approval is refused {#node-approval}
+
+A node does not run game servers until it is approved. On approval, the platform checks that the node is online and that its CPU architecture and k3s version match those of the controller.
+
+| Message | What to do |
+| --- | --- |
+| `candidate node … kubelet version … does not match controller …` | The k3s versions differ. Run the install command again on the machine with the older version, starting with the controller |
+| `candidate node … architecture … does not match controller …` | The CPU architectures differ. Use a machine with the same architecture as the controller |
+| The node is lost | Check 8472/udp and 6443/tcp, and run `sudo journalctl -u k3s-agent -n 100` on the worker node |
+
+### Tokens and firewall rules {#node-tokens}
 
 ```bash
-sudo felis node list
-sudo felis node token list
-sudo felis node token revoke <token ID>
-sudo felis node revoke-peer <worker address>
+sudo felis node token list                # List join tokens
+sudo felis node token revoke <token ID>   # Revoke an unused token
+sudo felis node revoke-peer <worker address>  # Remove the firewalld rule
 ```
 
-### Node approval {#node-approval}
+To remove a worker node, see [Uninstalling a worker node](/en/operations/uninstall#uninstall-worker).
 
-A newly joined worker carries the quarantine taint `felis.lolicon.best/unapproved` and runs no game servers. Approval checks that the node is ready, is not a controller, and has the same architecture and k3s version as the controller; once the checks pass, the node gets the worker role and approval labels and the quarantine taint is removed. If any check fails, the node stays quarantined. Nodes cordoned by hand are never uncordoned automatically.
+## Migrating a server {#migrate-server}
 
-Once a node is approved, Admins can choose it under **Execution node** when creating a server. See [Creating a server](/en/guide/servers#create-server).
+To move a server and its world to another node:
 
-## Stopped-server migration {#migrate-server}
+1. As an admin, stop the server and wait until its status is **Stopped**.
+2. In the **Servers** list, select **Migrate world** to the right of the server, choose the target node, and select **Start migration**.
+3. Wait for **Migration complete; start manually after inspection**. Closing the page does not affect the migration.
+4. Start the server and check the world.
 
-A stopped-server migration moves a stopped server's world to another node:
+The address and owner of the server stay the same. The world on the original node is kept until an admin removes it manually.
 
-1. Stop the server in the panel and wait until it is stopped and its game process has exited.
-2. On the server's console page, open **Migrate world** and choose a target node that is online, approved and not fenced; the controller can be a target too.
-3. Select **Start migration**.
+If a migration fails, the server stays stopped and the original world is unchanged:
 
-The migration passes through these stages: archiving the source world, restoring and verifying the target world, switching the active volume, and migration complete. The restore task verifies the download's SHA-256 and reads back every restored file; only after everything succeeds does Felis switch the node and the active volume in a single update. The server's Service, ClusterIP, domain and ownership stay the same. Progress is stored with the server, so it remains visible after a page refresh or a control-plane restart.
-
-After a successful migration, the server stays stopped. Inspect the target world, then start the server by hand. The source volume is kept and is never removed by world cleanup; an Admin removes it once it is no longer needed.
-
-If a migration fails, the server stays stopped, and the failed stage and its reason are recorded. Do not delete migration annotations or locks by hand; resolve the cause (a lost source node, insufficient disk space on the target, transfer or verification errors) and retry. A repeated request for the same target returns the existing operation; other migrations are refused. A completed switch never rolls back to the source world on its own.
-
-If the target node is permanently unavailable, select **Abandon migration** in the migration dialog. Abandoning applies only to a failed operation that has not switched yet: the server stays on its source node and becomes usable again, the unfinished copy on the target node is deleted, and the pre-migration safety backup is kept as a restore point. The target node does not need to be online.
-
-For the corresponding Admin API, see [API reference](/en/reference/api#endpoints).
+- After solving the cause, usually a full disk or a lost target node, select **Retry**.
+- If the target node cannot be recovered, select **Abandon migration**. The server stays on its original node and can be used again.
 
 ## Failover {#failover}
 
-When a node is lost, the game servers on it cannot run. A failover restores those worlds on another online node from each server's newest intact backup, at the cost of every change made after that backup. Failover applies to worker nodes.
+When a worker node is lost, its servers can be restored on another node from the latest backup of each server. Progress made after that backup is lost. How much depends on the interval of the [world replicas](#world-replicas).
 
 ### Manual failover {#manual-failover}
 
-1. In the **Execution nodes** list, find the lost node; the list shows how long it has been lost. Select **Fail over**.
-2. The dialog lists the user servers on the node: the time and size of the backup each will be restored from, and whether it starts or stays stopped after the failover (following its desired state before the failover). Servers without an intact backup stay on the lost node.
-3. Under **Restore on**, choose the target node: an online, schedulable, approved worker, or the controller.
-4. Type the node name to confirm, then select **Start failover**.
+1. Open **Platform settings → Distributed**, find the lost node under **Execution nodes**, and select **Fail over**.
+2. Check the listed servers and the times of their backups. Servers without an intact backup stay on the original node.
+3. Choose the target node under **Restore on**.
+4. Enter the name of the node and select **Start failover**.
 
-Once started, each server records a failover operation, holds its world lock, and has its desired state set to stopped. felis-api then fences the lost node: it marks it unschedulable, withdraws its approval label, and adds the Kubernetes `node.kubernetes.io/out-of-service=nodeshutdown:NoExecute` taint, so that Kubernetes releases the node's Pods and volumes without waiting for its kubelet; Pods still recorded on the node are then deleted directly. If fencing does not complete, felis-api retries it in the background every two minutes, and no world is restored until fencing completes.
-
-Each server then passes through these stages: waiting for the node to be fenced, restoring and verifying the backup on the target, switching to the target, and restored on the target. After the switch, the original desired state is restored. The original world volume remains on the lost node's disk.
-
-When a node object has been deleted from the cluster while servers remain on it, the **Execution nodes** list keeps showing the node, marked **Removed from cluster**. A failover from that node follows the same procedure; the entry disappears once all of its servers have been failed over.
+The platform first isolates the lost node, then restores the servers one by one. Servers that were running before are started again. If the node has already been deleted from the cluster, the list shows **Removed from cluster**; the steps are the same.
 
 ### Automatic failover {#automatic-failover}
 
-The **Failover** card stores these settings:
+Under **Platform settings → Distributed → Failover**, set:
 
 | Setting | Values | Default |
 | --- | --- | --- |
@@ -141,81 +182,97 @@ The **Failover** card stores these settings:
 | Minutes offline before an automatic failover | 10–1440 | 15 |
 | World replica interval (minutes) | 0 (off) or 15–1440 | 60 |
 
-With automatic failover on, felis-api checks every 30 seconds. The lost time counts from the later of the loss recorded in the node's status and the moment felis-api first observed the loss, so the count restarts when felis-api restarts, and a step in the host clock cannot shorten the wait. A node deleted from the cluster while servers remain on it also counts as lost. It fails a node's worlds over only when exactly one node is lost, that node is not fenced yet, the controller is online, and the node has been lost for longer than the set time. The target is the least-loaded online node: fewest user servers first, and on a tie, the controller. Several nodes lost at once more likely means a network fault on the controller itself, so the system then waits for the Owner. Servers whose automatic failover fails stay stopped and are left to the Owner; the system does not retry automatically.
+When it is on, the platform fails over automatically if both conditions are met:
 
-A shorter wait fails over sooner, and a brief network outage is more likely to set it off.
+- Exactly one node is lost, and has been lost for longer than the time set.
+- The controller is online.
+
+Servers are restored on the online node with the fewest user servers. If several nodes are lost at the same time, the cause is usually the network of the controller, and the platform waits for the Owner. Servers whose automatic failover fails stay stopped and are not tried again automatically.
+
+If the time is set too short, a brief network interruption also triggers a failover.
 
 ### World replicas {#world-replicas}
 
-World replicas reduce the progress a failover loses. Servers running on worker nodes take a live backup at the set interval, listed as **Failover replica** among the backups:
+At the interval set, the platform backs up servers that run on worker nodes, for use in a failover. With controller high availability, this includes servers that run on controllers. The backup list marks them as **Failover replica**.
 
-- Replicas use the same live procedure as manual backups, pausing saves while the world is copied, so the server's console (RCON) must be available.
-- At most one replica runs at a time, and replicas wait while other backup or restore jobs run.
-- Each server keeps only its newest 2 replicas, for 48 hours. Replicas are counted separately from manual backups and scheduled restore points, so neither displaces the other.
+- Each server keeps the latest 2, for up to 48 hours. They do not count towards the number of other backups.
+- The server keeps running while a replica is created; saving pauses briefly. RCON must be enabled on the server.
 
 ### When a lost node comes back {#fenced-nodes}
 
-A lost node that comes back online stays fenced: its Pods have been deleted and it hosts no worlds. **Approve** the node again under **Execution nodes**; the fence is lifted once it passes the checks.
+A node that comes back stays isolated and does not run servers. How to use it again depends on the node:
 
-Servers moved away by the failover stay on their new nodes. Old world volumes are not cleaned up automatically.
+- **Worker node**: under **Node operations**, set **Operation** to **Approve existing worker**, enter the node name and select **Execute operation**.
+- **Controller**: under **Execution nodes**, select **Return to service** for the controller.
+
+Servers that were failed over stay on their new node, and their original worlds are not removed automatically.
 
 ## Controller high availability {#controller-ha}
 
-With controller high availability, three or more controllers share the control plane, and when one controller is lost the control plane keeps running on the others:
+Three or more controllers run the platform together. If any one of them is lost, the panel, the database and the player entry keep running on the others:
 
-- k3s uses embedded etcd, which replicates the cluster state among the controllers. etcd needs a majority of the controllers online, so three controllers tolerate the loss of one.
-- The control plane's volumes (the database, the image registry, backups, uploads, the download cache and world archives) and the worlds of the login space and the lobby are Longhorn volumes, each with one replica on each of three controllers.
-- 30 seconds after a controller is lost, the control-plane Pods on it start again on other controllers and mount the volumes' replicas. The database and the components that mount its volumes always run on the same controller, because a replicated volume is attached to one node at a time.
-- Every controller runs the game proxy and opens game port 25565; with Cloudflare Tunnel access, two connectors run. Administrators decide which controllers the player domain resolves to, for example with several A records or an external load balancer.
-- The worlds of servers on worker nodes stay on the local storage of their nodes and move by [failover](#failover).
+- More than half of the controllers must be online for the platform to run. Three controllers tolerate the loss of one.
+- The data of the database, backups, image registry, login space and lobby is stored on three controllers, one copy each.
+- About 30 seconds after a controller is lost, its components are started on another controller.
+- Every controller opens the game port 25565. Which controllers the domain points to is up to the administrator, for example with several A records or an external load balancer.
+- The worlds of user servers are still stored only on the machine they run on, and are recovered through [failover](#failover).
 
-Controller high availability can only be turned on in a fresh installation. An existing single-controller installation cannot be converted in place: configure [off-site copies](/en/operations/backup#offsite), install new controllers as this section describes, and [rebuild from the off-site copy](/en/operations/backup#rebuild). The installer refuses `--ha` on an existing installation.
+::: warning Only for new installations
+An existing platform cannot be converted directly. Set up an [off-site copy](/en/operations/offsite#offsite-configure) first, install new controllers as described in this section, and then [rebuild from the off-site copy](/en/operations/offsite#rebuild).
+:::
 
 ### Requirements {#controller-ha-requirements}
 
-- At least three controllers with the same CPU architecture, fixed addresses and low network latency between them.
-- 6443/tcp (k3s API), 2379-2380/tcp (etcd), 10250/tcp (kubelet) and 8472/udp (VXLAN) are open between the controllers, and to the other controllers only.
-- Each controller's disk holds one replica of every control-plane volume. At the default sizes they total about 90 GiB, and Longhorn reserves another 30% of the disk.
-- The installer installs the iSCSI initiator (open-iscsi or iscsi-initiator-utils) and Longhorn on each controller. Longhorn's components run on the controllers only, and Longhorn is not the default storage class, so volumes on worker nodes keep using k3s local-path.
+- At least three controllers with the same CPU architecture, static addresses and low network latency between them.
+- The following ports are open only to the other controllers: 6443/tcp, 2379–2380/tcp, 10250/tcp and 8472/udp.
+- The disk of each controller can hold a full copy of the platform data, about 90 GiB in total by default, with 30% of the disk kept free in addition.
+
+The installer installs Longhorn and the iSCSI components needed to replicate the data.
 
 ### Installing the controllers {#controller-ha-install}
 
-1. On the first controller, run the install command with `--ha`:
+1. **Install the first controller.** Run the install command with `--ha`:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --ha
+   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev --ha
    ```
 
-   The installer starts k3s on embedded etcd, installs Longhorn, and deploys Felis in multi-node mode with its volumes on the Longhorn storage class `felis-replicated`. Then complete the [setup wizard](/en/guide/deployment#setup-wizard).
+   Then create the Owner as described in [Completing the setup](/en/guide/deployment#setup-wizard).
 
-2. Over trusted SSH or SCP, copy the k3s server token `/var/lib/rancher/k3s/server/token` from the first controller to a file readable by root only on the new controller, for example `/root/server.token`. Unlike a worker join token, the server token grants full control of the cluster and does not expire.
+2. **Copy the server token.** With SCP, copy `/var/lib/rancher/k3s/server/token` from the first controller to the new controller and save it as `/root/server.token`.
 
-3. With firewalld active, allow the new controller's address on each existing controller:
+   ::: danger Keep this token safe
+   The server token gives control over the whole cluster and never expires. Transfer it only over SSH or SCP, and make sure that only root can read the file.
+   :::
+
+3. **Open the ports.** With firewalld enabled, run this on every existing controller:
 
    ```bash
    sudo felis node allow-controller <new controller address>
    ```
 
-4. Run the install command on the new controller. Add one `--peer` for each existing controller, which the installer allows in the new controller's firewalld; leave them out without firewalld:
+   With another firewall, open the ports listed in the [requirements](#controller-ha-requirements) manually.
+
+4. **Add the new controller.** Run this on the new controller. With firewalld enabled, add one `--peer` for each existing controller; otherwise it can be left out:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- \
-     --join-controller --server https://<existing controller address>:6443 --token-file /root/server.token \
+     --dev --join-controller --server https://<existing controller address>:6443 --token-file /root/server.token \
      --peer <existing controller address>
    ```
 
-   The new controller registers with the quarantine taint. Once it has joined, the installer gives it the controller and Longhorn disk labels, lifts the quarantine, and allows the addresses of the other nodes in firewalld. The token is kept in `/etc/rancher/k3s/felis-server-token`, so `/root/server.token` can be deleted afterwards.
+   Delete `/root/server.token` afterwards.
 
-5. Repeat steps 2 to 4 until the cluster has at least three controllers.
+5. Repeat steps 2 to 4 until there are at least three controllers.
 
-From then on, running the install command without options on any controller upgrades it; the installer finds embedded etcd and keeps the high-availability settings.
+To upgrade, run the [install command](/en/operations/upgrade#update) on each controller in turn, without `--ha`. The command upgrades k3s only on the host it runs on. Wait until it has finished before continuing with the next controller.
 
-### Adding workers to a highly available cluster {#controller-ha-workers}
+### Adding worker nodes to several controllers {#controller-ha-workers}
 
-The steps are those of [Adding worker nodes](#add-workers), with two differences:
+The steps are the same as in [Adding worker nodes](#add-workers), with these differences:
 
-- Run `sudo felis node allow-peer <worker address>` on every controller.
-- With firewalld active, add one `--peer` for each controller when installing the worker software, so the worker opens 8472/udp to every controller:
+- Allow the address of the worker node on every controller.
+- If firewalld is enabled on the worker node, add one `--peer` for each controller when installing:
 
   ```bash
   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- \
@@ -224,37 +281,36 @@ The steps are those of [Adding worker nodes](#add-workers), with two differences
 
 ### Removing a controller {#controller-ha-remove}
 
-To remove a controller permanently, stop k3s on it, or run the uninstall script on it with `--remove-k3s`, which removes k3s from that host and leaves Felis running on the other controllers (see [High-availability clusters](/en/operations/uninstall#uninstall-ha)). Then delete its node object on any other controller, which makes k3s remove it from etcd, and revoke its access on each remaining controller:
+1. Stop k3s on the controller to be removed, or [uninstall k3s](/en/operations/uninstall#uninstall-ha).
+2. On any other controller, delete the node:
 
-```bash
-sudo k3s kubectl delete node <node name>
-sudo felis node revoke-controller <address of that controller>
-```
+   ```bash
+   sudo k3s kubectl delete node <node name>
+   ```
 
-Keep at least three controllers in the cluster after the removal.
+3. With firewalld enabled, remove the rules on every remaining controller:
 
-## Isolation and network requirements {#isolation}
+   ```bash
+   sudo felis node revoke-controller <address of the removed controller>
+   ```
 
-Game processes run as non-root, with privilege escalation forbidden, all capabilities dropped, no service account token and no host namespaces. A maintenance job mounts a single world volume: transfer jobs can reach only the archive service and DNS, and file and export jobs additionally only the API's transfer endpoint. The archive service has no database configuration and no Kubernetes identity; the control plane records success only after the complete archive has been written atomically.
+At least three controllers should remain.
 
-Network configuration requirements:
+## Network and isolation {#isolation}
 
-- The installer writes every address of the controller and of each node into the game servers' egress deny list. After adding a node, run the install command again on the controller so the deny list includes the new node's addresses.
-- 6443/tcp and 8472/udp are open to known nodes only; maintain them with `felis node allow-peer` and `felis node revoke-peer`. With controller high availability, 2379-2380/tcp and 10250/tcp are open to the other controllers only; maintain them with `felis node allow-controller` and `felis node revoke-controller`.
-- After changing node addresses, firewalls or CNI configuration, stop the servers and approve the nodes again before running untrusted code.
+- Game servers cannot reach the address of any node or the local network. After adding a node, run the install command again so that this restriction covers the new node.
+- Game processes run as a non-root user and cannot reach the management interface of the cluster.
+- If the address or firewall of a node changes, stop the servers on it first, then approve the node again with **Approve existing worker** under **Node operations**.
 
-Related upstream documentation: [k3s networking across public networks](https://docs.k3s.io/networking/distributed-multicloud), [time-limited join tokens](https://docs.k3s.io/cli/token), [NetworkPolicy node boundaries](https://kubernetes.io/docs/concepts/services-networking/network-policies/).
+To connect nodes across the internet, see the [k3s documentation](https://docs.k3s.io/networking/distributed-multicloud).
 
 ## Acceptance checks {#acceptance}
 
-Before relying on a multi-node deployment, complete these checks on at least three Linux machines (a controller and two workers, called A, B and C below); checks on a single machine cannot replace them:
+Before production use, carry out these checks in a test environment with at least three machines:
 
-- Cross-node game proxy connections, RCON, sleep and wake, and image pulls after clearing the cache all work.
-- Back up and restore on B; after a migration from B to C, the Service IP and ownership are unchanged, the source volume is kept, and the target server stays stopped.
-- During a migration, wakes, file writes, exports, world cleanup and duplicate requests are mutually exclusive; after A restarts, the migration continues.
-- Simulate a lost source node, an interrupted transfer, a full target or archive disk and a failed read-back verification, and confirm that the source world remains recoverable.
-- Requests from game Pods to other servers, the controller, the registry, host ports, kubelet and the metadata service are all refused.
-- Expired, replayed, cross-server and wrong-operation archive tokens are refused.
-- Failover: shut down B and restore to C following the panel's plan; confirm that fencing takes effect, the lost progress matches the plan, and the start state after restoration is correct; after B comes back, its old Pods are stopped and it hosts no worlds until approved again; automatic failover triggers only when a single node is lost.
-- World replicas: running servers produce replicas at the set interval, players notice only a save pause, and the replica count and retention match the settings.
-- Controller high availability: with three controllers, shut down the one running the database; confirm that within about a minute the control plane recovers on another controller, the panel, the player entry and the login space are available, and no data is lost; after that controller comes back, the Longhorn replicas resynchronize.
+- Players can join a server on a worker node, and hibernating, resuming, backing up and restoring work.
+- A server can be migrated from one worker node to another, with its world complete and its address and owner unchanged.
+- After a worker node has been shut down and the failover completed as shown in the panel, the progress lost matches the time of the backup.
+- After that node starts again, it runs no servers until it is approved.
+- With automatic failover on, a failover is triggered only when a single node is lost.
+- With controller high availability, the panel and the player entry recover within about one minute after one of the controllers is shut down, and no data is lost.

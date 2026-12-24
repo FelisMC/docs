@@ -1,117 +1,145 @@
 ---
 title: Server software
-description: Choosing Paper, Purpur, Fabric, Quilt, Forge, NeoForge, vanilla or a custom jar as a server's core, with versions, Java, identity forwarding, file downloads and version changes.
+description: Available server software and versions, changing the software, game version or Java version, custom jars, and the conditions for forwarding player identities.
 ---
 
 # Server software {#software}
 
-This page describes the server software a server can run: the available cores and versions, the Java runtime, player identity forwarding, how files are downloaded, and how to change versions or use a custom jar. It is for server owners and administrators.
+Server software is the program that a server runs, such as Paper, Fabric or Forge. It is chosen when the server is created and can be changed later. The platform downloads, installs and starts it.
 
-## How it works {#how-it-works}
+## Changing the software or version {#change}
 
-A server that runs server software starts on a Java runtime image provided by the platform; the server software itself is data on the server's world volume. Before every start, the platform:
+1. Open the **Backups** tab of the server, select **Back up now**, and wait for the backup to finish. The platform does not create a backup for this change by itself.
+2. Open the **Settings** tab and select **Change server software** under **Server software**.
+3. Choose the software, the game version, the build (or loader version) and the Java version.
+4. If the software or game version changes, select **The world is backed up. Change the software**.
+5. Select **Save Config**.
+6. Select **Restart**. The new server software is downloaded during this start, which takes longer than usual.
+7. On the **Console** tab, make sure that the server has started and that plugins or mods report no errors. After a change of the game version, clients must use the same version.
 
-1. Reads version information from the core's official source, downloads the server and its libraries, and checks each file against the hash the source publishes.
-2. Writes the forwarding configuration for versions that can take identity forwarding, installing a forwarding component where one is needed.
-3. Starts the server on the selected Java version, writes the game port, offline mode and RCON settings, and accepts the Minecraft EULA as confirmed when the server was created.
+::: warning An upgraded world cannot be opened by older versions
+Once a newer version has opened a world, older versions can no longer read it. The platform does not prevent an older version from being chosen. To go back, choose the original version, save, and then [restore the backup made before the change](/en/guide/server-backups#restore).
+:::
 
-The first start downloads the server, which takes time depending on the network and the core; Forge and NeoForge also run their official installer. Later starts only check the downloaded files and do not contact the download sites, so an installed server still starts while a download site is unavailable.
+What happens to the content of the server:
 
-A server can also keep running an image from the image whitelist, see [Images and Minecraft versions](/en/guide/servers#images-versions). The choice is the "Runs on" setting when creating or editing a server.
+| Content | Change |
+| --- | --- |
+| Worlds and configuration files | Kept. The world is upgraded to the new version when the server starts. When changing from Paper or Purpur to other software, the [directories of the Nether and the End](#dimensions) must be moved. |
+| Files in `plugins/` and `mods/` | Kept, and not updated automatically. Plugins do not run on Fabric or Forge, and mods do not run on Paper. Update or disable incompatible files on the **Plugins and mods** tab. |
+| Server files of the previous version | Removed by the platform. |
+| Player inventories, permissions and whitelist | When changing between software that receives forwarded identities and software that does not, the UUIDs of players change and existing data no longer matches; see [Player identity](#identity). |
 
-## Available cores {#types}
+For a server that runs from an image, select **Switch to server software** in the same place; the Minecraft EULA must then also be accepted. When custom container images are enabled on the platform, admins see **Runs on** instead and can switch between **Server software** and **Whitelisted image**.
 
-| Core | Description | Official source | Earliest version offered |
-| --- | --- | --- | --- |
-| Paper | High-performance plugin server, compatible with Bukkit and Spigot plugins | PaperMC | 1.8.8 |
-| Purpur | Based on Paper, with more configurable gameplay options | PurpurMC | 1.14.1 |
-| Fabric | Lightweight mod loader | FabricMC | 1.14 |
-| Quilt | Mod loader compatible with Fabric mods | QuiltMC | 1.14.4 |
-| Forge | Established mod loader | MinecraftForge | 1.12.2 |
-| NeoForge | Mod loader derived from Forge | NeoForged | 1.20.2 |
-| Vanilla | Mojang's official server | Mojang | 1.7.10 |
-| Custom jar | Upload a jar, or use one in the server files | Server owner | — |
+### Directories of the Nether and the End {#dimensions}
 
-The version list shows releases only by default; select "Show pre-releases and snapshots" to include pre-releases, release candidates and snapshots. After a game version is selected:
+In versions before Minecraft 26.1, Paper and Purpur store the Nether and the End in separate folders, while other software stores them in the folder of the main world:
 
-- Paper and Purpur select a build; Fabric, Quilt, Forge and NeoForge select a loader version. The entry marked "recommended" is preselected: Forge's official recommended build, or its newest build when it names none; the newest stable build for the other cores.
-- Mods and plugins are uploaded to the `mods` or `plugins` directory through [Server files](/en/guide/servers#files).
+| Dimension | Paper, Purpur | Other software |
+| --- | --- | --- |
+| Nether | `world_nether/DIM-1` | `world/DIM-1` |
+| End | `world_the_end/DIM1` | `world/DIM1` |
+
+When changing from Paper or Purpur to other software, stop the server first, move `DIM-1` and `DIM1` into `world` on the **Files** tab, then start the server. If they are not moved, the new software generates a new Nether and End; the existing data stays in its old location and is used again once it has been moved. When changing to Paper or Purpur, the software adjusts the directories at its first start.
+
+Since 26.1, Paper uses nearly the same directory structure as Vanilla. Only a few world data files are in different locations; see the [migration notes](https://docs.papermc.io/paper/migration/) of Paper.
+
+## Available server software {#types}
+
+| Software | When to use it | Oldest version offered |
+| --- | --- | --- |
+| Paper | For plugins, or when in doubt. Performs well and supports Bukkit and Spigot plugins. | 1.8.8 |
+| Purpur | For plugins with more configurable gameplay options. Based on Paper. | 1.14.1 |
+| Fabric | For Fabric mods. | 1.14 |
+| Quilt | For Quilt mods. Also supports Fabric mods. | 1.14.4 |
+| Forge | For Forge mods. | 1.12.2 |
+| NeoForge | For NeoForge mods, common in modpacks after 1.20.2. | 1.20.2 |
+| Vanilla | The official server from Mojang. Supports data packs only. | 1.7.10 |
+| Custom jar | For server software that is not listed; see [Using a custom jar](#custom-jar). | — |
+
+After a game version has been chosen, the build or loader version marked "(recommended)" is selected automatically. For Forge, this is the officially recommended build, or the newest one if there is none. For other software, it is the newest stable build. The version list shows only releases by default; select **Show pre-releases and snapshots** to see other versions.
 
 ## Java version {#java}
 
-The platform provides Java 8, 17, 21 and 25 runtimes. After a game version is selected, the panel shows the minimum Java version it requires and preselects the earliest runtime that meets it. A newer runtime can be selected; older ones are not offered, and the API refuses them with `java_too_old`. Some older modpacks run only on a specific Java version; follow the modpack's instructions.
+The platform provides Java 8, 17, 21 and 25. After a game version has been chosen, the panel selects the oldest Java version that meets its requirement, and usually no change is needed. If a modpack requires a specific Java version, follow its instructions. Versions below the minimum requirement are not offered.
 
-The runtime images are copied into the in-cluster registry by `felis mirror-build-tools`, see [Runtime images](/en/operations/troubleshooting#runtime-unavailable).
+## Using a custom jar {#custom-jar}
 
-## Player identity {#identity}
-
-The game proxy verifies each player's premium identity and passes it to the server with Velocity modern forwarding. A server that takes forwarding receives players with their premium UUID and skin; a server that cannot receives them with offline-mode UUIDs, and the panel marks it "Identity not forwarded".
-
-| Core | Identity forwarding |
-| --- | --- |
-| Paper, Purpur | From 1.13 the platform writes the forwarding configuration: `config/paper-global.yml` from 1.19, `paper.yml` before. |
-| Fabric | The platform installs FabricProxy-Lite and Fabric API from Modrinth, only where Modrinth publishes them for the game version. |
-| Quilt | The platform installs FabricProxy-Lite and Quilted Fabric API from Modrinth, only where both are published for the game version. |
-| Forge | From 1.15.2 the platform installs Proxy Compatible Forge from Modrinth and writes its configuration, only where it is published for the game version. |
-| NeoForge | The platform installs Proxy Compatible Forge, under the same condition as Forge. |
-| Vanilla | Not forwarded; players join with offline-mode UUIDs. |
-| Custom jar | The platform does not configure forwarding. To use premium identities, install and configure Velocity forwarding on the server. |
-
-When a version is selected, the panel states whether it takes identity forwarding. Offline-mode UUIDs are derived from the player name and differ from premium UUIDs; permissions, whitelists and saved player data are recorded under the offline UUID, and are not migrated if the server later moves to a version that takes forwarding.
-
-The forwarding components the platform installs live in the `mods` directory with file names starting with `felis-managed-`, and are placed again on every start. When the server owner adds the same component (identified by mod ID), the platform uses the owner's copy and removes its own.
-
-::: warning
-Forge 1.13 to 1.20.1 modded clients switching servers inside the proxy need the proxy-side Ambassador plugin, which the Felis proxy does not install. Players joining a running server directly through its subdomain are not affected; after a server wakes from sleep, modded clients may need to reconnect.
-:::
-
-## Downloads {#downloads}
-
-A server installing its server software downloads the files it needs directly from the official download sites (Mojang, PaperMC, PurpurMC, FabricMC, QuiltMC, MinecraftForge, NeoForged, Modrinth and Maven Central) and checks the hash of every file. Each server downloads on its own, so game servers need access to the public internet; see [Network isolation](/en/reference/architecture#network-isolation).
-
-Versions 1.7 to 1.18 are affected by Log4Shell (CVE-2021-44228). Vanilla, Fabric and Quilt servers start the way Mojang's advisory describes: 1.17 and 1.18 add `-Dlog4j2.formatMsgNoLookups=true`, and 1.12 to 1.16.5 and 1.7 to 1.11.2 use the logging configuration Mojang published. The latest Paper, Purpur and Forge builds are fixed; use the recommended build.
-
-## Files on the server {#files}
-
-| Path | Contents |
-| --- | --- |
-| `.felis/` | Files the platform manages: the server jar, installers, logging configuration and the installation record. |
-| `libraries/` | Libraries of Fabric, Quilt, Forge and NeoForge, and those the vanilla server unpacks. |
-| `mods/felis-managed-*.jar` | Identity forwarding components installed by the platform. |
-| `cache/` | Files Paper and Purpur generate at startup. |
-
-On every start the platform writes `eula.txt`, and `server-port`, `online-mode` and the RCON settings in `server.properties`. The RCON settings include `broadcast-rcon-to-ops=false`, so commands the platform runs over RCON are neither announced to operators in game nor written to the log. On a new server's first start `white-list` is set to `false`; access is controlled by the [autostart policy](/en/guide/servers#autostart) and the wake list, and a whitelist setting the owner changes later is kept. World backups contain the whole world volume, including these files.
-
-## Changing the core or version {#change}
-
-Server owners and administrators select "Change server software" in the **Server software** section of the server's **Settings** tab.
-
-1. Select the core, game version, build and Java version.
-2. When changing the core or game version, select "The world is backed up. Change the software". Changing only the build or Java version needs no confirmation.
-3. Select "Save Config". The change takes effect on the server's next start.
-
-After a core or game version change the world is opened by the new version, and upgraded chunks cannot be used by older versions; [back up the world](/en/guide/servers#server-backups) first. The platform removes the server files it downloaded for the old version; the world, configuration, plugins and mods are kept. The server owner checks whether mods and plugins are compatible with the new version.
-
-A server running a server image can also switch to server software, which additionally requires accepting the Minecraft EULA. Administrators can switch a server running server software back to an image.
-
-## Custom jar {#custom-jar}
-
-A custom jar runs server software the platform does not list, such as hybrid or modified servers.
+A custom jar is used for server software that the platform does not list, such as hybrid or modified servers.
 
 For a new server:
 
-1. In "New server", select "Custom jar" and drag the jar onto the "Jar file" area, or click it and choose the file. The jar is uploaded to the server's root folder under its own name; to put it elsewhere, select "Use another location" and enter a path relative to the root folder, such as `pack/server.jar`. The folders in the path are created automatically.
-2. Select the Java version, accept the Minecraft EULA and create the server. Once the server is created, the chosen jar is uploaded; if the upload fails, the dialog offers "Retry upload" without creating the server again.
-3. Start the server.
+1. In **New server**, choose **Custom jar**. Drag the jar onto the **Jar file** area, or select the area and choose the file.
+2. By default, the jar is uploaded to the root directory of the server and keeps its file name. To put it elsewhere, select **Use another location** and enter a path relative to the root directory, for example `pack/server.jar`.
+3. Choose the Java version, accept the Minecraft EULA, and select **Create**. The jar is then uploaded; if the upload fails, select **Retry upload**.
+4. Start the server.
 
-To upload the jar later, select "Enter a path" under "Jar file" and enter where the jar will be.
+For an existing server:
 
-For an existing server, select "Change server software" and "Custom jar" on the **Settings** tab. While the server is stopped, "Jar file" offers three ways:
+1. Stop the server. While it is running, jars cannot be read or uploaded, and only a path can be entered.
+2. On the **Settings** tab, select **Change server software**, then **Custom jar**.
+3. Under **Jar file**, choose one of these:
+   - **In the server**: choose a jar that is already in the root directory;
+   - **Upload**: choose a new file. It is uploaded to the root directory on saving and replaces a file of the same name;
+   - **Enter a path**: enter the path of the jar relative to the root directory. The file can be uploaded later.
+4. Choose the **Java version** and select **The world is backed up. Change the software**.
+5. Select **Save Config**, then start the server.
 
-- "In the server": lists the jar files in the server's root folder to choose from; a lone jar is selected automatically.
-- "Upload": choose a new jar, which is uploaded to the root folder on save, replacing a file of the same name.
-- "Enter a path": enter the jar's path relative to the root folder.
+The jar must meet these requirements:
 
-While the server is running its files cannot be read or uploaded to, so only a path can be entered.
+- It supports the RCON settings in `server.properties`. The platform uses RCON to find out whether the server is ready, to count online players and to save the world.
+- Its path is inside the server directory, ends in `.jar` and is not under `.felis`.
 
-The jar must honor the RCON settings in `server.properties`: the platform uses RCON to tell when the server is ready, read the player count and save the world. If the jar has not been uploaded, the start fails with an upload hint. The path must be inside the server directory, end in `.jar`, and not be inside the `.felis` directory.
+## Player identity {#identity}
+
+After the game proxy has verified a player, it forwards the UUID and skin of the account to the server. Some software and versions cannot receive this information, and the panel then shows **Identity not forwarded** on the server page: players can still enter normally, but the server uses offline-mode UUIDs calculated from the player names and does not show skins. When a version is chosen, the panel states whether identities are forwarded.
+
+| Software | Condition for forwarding |
+| --- | --- |
+| Paper, Purpur | 1.13 or later. |
+| Fabric | FabricProxy-Lite and Fabric API have been released for the game version. |
+| Quilt | FabricProxy-Lite and Quilted Fabric API have been released for the game version. |
+| Forge | 1.15.2 or later, and Proxy Compatible Forge has been released for the game version. |
+| NeoForge | Proxy Compatible Forge has been released for the game version. |
+| Vanilla | Not available. |
+| Custom jar | The platform does not configure forwarding. Install and configure Velocity modern forwarding yourself. |
+
+The platform installs the required components from Modrinth; no manual steps are needed. They are in the `mods` directory, and their file names start with `felis-managed-`. If the owner has added the same component, the platform uses the owner's copy.
+
+Offline-mode UUIDs differ from those of Minecraft accounts. Inventories, permissions and whitelists are stored by UUID and are not migrated when changing to a version with forwarding.
+
+::: warning Forge 1.13 to 1.20.1
+With these versions, moving a client from the login space or the waiting space to the server may fail, because it requires the Ambassador plugin on the proxy, which the Felis proxy does not include. Joining a running server directly is not affected. When the server is resumed from hibernation, players may have to reconnect after it has started.
+:::
+
+## How the platform installs server software {#how-it-works}
+
+The server software is stored on the world volume of the server. Before each start, the platform does the following:
+
+1. It reads the version information from the official source of the software, downloads the server and its libraries, and checks the hash of every file.
+2. It writes the forwarding configuration for versions that support forwarded identities, and installs a forwarding component if needed.
+3. It starts the server with the chosen Java version.
+
+The first start downloads the server software; for Forge and NeoForge, it also runs the official installer. Later starts only check the existing files, so an installed server can start even while the download site is unavailable.
+
+### Download sources {#downloads}
+
+Servers download files directly from Mojang, PaperMC, PurpurMC, FabricMC, QuiltMC, MinecraftForge, NeoForged, Modrinth and Maven Central. Game servers therefore need access to the internet; see [Network isolation](/en/reference/architecture#network-isolation). If a download fails, see [The server software cannot be installed](/en/operations/troubleshooting#software-install).
+
+Versions 1.7 to 1.18 are affected by Log4Shell (CVE-2021-44228). The platform starts Vanilla, Fabric and Quilt servers in the way announced by Mojang to avoid the vulnerability. The recommended builds of Paper, Purpur and Forge contain the fix; do not choose older builds.
+
+### Files managed by the platform {#files}
+
+The platform writes the following files. Do not change them:
+
+| Path | Content |
+| --- | --- |
+| `.felis/` | Server jar, installer, log configuration and installation record. |
+| `libraries/` | Libraries of the mod loader, and libraries extracted by the Vanilla server. |
+| `mods/felis-managed-*.jar` | Identity forwarding components installed by the platform. |
+| `cache/` | Files created by Paper and Purpur at startup. |
+| `eula.txt` | Written according to the confirmation given at creation. |
+| `server-port`, `online-mode` and the RCON settings in `server.properties` | Written again at each start; see [Settings managed by the platform](/en/guide/game-settings#managed). |
+
+World backups contain the whole world volume, including these files. The platform copies the runtime images to the registry in the cluster; for related errors, see [The Java runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).

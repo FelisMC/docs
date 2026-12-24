@@ -1,173 +1,203 @@
 ---
 title: Installation
-description: Install Felis on a Linux host, complete the web setup and create the first Owner.
+description: Install Felis on a Linux host, complete the setup through the setup link, check the result, and look up the options of the installer.
 ---
 
 # Installation {#deployment}
 
-This page explains how to install Felis on a Linux host: choose a release channel, run the install command, complete the web setup, create the first Owner and check the result. It is written for the operators who deploy the host.
+Felis is installed on a Linux host with one command and then set up in a browser. This page covers all steps and options of the installation. For a complete example from preparing the host to joining the first server, see [Quick start](/en/guide/quick-start).
 
-::: danger Development snapshots only
-Only development snapshots are available; public releases have been withdrawn. Install them only on isolated test hosts, never in production.
+::: danger For testing only
+Felis is in early development, and an update may bring incompatible changes or data loss. Install it on a host that holds no other important data, and do not use it in production.
 :::
 
 ## Before you begin {#before-you-begin}
 
-Make sure that:
+- The host meets the [requirements](/en/guide/requirements): 64-bit Linux, at least 4 GB of memory and 40 GB of disk, and a static IPv4 address.
+- Root access or the use of `sudo` is available.
+- The security group of the cloud provider and the firewall of the host allow 25565/tcp and 30443/tcp; see [Ports](/en/guide/requirements#ports).
+- For a domain of your own, the DNS records have been added; see [Domain](/en/guide/requirements#dns). The domain can also be set after installation.
+- If k3s, Helm or a program that uses these ports is already on the host, read [Hosts with existing software](#existing-software) first.
 
-- The host runs a supported Linux distribution and architecture (amd64 or arm64) and meets the resource requirements. See [Supported hosts](/en/guide/requirements#supported-hosts) and [Sizing](/en/guide/requirements#sizing).
-- You have root access or can run `sudo`.
-- The host has a fixed IPv4 address (a static address or a DHCP reservation) and can reach the download sources over HTTPS. See [Restricted networks](#offline-install).
-- If you plan to use your own domain, `<root>`, `console.<root>`, `op.console.<root>` and `*.<root>` all resolve to the host. The wildcard record does not cover the third-level name `op.console.<root>`, so give it its own record. The domain is set during the web setup; until then, the panel is reached through the host address.
+## Running the installer {#install}
 
-## Release channels {#channels}
-
-An argument to the install command selects the source:
-
-| Argument | Source |
-| --- | --- |
-| None (default) | The newest stable release. The installer downloads the Helm chart published for that release and installs it after checking that the chart names that release and pins its images by digest. |
-| `--version vX.Y.Z` | The given release, for example an earlier one. |
-| `--dev` | The development snapshot: the chart published by the latest build of the `main` branch, with the images it pins by digest. |
-
-::: info
-Only development snapshots exist at present, so pass `--dev` explicitly.
-:::
-
-## Install {#install}
-
-1. Sign in to the host as a user with sudo rights.
-2. Run the install command (development snapshot):
+1. Sign in to the host over SSH and run the install command:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
    ```
 
-3. Wait for the installation to finish. The installer checks the ports, installs Helm, configures the firewall, installs k3s, deploys Felis with Helm and waits for felis-api to become ready. For hosts that already have k3s, Helm or similar software, see [Hosts with existing software](#existing-software).
-4. The installer ends by printing a one-time setup link. Open it in a browser and complete the [web setup](#setup-wizard).
+2. Wait for the installation to finish. The installer installs k3s and Helm, deploys Felis, and waits until the panel is ready.
+3. Copy the setup link near the end of the output, just before "Useful commands".
 
-The install command can be run again. A rerun converges the cluster on the target version with `helm upgrade --install`, keeping the generated secrets, the data volumes and the Helm values set earlier; settings saved in the web setup and the panel are unaffected. For upgrades, see [Upgrade](/en/operations/upgrade#update).
+If the installer stops partway, solve the error it reports and run the same command again. Running it again does not lose data or saved settings. For each error message, see [The installer stops](/en/operations/troubleshooting#installer-stops).
 
-### Install options {#installer-variables}
+## Opening the setup link {#setup-link}
 
-| Argument or variable | Default | Description |
+The setup link looks like `https://<host address>:30443/setup#token=……`. It is valid for 30 minutes and can be used once.
+
+1. Check the host address in the link. On a cloud server it is usually a private address starting with `10.`, `172.16`–`172.31` or `192.168.`. Replace it with the public IP address of the host and keep the `:30443/setup#token=……` part.
+2. Open the link in a browser. Felis uses a self-signed certificate by default. When the browser warns that the certificate is not trusted, choose **Advanced** and continue.
+
+If the link has expired, was lost or has been used, create a new one:
+
+```bash
+sudo felis setup-link -new-link
+```
+
+Without a domain, `-public-host <public IP>` can be added so that the link contains the public IP address. Once the Owner has a sign-in method, this command no longer creates a link; if sign-in is impossible, see [Recovering Owner access](/en/operations/owner-recovery).
+
+If the page does not open, see [The panel does not open](/en/operations/troubleshooting#panel-unreachable).
+
+## Completing the setup {#setup-wizard}
+
+The **Instance initialization** page has five steps. Only the last one, **Admin credentials**, is required. The other settings can be changed after installation in **Platform settings**:
+
+| Step | Content | If in doubt |
 | --- | --- | --- |
-| `--dev`, `--version vX.Y.Z` | Newest stable release | The release channel; see [Release channels](#channels). The environment variable `FELIS_CHANNEL` sets it too, as `dev` or a release tag. |
-| `--worker` | None | Installs the software of a worker node; see [Distributed deployment](/en/guide/distributed). |
-| `--cli-sha256 <checksum>` | None | Used with `--worker` and `--version`; verifies the `felis` command against the checksum the controller printed. |
-| `--ha` | None | Installs the first controller of a fresh installation with controller high availability; see [Controller high availability](/en/guide/distributed#controller-ha). |
-| `--join-controller --server <address> --token-file <file>` | None | Joins this host to a highly available cluster as another controller; see [Installing the controllers](/en/guide/distributed#controller-ha-install). |
-| `--peer <address>` | None | Used with `--join-controller` or `--worker`, and repeatable. Allows that controller in this host's firewalld. |
-| `FELIS_NAMESPACE` | `felis` | The namespace of the control plane. |
-| `INSTALL_K3S_VERSION` | Built into the installer | The k3s version to install. When you change it, also give the checksum of that version's k3s install script in `FELIS_K3S_INSTALL_SHA256`. |
-| `HELM_VERSION` | Built into the installer | The Helm version to install. When you change it, also give the checksum of that archive in `FELIS_HELM_SHA256`. |
+| Access & domain | How the panel is reached, and the root domain; see [Domains and HTTPS](/en/operations/access) | Keep the defaults and use the IP address |
+| Data storage | Where uploaded files are stored: on the local disk or in an S3-compatible bucket; see [Upload storage](/en/operations/storage#upload-storage) | Keep the local disk |
+| Deployment mode | Team operations or Community hosting; see [Runtime mode](/en/guide/platform-settings#runtime-mode) | Keep Team operations |
+| SMTP mail service | Sends sign-in codes and alert e-mails; see [Mail service](/en/guide/platform-settings#mail-relay) | Set it up later |
+| Admin credentials | Sign-in methods of the Owner | Choose the TOTP authenticator |
 
-`sudo` resets the environment. Put environment variables between `sudo` and `bash`:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo FELIS_NAMESPACE=felis bash -s -- --dev
-```
-
-### What gets installed {#what-gets-installed}
-
-The installation deploys these components on the host:
-
-- A single-node k3s cluster (with Traefik and ServiceLB disabled) and the administrator command `felis` (at `/usr/local/bin/felis`).
-- The control plane in the `felis` namespace: PostgreSQL (`felis-postgres`), the Felis API, the operator, the in-cluster image registry and the Velocity game proxy (`felis-velocity`, listening on game port 25565 on the node).
-- Two system servers, the login space (`login`) and the lobby (`lobby`), which felis-api creates once it starts.
-- The archive service (`felis-archive`) in the `minecraft` namespace, which holds world backups and cleanup archives.
-- A disk sampler on every node (the DaemonSet `felis-node-io`), from which the panel shows disk latency.
-- Scheduled tasks (Kubernetes CronJobs): the daily database backup (`felis-db-backup`), the watchdog (`felis-watchdog`, every 5 minutes), the version check (`felis-update-check`, daily), the build tools copy (`felis-build-tools`, daily) and world cleanup (`felis-reaper`, every 15 minutes).
-- Network policies that keep game servers away from the addresses of the host and of every node.
-- When firewalld is active, rules that open panel port 30443/tcp and game port 25565/tcp.
-
-Before it finishes, the installer runs the build tools copy, the database backup and the version check once, so the Java runtimes the servers need are available without waiting for the nightly runs. The administrator kubeconfig `/etc/rancher/k3s/k3s.yaml` is readable by root only; use `sudo k3s kubectl` to reach the cluster. For the role and data location of each component, see [Operations overview](/en/operations/#components).
-
-### Hosts with existing software {#existing-software}
-
-When the host already has related software, the installer handles it as follows:
-
-| Already on the host | What the installer does |
-| --- | --- |
-| A k3s server (`k3s.service`) | A controller install uses that k3s, keeps its startup flags, environment and enabled components (such as Traefik and ServiceLB), and deploys Felis into it. A stopped k3s is started first; a missing k3s binary is downloaded again at the pinned version. For updates, see [Updating k3s](/en/operations/upgrade#k3s). A `--worker` install stops, since a worker needs a host of its own. |
-| A k3s worker (`k3s-agent.service`) | A controller install stops; remove the worker first with `sudo /usr/local/bin/k3s-agent-uninstall.sh`. |
-| Helm | Helm 3.14 or newer, including Helm 4, is used as it is. An older Helm stops the installer before it changes the host; update Helm, or remove it so the installer installs its pinned version. |
-| A program listening on 30443/tcp or 25565/tcp | A first install stops and names the program and its process ID. Felis serves these ports through a NodePort and a hostPort, which do not listen on the host and would take over the connections sent to them. Reruns after Felis is installed skip this check. |
-| `/etc/rancher/k3s/registries.yaml` with other mirrors | The file stays as it is, and the installer asks you to add a `registry.felis.svc:5000` entry and restart k3s; until then, game servers cannot start. |
-| Docker | Runs alongside Felis. Docker networks must lie outside the k3s ranges; see [Firewall and network ranges](/en/guide/requirements#firewall). |
-
-When k3s cannot start, for example because `/etc/rancher/k3s/config.yaml` is invalid, the installer stops once the wait for the node times out and prints the last fatal error in the k3s log.
-
-## Web setup {#setup-wizard}
-
-The one-time setup link the installer prints creates the first Owner. If the link expires or is lost, generate a new one:
-
-```bash
-sudo felis setup-link
-```
-
-Once an Owner exists, the command prints only the panel address. While the Owner has no sign-in method yet, run `sudo felis setup-link -new-link` for a new setup link; once the Owner has a sign-in method that no longer works, the command creates no link, and [Break-glass access](/en/operations/access#break-glass) recovers the account.
-
-The setup wizard shows these steps in order. Every step except administrator sign-in can be skipped and changed at any time under **Platform settings** in the panel:
-
-| Step | Contents |
-| --- | --- |
-| Access | The panel's network entry (direct, reverse proxy or Cloudflare Tunnel) and the root domain. Passkeys and external access depend on the domain set here; see [Access methods](/en/operations/access#access-methods). |
-| Upload storage | Where persistent data such as build contexts is stored: the local disk or an S3-compatible bucket. Changing the storage type does not migrate existing data; see [Upload storage](/en/operations/storage#upload-storage). |
-| Mode | In team mode the administrators operate the platform, and regular users can sign in to the panel only once added as collaborators; community mode opens panel sign-in, quota claims and image submissions to players. This step also turns optional platform components on or off; see [Runtime mode and optional components](/en/guide/administration#runtime-mode). |
-| Mail | The SMTP relay that sends sign-in codes, email verification and watchdog alerts. Without mail, the Owner signs in with a password, a passkey or a TOTP code. |
-| Administrator sign-in | At least one sign-in credential for the Owner: a passkey, email codes, a TOTP code or a sign-in password (at least 12 characters). Completing it opens the operations console; credentials can be added or removed at any time on the **Account** page. |
-
-::: tip
-Passkeys are bound to the panel's domain, and browsers create them only under a trusted certificate. When you reach the panel by IP address or through the default self-signed certificate, no passkey can be created: complete the setup with email codes or a TOTP code instead, or provide a trusted certificate through a reverse proxy or Cloudflare Tunnel. See [Access methods](/en/operations/access#access-methods).
+::: warning Save each step separately
+**Next** does not save the changes of the current step. After changing a setting, first select the save button of that step: **Apply access method**, **Set domain**, **Apply storage**, **Save mode & components** or **Check and save**.
 :::
 
-A Minecraft profile can be linked later on the **Account** page; see [Account linking](/en/guide/players#account-linking).
+After a domain has been set or the access method changed, the panel restarts and may use a new address. Follow the instructions on the page.
 
-## Restricted networks {#offline-install}
+### Sign-in methods of the Owner {#owner-credentials}
 
-Offline installation is not supported at present. The installation reaches these addresses over HTTPS; on a host with restricted outbound access, allow them or set `https_proxy`:
+| Sign-in method | Requirement |
+| --- | --- |
+| TOTP authenticator | An authenticator app on a phone |
+| Password | At least 12 characters |
+| E-mail code | A configured mail service |
+| Passkey | A domain, and a certificate that the browser trusts |
 
-- `github.com` and `raw.githubusercontent.com`: the `felis` command, the k3s install script and the k3s binaries;
-- `get.helm.sh`: Helm;
-- `ghcr.io`: the Felis chart and images;
-- `docker.io`: the PostgreSQL, registry and cloudflared images.
+At least two methods are recommended, so that sign-in remains possible if one is lost. They can be added or changed later on the **Account** page; see [Sign-in for the Owner and admins](/en/guide/administration#staff-sign-in).
 
-For the full list, see [Network](/en/guide/requirements#network).
+Select **Finish & open dashboard** to complete the setup.
 
-## Check the installation {#verify-install}
+## Checking the installation {#verify-install}
 
-After installation and setup, confirm that Felis is running:
-
-1. List the control plane's Pods, Services and scheduled tasks, and check that every Pod is `Running`:
+1. On the host, check the state of the components. The Pods of the components should be `Running`. Pods of one-off jobs, such as the database backup and the version check, show `Completed`:
 
    ```bash
    sudo felis status
    ```
 
-2. Follow the felis-api log (or name `operator` or `postgres`):
+2. Open the admin console from the table below in a browser and sign in as the Owner.
+3. Connect to `<host address>:25565` with Minecraft Java Edition. As long as no main server has been set, the connection is refused with a reason, which shows that the game port can be reached.
 
-   ```bash
-   sudo felis logs
-   ```
+| Purpose | With the IP address | With a domain |
+| --- | --- | --- |
+| Admin console (Owner, admins) | `https://<host address>:30443` | `https://op.console.<root domain>` |
+| Panel (other accounts) | `https://<host address>:30443` | `https://console.<root domain>` |
+| Joining the game | `<host address>` | `<server name>.<root domain>` |
 
-3. Open the operations console in a browser and sign in as the Owner.
-4. Connect to the game address with Minecraft Java Edition and confirm that you arrive in the login space.
-
-After installation, Felis is reached at these addresses:
-
-| Purpose | Address |
-| --- | --- |
-| Operations console (Owners, administrators) | `https://op.console.<root>`; with direct access, `https://op.console.<root>:30443` |
-| Player console | `https://console.<root>`; with direct access, `https://console.<root>:30443` |
-| Direct access by IP | `https://<host-address>:30443`, with a self-signed certificate the browser asks you to accept on the first visit; passkeys cannot be used this way |
-| Game address | `<host-address>:25565`; point `mc.<root>` at it. Each server is reached at `<subdomain>.<root>` |
-
-If something is wrong, see [Troubleshooting](/en/operations/troubleshooting#first-steps).
+With direct access, panel addresses with a domain also need `:30443` at the end. If something does not work, see [Installation and platform problems](/en/operations/troubleshooting#first-steps).
 
 ## Next steps {#next-steps}
 
-- If you skipped the Mail step, configure mail delivery under **Platform settings → Notifications and retention → Mail delivery** to send sign-in codes and alerts. See [Platform settings](/en/guide/administration#platform-settings).
-- Add worker nodes for more capacity; see [Distributed deployment](/en/guide/distributed).
-- Set up authentication sources and the player entry policy. See [Authentication sources](/en/guide/players#auth-sources) and [Player entry policy](/en/guide/players#entry-policy).
-- Create your first server. See [Create a server](/en/guide/servers#create-server).
+1. [Create a server](/en/guide/create-server#create-server).
+2. Without a domain, [choose a default server](/en/guide/player-entry#single-server) so that players can join with the IP address.
+3. [Set up the mail service](/en/guide/platform-settings#mail-relay) and verify the e-mail address of the Owner to receive alerts.
+4. [Set up off-site copies](/en/operations/offsite) to be able to recover the data if the host is damaged.
+5. [Set a domain and a trusted certificate](/en/operations/access).
+6. [Add worker nodes](/en/guide/distributed) for more capacity.
+
+## Installation reference {#install-reference}
+
+### Release channels {#channels}
+
+| Option | Version installed |
+| --- | --- |
+| `--dev` | Development snapshot: the latest build of the `main` branch |
+| None | The latest stable release |
+| `--version vX.Y.Z` | The given release |
+
+This documentation describes the features and interface of the latest development snapshot. In an older release, some features, screens and commands may differ.
+
+Use the same channel for upgrades; see [Upgrade steps](/en/operations/upgrade#update).
+
+### Installer options {#installer-variables}
+
+Options are written after `bash -s --`:
+
+| Option | Description |
+| --- | --- |
+| `--dev`, `--version vX.Y.Z` | See [Release channels](#channels) |
+| `--accept-eula` | Accepts the Minecraft EULA and enables the lobby during installation. Without it, the lobby is off and can be enabled in the panel. |
+| `--worker` | Installs the software on a worker node; see [Multi-node and high availability](/en/guide/distributed) |
+| `--cli-sha256 <checksum>` | Used with `--worker` and `--version`; verifies the `felis` command against the checksum given by the controller |
+| `--ha` | Installs the first controller with controller high availability; see [Controller high availability](/en/guide/distributed#controller-ha) |
+| `--join-controller --server <address> --token-file <file>` | Adds this host as another controller to a high-availability cluster; see [Installing the controllers](/en/guide/distributed#controller-ha-install) |
+| `--peer <address>` | Used with `--join-controller` or `--worker`, and can be repeated. Allows the given controller in firewalld |
+| `--help` | Shows the usage |
+
+Environment variables are written between `sudo` and `bash`, for example `sudo FELIS_NAMESPACE=felis bash -s -- --dev`:
+
+| Environment variable | Default | Description |
+| --- | --- | --- |
+| `FELIS_CHANNEL` | The latest stable release | `dev` or a release tag; same as `--dev` and `--version` |
+| `FELIS_ACCEPT_EULA` | `false` | `true` is the same as `--accept-eula` |
+| `FELIS_CLI_SHA256` | None | Same as `--cli-sha256` |
+| `FELIS_NAMESPACE` | `felis` | Namespace of the control plane |
+| `INSTALL_K3S_VERSION` | Version built into the installer | When changing it, also provide the checksum of the k3s install script in `FELIS_K3S_INSTALL_SHA256` |
+| `HELM_VERSION` | Version built into the installer | When changing it, also provide the checksum of the archive in `FELIS_HELM_SHA256` |
+| `FELIS_CHART_OCI` | `oci://ghcr.io/felismc/charts/felis` | Address of the Helm chart, for a self-hosted mirror |
+| `FELIS_REPO` | `FelisMC/Felis` | GitHub repository of the releases, for forks |
+
+### Hosts with existing software {#existing-software}
+
+| Already on the host | What the installer does |
+| --- | --- |
+| Docker | Runs alongside Felis. Docker networks must not overlap with those of k3s; see [Host firewall](/en/guide/requirements#firewall). |
+| A program that listens on 30443/tcp or 25565/tcp | A first installation stops and prints the name and process ID of the program. Stop the program or change its port, then install again. |
+| A k3s server (`k3s.service`) | Uses the existing k3s, keeps its start options and enabled components, and deploys Felis in it. If k3s is stopped, it is started first; if its program files are missing, they are downloaded again. With `--worker`, the installer stops, because a worker node must be another host. |
+| A k3s worker node (`k3s-agent.service`) | Installing a controller stops. Remove the worker node first with `sudo /usr/local/bin/k3s-agent-uninstall.sh`. |
+| Helm | Version 3.14 or later, including Helm 4, is used as it is. With an older version, the installer stops before it changes the host; upgrade or remove that Helm. |
+| `/etc/rancher/k3s/registries.yaml` with other registries | Keeps the file unchanged and asks for `registry.felis.svc:5000` to be added. Until it has been added and k3s restarted, game servers cannot start. |
+
+For the rules that apply to k3s upgrades, see [Upgrading k3s](/en/operations/upgrade#k3s).
+
+### What is installed {#what-gets-installed}
+
+- A single-node k3s cluster, and the management command `felis` at `/usr/local/bin/felis`.
+- In the `felis` namespace: the panel, the database, the image registry and the game proxy.
+- In the `minecraft` namespace: the login space, the lobby (if enabled), the archive service and the game servers created by users.
+- Scheduled jobs for the daily database backup, the watchdog, version checks and others.
+- Network policies that prevent game servers from reaching the host and other nodes.
+- If firewalld is enabled, rules that allow 30443/tcp and 25565/tcp.
+
+Before it finishes, the installer runs a database backup, a version check and the copy of the Java runtimes once. For what each component does and where the data is stored, see [Components](/en/operations/#components).
+
+### Offline environments {#offline-install}
+
+Offline installation is not supported. A host with restricted outbound access must be able to reach the following addresses over HTTPS:
+
+| Address | Purpose |
+| --- | --- |
+| `github.com`, `raw.githubusercontent.com`, `release-assets.githubusercontent.com` | The `felis` command, k3s |
+| `get.helm.sh` | Helm |
+| `ghcr.io`, `pkg-containers.githubusercontent.com` | Chart and images of Felis |
+| `registry-1.docker.io`, `auth.docker.io`, `production.cloudflare.docker.com` | PostgreSQL, image registry, cloudflared, Java runtimes and k3s components |
+| `sessionserver.mojang.com`, `api.mojang.com` | Verifying the Minecraft accounts of players |
+| `launcher.mojang.com`, `piston-meta.mojang.com`, `piston-data.mojang.com`, `libraries.minecraft.net` | Vanilla Minecraft server |
+| `fill.papermc.io`, `fill-data.papermc.io`, `api.purpurmc.org` | Paper and Purpur |
+| `meta.fabricmc.net`, `maven.fabricmc.net`, `meta.quiltmc.org`, `maven.quiltmc.org` | Fabric and Quilt |
+| `files.minecraftforge.net`, `maven.minecraftforge.net`, `maven.neoforged.net` | Forge and NeoForge |
+| `api.modrinth.com`, `cdn.modrinth.com` | Mods needed to connect to the game proxy |
+| `repo1.maven.org`, `repo.maven.apache.org` | Libraries needed by the server software |
+
+These services may redirect downloads to other content delivery hostnames, which must be allowed as well. Addresses of server software that is not used need not be allowed.
+
+The downloads of the installer can go through a proxy. Write the variable between `sudo` and `bash`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy=http://<proxy address> bash -s -- --dev
+```
+
+Server software and mods are downloaded by Pods in the cluster and do not use this proxy.

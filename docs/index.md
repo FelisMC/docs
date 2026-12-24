@@ -1,74 +1,68 @@
 ---
-layout: home
-title: Felis
-description: 基于 Kubernetes 的 Minecraft 服务器托管平台，单条命令完成部署，自动管理服务器的启停、备份与玩家接入。
-
-hero:
-  name: Felis
-  text: Minecraft 服务器托管平台
-  tagline: 基于 Kubernetes 与 k3s，单条命令完成部署，自动管理服务器的启停、备份与玩家接入。
-  image:
-    src: /felis-logo.svg
-    alt: Felis
-  actions:
-    - theme: brand
-      text: 安装与部署
-      link: /guide/deployment
-    - theme: alt
-      text: GitHub
-      link: https://github.com/FelisMC/Felis
-
-features:
-  - title: 按需启停
-    details: 玩家连接时自动唤醒目标服务器，启动期间在大厅等待，就绪后自动传送；无人在线的服务器按设定时长自动休眠，释放内存。
-    link: /guide/servers#power
-    linkText: 启动与休眠
-  - title: Web 控制面板
-    details: 在浏览器中管理控制台、白名单、封禁、LuckPerms 权限、文件与计划任务；所有者在面板中完成平台设置与日常运维。
-    link: /guide/servers
-    linkText: 管理服务器
-  - title: 备份与恢复
-    details: 手动备份、不停服备份与每日恢复点，支持下载与导出世界；控制面数据库每日备份。
-    link: /operations/backup#world-backups
-    linkText: 备份与恢复
-  - title: 玩家接入
-    details: 统一经由 Velocity 游戏代理接入，支持 Mojang 正版与第三方 Yggdrasil 认证源，可配置登录空间、正式大厅与玩家进入策略。
-    link: /guide/players
-    linkText: 玩家接入
-  - title: 安全
-    details: Passkey 与邮箱验证码登录，敏感操作记入审计日志；游戏服务器网络隔离，模组包构建经 Trivy 安全扫描。
-    link: /guide/administration#roles
-    linkText: 平台管理
-  - title: 多机部署（实验性）
-    details: 控制节点统一调度多台工作节点，支持停服迁移与故障切换。
-    link: /guide/distributed#overview
-    linkText: 多机部署
+title: 简介
+description: Felis 是安装在自有 Linux 主机上的 Minecraft Java 版服务器管理平台，在网页中创建、启停、备份和管理多台服务器。
 ---
 
-## 概览 {#overview}
+# Felis {#felis}
 
-::: danger 仅提供开发快照
-当前仅提供开发快照，公开 Release 已撤下。开发快照仅供开发者在隔离的测试主机上验证，请勿在生产环境中使用。本项目处于早期开发阶段，FelisMC 团队不对使用本项目产生的任何问题承担民事或刑事责任。
+## Felis 是什么？ {#overview}
+
+Felis 是一个开源的 Minecraft Java 版服务器管理平台，安装在自有的 Linux 主机上，在浏览器中创建和管理多台 Minecraft 服务器。
+
+- 支持 Paper、Purpur、Fabric、Quilt、Forge、NeoForge、原版服务端与自定义 jar，服务端与 Java 由平台下载。
+- 无人在线时自动休眠或停止服务器，玩家连接时自动启动。
+- 在网页中使用控制台、管理文件、安装插件与模组、设置白名单和计划任务。
+- 每日自动备份世界，支持在线备份、恢复与下载，可将加密副本同步到 S3 兼容存储。
+- 全部服务器共用 25565 端口，按域名区分；支持正版账号与 LittleSkin 等第三方认证站。
+- 支持多用户、协作者与资源配额，并可加入更多机器扩充容量（实验性）。
+
+::: danger 仅供测试
+Felis 处于早期开发阶段，更新可能带来不兼容的变化或数据丢失。请使用没有其他重要数据的主机，请勿用于生产环境。FelisMC 团队不对使用本项目产生的任何问题承担民事或刑事责任。
 :::
 
-Felis 是一个基于 Kubernetes 的 Minecraft 服务器托管平台。一条安装命令即可在一台 Linux 主机上部署 k3s、PostgreSQL、控制面与 Velocity 游戏代理；此后服务器的创建、启停、备份与玩家接入均在 Web 面板中完成。
+## 环境要求 {#requirements}
+
+- 64 位 Linux（x86_64 或 ARM64），使用 systemd，推荐 Ubuntu 24.04 LTS；
+- 2 核 CPU、4 GB 内存与 40 GB 磁盘；
+- 放行 25565/tcp（游戏）与 30443/tcp（面板）。
+
+域名为可选项。完整的要求见[环境要求](/guide/requirements)。
+
+## 安装 {#get-started}
+
+在主机上执行：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
+```
+
+安装完成后，终端输出一条设置链接。在浏览器中打开该链接，设置所有者的登录方式，即可进入面板。
+
+从准备主机到进入游戏的完整步骤见[快速开始](/guide/quick-start)，安装参数见[安装](/guide/deployment)。
 
 ## 工作方式 {#how-it-works}
 
-- **服务器**：每台 Minecraft 服务器运行在 k3s 中，世界保存在独立的数据卷上。管理员创建服务器，用户关联游戏身份后认领并管理自己的服务器。
-- **玩家接入**：玩家通过游戏代理进入，先在登录空间完成身份验证，再进入目标服务器；目标服务器休眠时，系统自动唤醒并让玩家在正式大厅等待。
-- **数据保护**：世界备份、每日恢复点与控制面数据库备份默认启用，可将加密副本同步到 S3 兼容存储，在新主机上整机重建。
-- **运维**：主机状态、告警、健康检查、诊断包与版本信息集中在面板「维护与备份」中，对应的 `felis` 命令可在主机上执行。
+安装器在主机上安装 k3s（轻量级 Kubernetes），并在其中运行 Felis 的全部组件。日常使用只需操作面板，无需了解 Kubernetes。
 
-## 从这里开始 {#get-started}
+- **面板**：管理服务器、用户与平台设置，地址为 `https://<主机地址>:30443`，或自己的域名。
+- **游戏代理**：玩家的连接首先到达代理（Velocity）。代理验证账号，再按连接地址转到对应的服务器；目标服务器未运行时，先启动服务器，玩家在登录空间等待。
+- **游戏服务器**：每台服务器在独立的容器中运行，拥有独立的文件、内存上限与磁盘配额。
+- **备份**：世界与平台数据库每日备份到主机磁盘。防范主机损坏须另外配置[异地副本](/operations/offsite)。
 
-- [环境要求](/guide/requirements#supported-hosts)：支持的系统、资源规划与网络要求。
-- [安装与部署](/guide/deployment#install)：安装 Felis 并创建首位所有者。
-- [管理服务器](/guide/servers#create-server)：创建、认领与维护服务器。
-- [玩家接入](/guide/players#joining)：玩家如何进入服务器与关联账户。
-- [运维概览](/operations/#components)：主机上运行的组件与日常运维。
-- [故障排查](/operations/troubleshooting#first-steps)：按现象排查问题。
+各组件的关系见[系统架构](/reference/architecture)。
+
+## 下一步 {#next}
+
+- [快速开始](/guide/quick-start)：安装 Felis，创建第一台服务器并加入游戏。
+- [创建服务器](/guide/create-server)与[服务端软件](/guide/software)：核心、版本与创建选项。
+- [连接服务器](/guide/players)与[玩家进入与认证源](/guide/player-entry)：IP 地址、域名与第三方认证。
+- [备份与恢复](/guide/server-backups)：手动备份、自动备份与恢复。
+- [升级](/operations/upgrade)：更新 Felis。
+- [安装与平台故障](/operations/troubleshooting)与[常见问题](/guide/faq)。
+- [已知限制](/reference/limitations)：尚未支持的功能。
+
+问题与建议可提交到 [GitHub Issues](https://github.com/FelisMC/Felis/issues)。
 
 ## 致谢 {#acknowledgements}
 
-Felis 基于以下项目构建：[Kubernetes](https://kubernetes.io/)、[k3s](https://k3s.io/)、[Cloudflare Zero Trust](https://www.cloudflare.com/zero-trust/)、[PostgreSQL](https://www.postgresql.org/)、[React](https://react.dev/)、[Vite](https://vitejs.dev/)、[Tailwind CSS](https://tailwindcss.com/)、[Bubble Tea](https://github.com/charmbracelet/bubbletea)，并服务于 [Minecraft](https://www.minecraft.net/)。Felis 以 [AGPL-3.0-only](/reference/license#license) 协议开源。
+Felis 以 [AGPL-3.0-only](/reference/license#license) 协议开源，基于以下项目构建：[Kubernetes](https://kubernetes.io/)、[k3s](https://k3s.io/)、[Cloudflare Zero Trust](https://www.cloudflare.com/zero-trust/)、[PostgreSQL](https://www.postgresql.org/)、[React](https://react.dev/)、[Vite](https://vitejs.dev/)、[Tailwind CSS](https://tailwindcss.com/)、[Bubble Tea](https://github.com/charmbracelet/bubbletea)，并服务于 [Minecraft](https://www.minecraft.net/)。

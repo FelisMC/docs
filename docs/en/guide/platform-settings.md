@@ -1,0 +1,209 @@
+---
+title: Platform settings and audit log
+description: Runtime mode, mail service, limits on running servers, backup retention, API keys, branding, and the audit log.
+---
+
+# Platform settings and audit log {#platform-settings}
+
+The platform settings are under **Platform → Platform settings**. Only the platform Owner can change them. They are divided into these tabs:
+
+| Tab | Settings |
+| --- | --- |
+| General | [Runtime mode and optional components](#runtime-mode), [Branding](#branding), [Default interface language](#default-language) |
+| Player entry | [Player entry policy](/en/guide/player-entry#entry-policy), [Startup and wake policy](#wake-policy) |
+| Notifications and retention | [Mail delivery](#mail-relay), [Monitoring heartbeat](#heartbeat), [Backup and audit retention](#retention) |
+| Access and security | [Access and domain](/en/operations/access), [Upload storage](/en/operations/storage#upload-storage), [Game proxy](/en/guide/requirements#proxy-heap), [Credential rotation](/en/reference/configuration#rotate-credentials), [System server completion](#access-security), [API keys](#api-keys) |
+| Distributed | [Managing nodes](/en/guide/distributed#node-operations) |
+
+If somebody else has changed the same setting during editing, saving is refused, and the setting must be reloaded before it is edited again.
+
+## Runtime mode {#runtime-mode}
+
+| | Team operations (default) | Community hosting |
+| --- | --- | --- |
+| Suitable for | Servers created and managed centrally by admins | Players who own and manage their own servers |
+| Who can sign in to the panel | The Owner, admins, and the owners and collaborators of servers | All players |
+| Regular users can create or claim servers | No | Yes, within their [quotas](/en/guide/administration#quotas) |
+| Submitting modpacks | No | Yes, when **Allow member submissions** is on |
+| [Require panel account linking](/en/guide/player-entry#web-login) | Off by default | On by default |
+| Reclaiming worlds nobody plays | Never | By default, worlds nobody has joined for 15 days are archived and reclaimed; see [World cleanup](/en/operations/backup#world-cleanup) |
+
+To change the mode:
+
+1. Open **Platform settings → General** and choose the mode under **Runtime mode and optional components**.
+2. Select **Save mode & components**.
+3. In the confirmation dialog, keep the preselected options, which adjust the entry requirement to the new mode, and select **Confirm switch**.
+
+The change takes effect immediately. Existing servers, worlds, ownership and quotas are kept. After a switch to Team operations, regular users who have no role on any server can no longer sign in to the panel.
+
+::: warning Caution
+Turning on **Require panel account linking** in Team operations mode keeps new players out: they are asked to sign in to the panel, which this mode does not allow them to do.
+:::
+
+### Optional components {#optional-components}
+
+| Setting | Description |
+| --- | --- |
+| Dedicated lobby server | When on, players choose a server and wait for it to start on a Paper lobby server, which uses about 0.7–0.85 GB of additional memory. When off, the lightweight login space is used. Turning it on for the first time requires accepting the Minecraft EULA. |
+| Custom container images | Turns on the [image whitelist, builds and reviews](/en/guide/images). The platform then downloads the tools needed for builds automatically. When it is turned off, servers that already use a custom image keep running. |
+| Allow member submissions | Allows signed-in regular users to upload modpacks, which are built after review by an admin. |
+
+## Mail service {#mail-relay}
+
+The mail service sends sign-in codes, alert e-mails and [server notifications](/en/guide/server-settings#notifications). Without it, users can still sign in with a passkey, TOTP, a password or a binding code from the game, but no alerts are sent.
+
+1. Get the SMTP address, port, user name and password from the mail provider. Most providers require a separately created app password.
+2. Open **Platform settings → Notifications and retention → Mail delivery** and fill in the fields:
+
+   | Field | Value |
+   | --- | --- |
+   | Server host | For example `smtp.example.com` |
+   | Port | 587 (recommended), 465, 25 or 2525 |
+   | Sender address | An address that the provider allows for this account, without a display name |
+   | User name, Password | The SMTP account. When other settings are changed later, an empty password field keeps the saved password |
+   | Hourly mail cap | At or below the limit of the provider. 120 messages if left empty |
+   | Require an encrypted connection | Keep this on. Turn it off only for a mail server in a trusted internal network |
+
+3. Select **Check and save**. The system sends a test message to the sender address. When it has been sent, the settings are saved and take effect immediately.
+4. Verify the e-mail address of the Owner under **Account → Email Verification**. Alerts are sent only to an Owner whose address is verified.
+5. Return to **Mail delivery**, select **Send test message**, and make sure that it arrives.
+
+If saving fails, check the following:
+
+| Error | Cause |
+| --- | --- |
+| The server cannot be reached | The address or port is wrong, or the cloud provider blocks outbound mail ports. Most cloud providers block port 25 by default; use 587 or 465. |
+| Encryption fails | The port does not match the type of encryption, or the certificate of the mail server is invalid |
+| Authentication fails | The user name or password is wrong, or an app password is required |
+| The sender address is refused | The sender address has not been authorised at the provider |
+
+For other mail issues, see [E-mails do not arrive](/en/operations/troubleshooting#mail-problems).
+
+**Revert to install-time settings** deletes the mail settings saved in the panel. A normal installation has no install-time mail settings, so the platform then stops sending mail.
+
+::: info Note
+The SMTP password is stored in plain text in the platform database, and is also contained in the database backups on the host. Use a dedicated mailbox, and store backups copied off the host in a safe place.
+:::
+
+## Startup and wake policy {#wake-policy}
+
+These settings are under **Player entry → Startup and wake policy** and take effect as soon as **Save and apply** is selected:
+
+| Setting | Description |
+| --- | --- |
+| Running server limit | 0–10000; `0` means no limit. Once the limit is reached, no further servers can be started, whether from the panel, by joining players or by schedules. Lowering the limit does not stop running servers. |
+| Wake cooldown | 0–3600 seconds; `0` means no limit. The shortest time between two wakes of the same server. |
+
+If the host is short of memory, a server waits until memory is released, even if the limit has not been reached.
+
+## Monitoring heartbeat {#heartbeat}
+
+If the whole host goes down, Felis cannot send an alert itself. An external service can watch for this: Felis requests a given address every 5 minutes, and when the requests stop, the service notifies the administrator.
+
+1. Create a check with a period of 5 minutes at a monitoring service such as [Healthchecks.io](https://healthchecks.io), and copy its address.
+2. Open **Platform settings → Notifications and retention → Monitoring heartbeat**, enter the address and save it.
+
+Treat the address like a key. Once saved, only its protocol and host name are shown. After removing the address, also pause the check at the monitoring service. For details, see [External heartbeat](/en/operations/monitoring#heartbeat).
+
+## Backup and audit retention {#retention}
+
+These settings are under **Notifications and retention → Backup and audit retention** and take effect when **Save retention settings** is selected:
+
+| Group | Field | Range | Default |
+| --- | --- | --- | --- |
+| Manual backups | Kept per server | 1–100 | 5 |
+| | Days kept | 1–3650 | 30 |
+| | Minutes between two backups | 0–1440; `0` means no limit | 10 |
+| Scheduled restore points | Interval (hours) | 0–720; `0` turns them off | 24 |
+| | Kept per server | 1–100 | 7 |
+| | Days kept | 1–3650 | 90 |
+| Store and audit | Days a removed world's archive is kept | 1–3650 | 90 |
+| | Backup store cap (GiB) | `0` means no limit | 0 |
+| | Days audit rows are kept | 30–3650; `0` keeps them forever | 365 |
+
+How a change affects existing backups:
+
+- A shorter number of days applies only to backups created afterwards. A longer one also extends existing backups.
+- After the number of backups kept has been lowered, each server deletes its surplus backups when it creates the next backup of the same kind.
+- Setting a backup store cap does not delete existing backups. When the cap is reached, manual backups of regular users and scheduled restore points are paused. The cap is divided equally among the owners who have backups; admins are not limited.
+
+To free disk space immediately, see [Freeing disk space](/en/operations/storage#free-space).
+
+## API keys {#api-keys}
+
+With an API key, a script can call the API as a user, for example to start a server automatically.
+
+1. Open **Platform settings → Access and security → API keys** and turn on **Allow users to create API keys**.
+2. Select **Save API key setting**.
+3. Users select **Create key** under **Account → API keys**. Each account can have up to 10 keys.
+
+When the setting is turned off, all existing keys stop working immediately. When it is turned on again, keys that have not expired or been revoked work again.
+
+Admins and the Owner can also create admin keys, which can call the management API. Admin keys are valid for at most 90 days and work only on the hostname of the admin console. For the request format and examples, see [API keys](/en/reference/api#api-keys).
+
+## Branding {#branding}
+
+These settings are under **General → Branding**. Visitors see them the next time the panel loads:
+
+| Setting | Description |
+| --- | --- |
+| Panel name | Up to 40 characters. Felis is shown if it is empty |
+| Logo | Shown in the sidebar, the top bar and the sign-in page; at most 256 KiB |
+| Sign-in background image | At most 2 MiB |
+| Sign-in notice | Up to 1000 characters of plain text, shown above the sign-in card |
+| Show “Powered by Felis” | Shows a credit link on the sign-in page and at the bottom of the sidebar. On by default |
+
+Images must be PNG or WebP files, and a PNG may be at most 4096 pixels wide and high. An uploaded image is saved immediately. For the other settings, select **Save branding settings**.
+
+## Default interface language {#default-language}
+
+Under **General → Default interface language**, choose **Follow browser language**, 简体中文 or English for users who open the panel for the first time. The language that a user chooses takes precedence. With **Follow browser language**, the panel is shown in English if the browser language is not supported. Notification e-mails always contain both Chinese and English.
+
+## Access and security {#access-security}
+
+Actions on the **Access and security** tab restart the panel or the game proxy. The panel is briefly unavailable after a change of the access method, the domain or the upload storage. A change of the domain or of the game proxy memory also disconnects all online players. Only one action can run at a time, and its progress and log are shown on the page.
+
+**System server completion** creates a missing login space or lobby again, and sets the default idle action for servers that have none; see [A system server is missing](/en/operations/troubleshooting#system-servers-missing).
+
+## Audit log {#audit-log}
+
+Felis records management actions and sensitive actions, including the creation, backup and deletion of servers, changes to files, schedules, changes to platform settings, and refused sign-ins.
+
+### Searching the records {#audit-browse}
+
+Open **Platform → Audit log**. The latest records are shown first. The following filters can be combined:
+
+| Filter | How it matches | Example |
+| --- | --- | --- |
+| Actor | Contains the text | `alice` |
+| Action | Starts with the text | `server.` (all server actions), `file.delete` |
+| Target | Matches exactly | The name of a server |
+| From, Until | In the time zone of the browser | |
+| Keyword | Searches the actor, action, target and parameters | `op.` |
+
+Common actions:
+
+| To find | Action |
+| --- | --- |
+| Who deleted or changed files | `file.` |
+| Who created, assigned or deleted servers | `server.` |
+| Backups created, downloaded or deleted | `backup.` |
+| Changes to platform settings | `platform.`; `smtp.` for the mail service, `auth_sources.` for authentication sources |
+| Refused sign-ins | `auth.` |
+
+Select a record to see the client address, the browser and the parameters. Records of changes show the values before and after.
+
+### Export and retention {#audit-export}
+
+Audit records are kept for 365 days by default; change this under [Backup and audit retention](#retention). To keep them longer, export them before they expire:
+
+1. Open **Maintenance & Backups → Backups** and find **Audit log export**.
+2. Choose the start and end dates and select **Download**. The file is in JSON Lines format, with one record per line.
+
+They can also be exported on the host:
+
+```bash
+sudo felis db audit-export -since 2026-01-01 -until 2026-07-01 > felis-audit-2026h1.jsonl
+```
+
+The export includes the start date and excludes the end date. Dates are in UTC.

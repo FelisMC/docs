@@ -1,74 +1,68 @@
 ---
-layout: home
-title: Felis
-description: A Kubernetes-based Minecraft server hosting platform. One command deploys it; server lifecycle, backups and player access are managed automatically.
-
-hero:
-  name: Felis
-  text: Minecraft server hosting
-  tagline: Built on Kubernetes and k3s. One command deploys it; starting and stopping servers, backups and player access are managed automatically.
-  image:
-    src: /felis-logo.svg
-    alt: Felis
-  actions:
-    - theme: brand
-      text: Installation
-      link: /en/guide/deployment
-    - theme: alt
-      text: GitHub
-      link: https://github.com/FelisMC/Felis
-
-features:
-  - title: On-demand start and stop
-    details: A player's connection wakes the target server; the player waits in the lobby and is moved in once it is ready. Servers with nobody online go to sleep after a set time and free their memory.
-    link: /en/guide/servers#power
-    linkText: Start and sleep
-  - title: Web panel
-    details: Manage the console, whitelist, bans, LuckPerms permissions, files and scheduled tasks in the browser; the Owner handles platform settings and day-to-day operations in the panel.
-    link: /en/guide/servers
-    linkText: Managing servers
-  - title: Backup and restore
-    details: Manual backups, live backups and daily restore points, with backup downloads and world exports; the control-plane database is backed up daily.
-    link: /en/operations/backup#world-backups
-    linkText: Backup and restore
-  - title: Player access
-    details: Players join through a single Velocity game proxy, with Mojang and third-party Yggdrasil authentication sources, a configurable login space, lobby and player entry policy.
-    link: /en/guide/players
-    linkText: Player access
-  - title: Security
-    details: Passkey and email code sign-in; sensitive operations are recorded in the audit log. Game servers are network-isolated, and modpack builds are scanned by Trivy.
-    link: /en/guide/administration#roles
-    linkText: Platform administration
-  - title: Multi-node (experimental)
-    details: A controller node directs several worker nodes, with stopped-server migration and failover.
-    link: /en/guide/distributed#overview
-    linkText: Multi-node deployment
+title: Introduction
+description: Felis is a Minecraft Java Edition server management platform installed on your own Linux host, for creating, starting, backing up and managing several servers in the browser.
 ---
 
-## Overview {#overview}
+# Felis {#felis}
 
-::: danger Development snapshots only
-Only development snapshots are available; public releases have been withdrawn. They are meant for developers testing on isolated hosts; do not use them in production. Felis is in early development, and the FelisMC team accepts no civil or criminal liability for problems arising from its use.
+## What is Felis? {#overview}
+
+Felis is an open-source platform for managing Minecraft Java Edition servers. It is installed on your own Linux host, and servers are created and managed in the browser.
+
+- Runs Paper, Purpur, Fabric, Quilt, Forge, NeoForge, vanilla and custom jars. The platform downloads the server software and Java.
+- Hibernates or stops a server while nobody is online, and starts it when a player connects.
+- Provides a console, a file manager, plugin and mod installation, whitelists and scheduled tasks in the browser.
+- Backs up worlds every day. Backups can be taken while a server is running, restored and downloaded, and encrypted copies can be synchronised to S3-compatible storage.
+- Serves all servers on port 25565 and tells them apart by hostname. Minecraft accounts and third-party authentication sites such as LittleSkin are supported.
+- Supports multiple users, collaborators and resource quotas, and can use additional machines for more capacity (experimental).
+
+::: danger For testing only
+Felis is in early development, and an update may bring incompatible changes or data loss. Use a host that holds no other important data, and do not use Felis in production. The FelisMC team accepts no civil or criminal liability for problems arising from the use of this project.
 :::
 
-Felis is a Kubernetes-based Minecraft server hosting platform. A single install command deploys k3s, PostgreSQL, the control plane and the Velocity game proxy on a Linux host; from then on, creating servers, starting and stopping them, backups and player access are all handled in the web panel.
+## Requirements {#requirements}
+
+- 64-bit Linux (x86_64 or ARM64) with systemd; Ubuntu 24.04 LTS is recommended.
+- 2 CPU cores, 4 GB of memory and 40 GB of disk space.
+- Ports 25565/tcp (game) and 30443/tcp (panel) open.
+
+A domain is optional. The full list is in [Requirements](/en/guide/requirements).
+
+## Installation {#get-started}
+
+Run on the host:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
+```
+
+When the installation finishes, the terminal prints a setup link. Open it in a browser and set up the Owner's sign-in to enter the panel.
+
+[Quick start](/en/guide/quick-start) covers every step from preparing the host to joining the game. Installation options are described in [Installation](/en/guide/deployment).
 
 ## How it works {#how-it-works}
 
-- **Servers**: each Minecraft server runs in k3s, with its world on its own data volume. Admins create servers; users link their game identity, then claim and manage their own servers.
-- **Player access**: players join through the game proxy, authenticate in the login space and then enter the target server; when the target is asleep, Felis wakes it and the player waits in the lobby.
-- **Data protection**: world backups, daily restore points and control-plane database backups are on by default. Encrypted copies can be synced to S3-compatible storage and used to rebuild the whole host on a new machine.
-- **Operations**: host status, alerts, health checks, support bundles and version information are gathered under **Maintenance & Backups** in the panel, and the matching `felis` commands run on the host.
+The installer sets up k3s (a lightweight Kubernetes) on the host and runs all Felis components in it. Day-to-day work takes place in the panel and requires no knowledge of Kubernetes.
 
-## Get started {#get-started}
+- **Panel**: manages servers, users and platform settings, at `https://<host address>:30443` or on your own domain.
+- **Game proxy**: every player connection first reaches the proxy (Velocity). The proxy verifies the account and forwards the connection to the server that matches the address. If that server is not running, it is started first, and the player waits in the login space.
+- **Game servers**: each server runs in its own container, with its own files, memory limit and disk quota.
+- **Backups**: worlds and the platform database are backed up to the host's disk every day. Protection against losing the host requires [off-site copies](/en/operations/offsite).
 
-- [Requirements](/en/guide/requirements#supported-hosts): supported systems, sizing and network requirements.
-- [Installation](/en/guide/deployment#install): install Felis and create the first Owner.
-- [Managing servers](/en/guide/servers#create-server): create, claim and maintain servers.
-- [Player access](/en/guide/players#joining): how players join servers and link their accounts.
-- [Operations overview](/en/operations/#components): the components on the host and routine operations.
-- [Troubleshooting](/en/operations/troubleshooting#first-steps): find problems by symptom.
+[Architecture](/en/reference/architecture) describes how the components relate to each other.
+
+## Next steps {#next}
+
+- [Quick start](/en/guide/quick-start): install Felis, create the first server and join the game.
+- [Creating a server](/en/guide/create-server) and [Server software](/en/guide/software): software, versions and options.
+- [Connecting to a server](/en/guide/players) and [Player entry and authentication](/en/guide/player-entry): IP addresses, domains and third-party authentication.
+- [Backups and restore](/en/guide/server-backups): manual backups, automatic backups and restoring.
+- [Upgrading](/en/operations/upgrade): update Felis.
+- [Installation and platform problems](/en/operations/troubleshooting) and [FAQ](/en/guide/faq).
+- [Known limitations](/en/reference/limitations): features that are not available yet.
+
+Problems and suggestions can be submitted to [GitHub Issues](https://github.com/FelisMC/Felis/issues).
 
 ## Acknowledgements {#acknowledgements}
 
-Felis is built on [Kubernetes](https://kubernetes.io/), [k3s](https://k3s.io/), [Cloudflare Zero Trust](https://www.cloudflare.com/zero-trust/), [PostgreSQL](https://www.postgresql.org/), [React](https://react.dev/), [Vite](https://vitejs.dev/), [Tailwind CSS](https://tailwindcss.com/) and [Bubble Tea](https://github.com/charmbracelet/bubbletea), and serves [Minecraft](https://www.minecraft.net/). Felis is open source under [AGPL-3.0-only](/en/reference/license#license).
+Felis is open source under [AGPL-3.0-only](/en/reference/license#license). It is built on [Kubernetes](https://kubernetes.io/), [k3s](https://k3s.io/), [Cloudflare Zero Trust](https://www.cloudflare.com/zero-trust/), [PostgreSQL](https://www.postgresql.org/), [React](https://react.dev/), [Vite](https://vitejs.dev/), [Tailwind CSS](https://tailwindcss.com/) and [Bubble Tea](https://github.com/charmbracelet/bubbletea), and serves [Minecraft](https://www.minecraft.net/).

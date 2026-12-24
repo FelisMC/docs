@@ -1,0 +1,109 @@
+---
+title: Cannot connect to a server
+description: Look up the message shown by the Minecraft client to find out why a connection to a server fails and how to solve it.
+searchWords:
+  join-problems: cannot join cannot connect connection failed
+---
+
+# Cannot connect to a server {#join-problems}
+
+Find the message shown by the Minecraft client in the tables below. "X" stands for the name of the server. Solutions that refer to settings in the panel must be carried out by someone who manages the server or by the platform Owner.
+
+## Messages from the client itself {#no-felis-message}
+
+These messages come from the Minecraft client. The connection did not reach Felis, or failed during authentication.
+
+### Connection timed out or refused {#timed-out}
+
+The message is "Connection timed out" or "Connection refused", or the server list never connects. A stopped or hibernated server does not cause these messages.
+
+| Affected | Solution |
+| --- | --- |
+| Only some players cannot connect | Check the spelling of the address and port. Turn off any proxy software or try another network. |
+| Nobody can connect, although it worked before | Confirm that the host is running and that its public IP has not changed, then run `sudo felis status` on the host; see [Players cannot join](/en/operations/troubleshooting#players-cannot-join). |
+| No connection has ever succeeded | Allow 25565/tcp in the security group of the cloud provider and in the firewall of the host; see [Ports](/en/guide/requirements#ports). |
+
+### Other messages {#client-messages}
+
+| Message | Solution |
+| --- | --- |
+| "Unknown host" | Check the spelling of the address, and confirm that the DNS record of the domain points to the host; see [DNS](/en/guide/requirements#dns). |
+| "Invalid session", or a message that only online-mode clients are accepted | Sign in to the launcher again and retry. Offline accounts cannot connect. For an account from a third-party authentication site, the platform must have [added that site](/en/guide/player-entry#add-auth-source); see [Accounts from third-party authentication sites](/en/guide/players#no-premium-account). If the account and the site are in order, make sure that the game identity is not on the [global blacklist](/en/guide/player-entry#blacklist) of the platform. |
+| "Authentication servers are down" | Try again later. For a third-party authentication site, select **Test connection** under **Platform → Authentication sources** to check whether the site is available. |
+| "Outdated client" or "Outdated server" | Use the game version of the server. |
+
+## Refused while connecting {#join-refusals}
+
+| Message | Cause | Solution |
+| --- | --- | --- |
+| No destination is configured for this entry. Contact the administrator. | The connection used an IP address or an unknown domain, and the platform has no server assigned to such connections. | Use the server's own address, or [choose a default server](/en/guide/player-entry#single-server). |
+| Signed in. This address leads to no server; reconnect using the server's own address. | Same as above, after the web sign-in was completed. | Same as above. |
+| The destination is offline. Reconnect later. | The server is stopped, and the platform is set not to start it automatically. | Start the server in the panel, or change [When the destination is offline](/en/guide/player-entry#entry-offline) to **Start automatically and wait**. |
+| The fallback server is unavailable. Reconnect later. | Neither the destination nor the fallback server is running. | Start the fallback server. |
+| The waiting space is unavailable. Contact the administrator. | The login space or the lobby is not running. | Start it under **Admin → Login & lobby**. |
+| The Felis login gate is unavailable. Please reconnect shortly. | The login space or the game proxy is starting or has failed. | Wait and try again. If it continues, see [Players cannot join](/en/operations/troubleshooting#players-cannot-join). |
+| Identity or routing service is unavailable. Reconnect later. | The Felis control plane does not respond. | Same as above. |
+| This game identity is barred. | The game identity is on the platform's [global blacklist](/en/guide/player-entry#blacklist). | Contact the platform Owner. |
+| « X » is no longer available. | The server has been deleted. | Check the server address. |
+
+## The server cannot start automatically {#start-refused}
+
+| Message | Cause | Solution |
+| --- | --- | --- |
+| You're not allowed to start « X ». | The autostart policy of the server does not let this player start it. | Start the server in the panel, or change the [autostart policy](/en/guide/server-power#autostart). |
+| « X » is under maintenance (restore, backup or file edit). Please try again shortly. | A backup, restore or file change is in progress. | Try again later. |
+| The cluster is at capacity right now — « X » can't start. Please try again later. | The number of running servers has reached its limit. | Stop other servers, or change the [running server limit](/en/guide/platform-settings#wake-policy). |
+| « X » failed to start and its automatic retries are spent. | The server failed to start several times. | See [Server does not start](/en/guide/server-problems). |
+| « X » sat idle too long and its world is being archived, so it can't start. | Nobody joined the server for a long time, and its world is being moved to the archive. | See [Servers nobody joins](/en/guide/delete-server#idle-removal). |
+| « X » has been given up or is being deleted, so it can't be started. | The owner gave the server up, or an admin is deleting it. | Until it is processed, this can be [undone](/en/guide/delete-server#give-up-or-delete) on the server page. |
+| Automatic startup was refused. Contact the administrator to check permissions, maintenance and capacity. | The player connected directly to this server, and it could not start for one of the reasons above. | Check the autostart policy, any running backup or restore, and the running server limit, in this order. |
+| Couldn't start « X » right now. Try again shortly. | The start failed for another reason. | Try again later. If it continues, check the status of the server in the panel. |
+
+## Waiting for a start {#waiting}
+
+These messages mean that the server is starting. Stay connected:
+
+- "Starting « X » — you'll be moved in automatically."
+- "Waiting for « X » to start. Connection proceeds automatically when ready."
+- "« X » is still starting (N min so far); you'll be moved in when it's ready."
+- "« X » timed out starting; retrying automatically (attempt N)…"
+
+By default, one start may take up to 5 minutes. After a timeout, it is retried automatically, up to 3 times. After "Timed out waiting for « X »." or "« X » is taking longer than expected to start. Reconnect later.", check the status of the server in the panel; see [Server does not start](/en/guide/server-problems).
+
+## Held in the login space {#login-space}
+
+| Message | Solution |
+| --- | --- |
+| Login timed out. Please reconnect. | The web sign-in was not completed within 600 seconds (the default). Reconnect to get a new binding code. |
+| The login service is busy — retrying… | Stay connected. |
+| Login service unavailable, please reconnect shortly. | Reconnect later. If it continues, see [Players cannot join](/en/operations/troubleshooting#players-cannot-join). |
+| Could not reach the lobby. Please reconnect. | Reconnect. If it continues, confirm under **Admin → Login & lobby** that the lobby is running. |
+| Finish signing in before joining a server. | Complete the [first web sign-in](/en/guide/players#first-sign-in). |
+| Your account is no longer linked. Reconnect to sign in again. | The link between the game identity and the panel account was removed. Reconnect and sign in again. |
+
+Messages during the web sign-in:
+
+| Message | Solution |
+| --- | --- |
+| The binding code is invalid or expired. Obtain a new code. | Reconnect to the server, or run `/link` in the game to get a new code. |
+| The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel. | Turn off [Require panel account linking](/en/guide/player-entry#web-login), so that players can join without signing in to the panel. An account that needs to manage a server can be [added as a collaborator](/en/guide/collaborators). |
+| This is a staff account — use Operator sign-in instead. | Admins and the Owner sign in on the admin console; see [Sign-in for the Owner and admins](/en/guide/administration#staff-sign-in). |
+
+If the sign-in page does not open and its address starts with `10.`, `172.16`–`172.31` or `192.168.`, the link contains the private address of the host. The platform needs a domain; see [Addresses without a domain](/en/operations/access#no-domain).
+
+## Disconnected after entering {#kicked}
+
+| Message | Solution |
+| --- | --- |
+| Couldn't connect you to « X ». Reason: … | The text after "Reason" comes from the game server. Use the table below. |
+| « X » disconnected you. Reason: … | Same as above. |
+| « X » has stopped. | The server was stopped, or hibernated because nobody was online. Join again. |
+| Lost the connection to « X »; you'll be moved back in once it's up again. | Stay connected. |
+
+| Reason given | Solution |
+| --- | --- |
+| Not on the whitelist | [Add the player to the whitelist](/en/guide/server-players#whitelist). |
+| Banned | [Lift the ban](/en/guide/server-players#ban) on the **Players** tab. |
+| The server is full | Try again later, or raise the [player limit](/en/guide/game-settings#common-settings). |
+| Version mismatch | Use the game version of the server. |
+| Missing or different mods | Install the same loader and mods as the server. |

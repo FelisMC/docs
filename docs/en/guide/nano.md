@@ -1,6 +1,6 @@
 ---
 title: Felis-nano
-description: Login control for a Velocity network you run yourself, with multiple authentication sources, accounts, a panel and in-game commands.
+description: Login control for a self-managed Velocity network, with multiple authentication sources, accounts, a panel and in-game commands.
 ---
 
 # Felis-nano {#nano}
@@ -11,8 +11,8 @@ Felis-nano is the minimal form of Felis and handles login control only. The oper
 
 | Area | Contents |
 | --- | --- |
-| Login | Mojang accounts and third-party Yggdrasil authentication sources side by side. Player UUIDs are derived as on the full platform; see [Authentication sources](/en/guide/players#auth-sources). |
-| Accounts | Panel sign-in (passkey, email code, in-game approval), game account linking, session management and personal API tokens. |
+| Login | Mojang accounts and third-party Yggdrasil authentication sources side by side. Player UUIDs are derived as on the full platform; see [Authentication sources](/en/guide/player-entry#auth-sources). |
+| Accounts | Panel sign-in (passkey, e-mail code, in-game approval), game account linking, session management and personal API tokens. |
 | Administration | User management, authentication sources, the audit log, mail delivery, the default interface language and the panel's appearance. |
 | In-game commands | `/link`, `/felis web` and `/felis web op approve <code>`. |
 
@@ -141,7 +141,7 @@ Plugin settings:
 | `panel-hostname`, `admin-hostname` | Panel hostnames shown in in-game messages. |
 | `panel-port` | Public port of the panel. Set `443` when a reverse proxy serves the panel on port 443. |
 
-Players of a third-party authentication source start their client through [authlib-injector](https://github.com/yushijinhun/authlib-injector), pointed at that source's site. Authentication sources are added on the panel's **Authentication sources** page; see [Authentication sources](/en/guide/players#auth-sources).
+Players of a third-party authentication source start their client through [authlib-injector](https://github.com/yushijinhun/authlib-injector), pointed at that source's site. Authentication sources are added on the panel's **Authentication sources** page; see [Authentication sources](/en/guide/player-entry#auth-sources).
 
 ## Owner setup {#owner}
 
@@ -153,9 +153,9 @@ sudo docker compose exec -u 0 felis-nano felis nano setup
 
 Once the Owner has completed setup, the command prints only the sign-in address.
 
-When `felis.toml` has an `[smtp]` section, the setup page sends a code to the email address the Owner enters, and verifying it completes setup; a passkey can be added later on the **Account** page. Without mail delivery, the setup page records an email address and then creates a passkey. Browsers create passkeys only under a trusted certificate, so with a self-signed certificate use one of the following:
+When `felis.toml` has an `[smtp]` section, the setup page sends a code to the e-mail address the Owner enters, and verifying it completes setup; a passkey can be added later on the **Account** page. Without mail delivery, the setup page records an e-mail address and then creates a passkey. Browsers create passkeys only under a trusted certificate, so with a self-signed certificate use one of the following:
 
-- Add an `[smtp]` section to `felis.toml`, run `sudo docker compose restart felis-nano`, then open the setup page again and complete setup with an email code.
+- Add an `[smtp]` section to `felis.toml`, run `sudo docker compose restart felis-nano`, then open the setup page again and complete setup with an e-mail code.
 - Replace the certificate in `certs/` with a trusted one, then run `sudo docker compose restart felis-nano`.
 - Serve the panel through a reverse proxy on port 443; see [Reverse proxy](#reverse-proxy).
 

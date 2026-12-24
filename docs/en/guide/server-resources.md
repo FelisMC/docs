@@ -1,0 +1,78 @@
+---
+title: Performance and resources
+description: View the CPU, memory and disk usage of a server, investigate lag, change memory and the disk quota, and the rules for account quotas.
+searchWords:
+  lag: slow latency TPS
+  disk-full: hard drive full
+---
+
+# Performance and resources {#server-resources}
+
+Each server has its own memory limit, CPU limit and disk quota, which are changed under **Settings → Resources**. Current usage is shown on the **Monitoring** tab.
+
+## Resource usage {#resource-usage}
+
+The **Monitoring** tab shows the current CPU, memory and disk usage, and charts of CPU and memory for the last hour. It updates every 15 seconds.
+
+| Item | Meaning |
+| --- | --- |
+| CPU | Percentage of **CPU Limit**, or the number of cores in use if no limit is set. |
+| Memory | Usage and limit of the whole server process, including memory outside the Java heap. It is therefore higher than the value shown by plugins. |
+| Disk usage | Space used, the quota, and the time of the last measurement. |
+
+**Activity** lists recent starts, stops and crashes with their causes. The charts start over after the platform restarts.
+
+## Memory {#memory}
+
+1. Open the **Settings** tab and change **Memory** under **Resources**.
+2. Select **Save Config**, then **Restart**.
+
+The Java heap is sized from this value, so `-Xmx` is not needed. Memory cannot exceed the [quota](#quotas) of the account and is also limited by the memory available on the host.
+
+If the console shows "The server process exceeded its memory limit", add memory, remove some plugins or mods, or reduce the view distance.
+
+## Lag {#lag}
+
+Check in this order:
+
+1. **Resource usage**: look at the CPU and memory charts for the last hour on the **Monitoring** tab.
+2. **CPU close to the limit**: raise or clear **CPU Limit** in **Settings**. The change takes effect after a restart.
+3. **Memory close to the limit**: [add memory](#memory).
+4. **View distance**: lower **View distance (chunks)** and **Simulation distance (chunks)** in `server.properties`, for example to 8 and 6. The change takes effect after a restart.
+5. **Plugins and mods**: on the **Plugins and mods** tab, disable recently installed items one at a time, restart, and see whether the lag improves.
+6. **Profiling**: run `mspt` or `tps` in the console (Paper and Purpur). For a detailed analysis, install [spark](https://spark.lucko.me/) and run `spark profiler`. The panel does not show TPS.
+
+If all servers on the platform lag, the host is usually overloaded. If only some players have high latency, the cause is usually their network.
+
+## Disk quota {#disk-quota}
+
+**Storage** is the disk quota of a server. It is entered at creation and can be changed in **Settings**. The new value must be larger than the space already used.
+
+- Usage covers worlds, plugins, configuration, logs and temporary files, and is still measured after the server stops. Backups do not count towards this quota.
+- The platform measures about once a minute. With many servers or large files, updates may be delayed, so usage may exceed the quota for a short time.
+- After 3 failed measurements in a row, the platform treats the quota as full.
+- Before uploading, extracting or copying files, the platform checks the remaining space and refuses the operation if there is not enough.
+- If the disk of the host is full, writes may fail even when the quota has space left.
+- If the cluster uses a storage class that enforces volume sizes, the quota should not exceed the size of the world volume at creation.
+
+### Disk full {#disk-full}
+
+At 90% of the disk quota, the panel shows a warning. At 100%, the server stops and cannot start until usage goes down:
+
+1. Increase **Storage** under **Settings → Resources** and save; or open the **Files** tab and delete files that are not needed, for example old logs in `logs`, old worlds left after renaming, and archives that have been extracted. The file manager works while the server is stopped.
+2. Wait a few minutes until **Disk usage** on the **Monitoring** tab shows a new sample time and the usage is below the quota.
+3. Select **Wake**. The server does not start again by itself.
+
+If the panel keeps showing "Current disk usage is unavailable", [check the state of the platform](/en/operations/troubleshooting#check-status) on the host.
+
+## Account quotas {#quotas}
+
+The platform Owner can limit how many servers each account owns and their total CPU, memory and storage; see [Quotas](/en/guide/administration#quotas). The following actions are refused if they exceed the quota:
+
+- creating or claiming a server;
+- increasing the CPU, memory or storage of a server;
+- receiving servers through an account transfer.
+
+All servers count towards the quota, including stopped ones. Lowering a quota does not affect existing servers.
+
+If the account has a CPU quota, every server must have a **CPU Limit** before its memory or storage can be increased.
