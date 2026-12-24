@@ -93,7 +93,7 @@ Step 6 runs the install command again on the controller. If there is a new versi
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker
    ```
 
-   If the controller runs a release, use the install command printed in step 2 instead, so that the versions match.
+   If the controller runs a release, use the install command printed in step 2 instead, so that the versions match. If the host has no swap space, the command also creates a [swap file](/en/guide/requirements#swap).
 
 4. **Join the cluster.** Run this on the worker node:
 
@@ -123,13 +123,17 @@ Step 6 runs the install command again on the controller. If there is a new versi
 
 Existing servers keep running on their machine. To move them, [migrate](#migrate-server) them.
 
+If a server on a worker node uses [extra ports](/en/guide/server-settings#extra-ports), the external ports shown in the panel (30000–32767) must also be opened in the security group and firewall of that worker node.
+
+Running the command of step 3 again on a node that has already joined updates its k3s. The node stays joined and approved, and no new token is needed; see [Upgrading k3s](/en/operations/upgrade#k3s).
+
 ### If approval is refused {#node-approval}
 
 A node does not run game servers until it is approved. On approval, the platform checks that the node is online and that its CPU architecture and k3s version match those of the controller.
 
 | Message | What to do |
 | --- | --- |
-| `candidate node … kubelet version … does not match controller …` | The k3s versions differ. Run the install command again on the machine with the older version, starting with the controller |
+| `candidate node … kubelet version … does not match controller …` | The k3s versions differ. Run the install command again on the controller, then the command of [step 3](#add-worker-steps) on the worker node, and approve the node again |
 | `candidate node … architecture … does not match controller …` | The CPU architectures differ. Use a machine with the same architecture as the controller |
 | The node is lost | Check 8472/udp and 6443/tcp, and run `sudo journalctl -u k3s-agent -n 100` on the worker node |
 

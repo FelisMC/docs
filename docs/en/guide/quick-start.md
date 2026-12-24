@@ -49,19 +49,9 @@ sudo ufw allow from 10.42.0.0/16
 sudo ufw allow from 10.43.0.0/16
 ```
 
-### Add swap space {#swap}
+### Swap space {#swap}
 
-Swap space is recommended on a host with 4 GB of memory. Felis also uses it to hibernate servers with nobody online; without enough swap, servers are stopped instead. Check with `swapon --show`. If it prints nothing, run:
-
-```bash
-sudo fallocate -l 4G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-```
-
-Sizes for other hosts are listed in [Swap space](/en/guide/requirements#swap).
+If the host has no swap space, the installer creates a swap file that holds hibernated servers. No manual steps are needed. For the size and for adding swap space manually, see [Swap space](/en/guide/requirements#swap).
 
 ## Install Felis {#install}
 
@@ -76,7 +66,7 @@ The installer downloads components from GitHub, `get.helm.sh`, `ghcr.io` and Doc
 When the installation finishes, the terminal prints the setup link, followed by a list of useful commands:
 
 ```text
-https://10.0.0.5:30443/setup#token=……
+https://203.0.113.10:30443/setup#token=……
 ```
 
 If the installer stops partway, look up the last error line in [The installer stops](/en/operations/troubleshooting#installer-stops).
@@ -85,7 +75,7 @@ If the installer stops partway, look up the last error line in [The installer st
 
 The setup link is valid for 30 minutes and can be used once.
 
-1. Check the address in the link. Addresses starting with `10.`, `172.16`–`172.31` or `192.168.` are private addresses of the host. To open the link from the internet, replace the address with the public IP and keep the rest, for example `https://203.0.113.10:30443/setup#token=……`.
+1. Check the address in the link. On hosts of the major cloud providers it is the public IP. Addresses starting with `10.`, `172.16`–`172.31` or `192.168.` are private addresses of the host. To open such a link from the internet, replace the address with the public IP and keep the rest.
 2. Open the link in a browser. Felis uses a self-signed certificate by default. When the browser warns that the connection is not private, choose **Advanced** and continue.
 3. The **Instance initialization** page has five steps. Leave the first four unchanged and select **Admin credentials**.
 4. Set up a sign-in method for the Owner:
@@ -108,7 +98,7 @@ If the page does not open, see [The panel does not open](/en/operations/troubles
 ## Create a server {#create}
 
 1. On the **Dashboard**, select **Create first server**.
-2. Enter a **Server name**, for example `survival`. If the name contains no Latin letters or digits, for example because it is entirely in Chinese, enter lowercase letters in the **Name** and **Subdomain** fields, which open automatically.
+2. Enter a **Server name**, for example `survival`. If the name contains no Latin letters or digits, for example because it is entirely in Chinese, enter lowercase letters in the **ID** and **Subdomain** fields, which open automatically.
 3. For **Server software**, choose **Paper**. For **Game version**, keep the default, which is the newest release. Mods require Fabric, Forge or NeoForge; see [Server software](/en/guide/software#types).
 4. For **Memory**, enter `2` on a 4 GB host, or `4` on a host with 8 GB or more.
 5. For **Autostart policy**, choose **Public — any player join wakes it**.
@@ -117,32 +107,13 @@ If the page does not open, see [The panel does not open](/en/operations/troubles
 
 If the status changes to **Failed to start**, see [Server does not start](/en/guide/server-problems).
 
-## Set the default server {#entry}
-
-Felis sends players to a server according to the address they connect to. A connection by IP address carries no server name, so a default server must be chosen:
-
-1. Open **Platform → Platform settings** and select the **Player entry** tab.
-2. Under **Player entry policy**, set:
-
-   | Setting | Value |
-   | --- | --- |
-   | Entry mode | **Direct to main server** |
-   | Main server | The server created above |
-   | When the destination is offline | **Start automatically and wait** |
-   | Startup waiting space | **Login space (Limbo)** |
-   | Require panel account linking | Off |
-
-3. Select **Save entry policy**.
-
-::: warning
-Selecting **Direct to main server** changes **When the destination is offline** to **Reject with an explanation**. Change it back to **Start automatically and wait**; otherwise joining the game cannot wake a hibernated server.
-:::
-
 ## Join the game {#join}
 
 1. Start Minecraft Java Edition in the same version as the server.
 2. Select **Multiplayer → Add Server**, enter the public IP of the host as the server address, and select **Done**.
 3. Select the server and join.
+
+While the platform has only one server, connections by IP address enter that server. With several servers, they enter the one created first. [Another default server](/en/guide/player-entry#single-server) can be chosen, or [a domain](/en/operations/access#change-domain) gives each server an address of its own.
 
 Other players join with the same version and address. Felis accepts Minecraft accounts. Accounts from LittleSkin and other third-party authentication sites require an [authentication source](/en/guide/player-entry#add-auth-source).
 

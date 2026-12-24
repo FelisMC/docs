@@ -15,7 +15,7 @@ If another account cannot sign in, the Owner creates a sign-in link for it under
 | --- | --- |
 | Another sign-in method still works (TOTP, password, passkey) | Sign in with it and replace the lost method on the **Account** page |
 | First installation, the setup link has expired or has been used, and no sign-in method has been set | Run `sudo felis setup-link -new-link`; see [Opening the setup link](/en/guide/deployment#setup-link) |
-| The passkey stopped working after a change of the domain | Return to the old domain, or use emergency access as described below; see [Locked out after changing the domain](/en/operations/access#locked-out-after-change) |
+| The passkey stopped working after a change of the domain | With a verified e-mail address and the mail service set up, sign in with an e-mail code. Otherwise, return to the old domain or use emergency access as described below; see [Locked out after changing the domain](/en/operations/access#locked-out-after-change) |
 | Any other case | Use emergency access |
 
 ## Recovery with emergency access {#break-glass}
@@ -31,12 +31,8 @@ This requires root access to the host, and the panel service and the database mu
 2. Choose the first item, **Provision or reset the Owner account**, and press Enter.
 3. Under **Admin username**, enter the username of the Owner or of any admin. The platform sends a 6-digit code to the verified e-mail address of that account.
 4. Enter the code, which is valid for 10 minutes. If the e-mail does not arrive, or the mail service has not been set up, enter `OVERRIDE` in capital letters to continue.
-5. Under **Owner username**, enter the username of the existing Owner (`owner` by default). Under **Owner email**, enter the current e-mail address of the Owner.
+5. Under **Owner username**, enter the username of the existing Owner (`owner` by default). Leave **Owner email** empty to keep the current address. If that address can no longer be used, or someone else may control it, enter a new one.
 6. Copy the sign-in link shown at the end and open it in a browser. It is valid for 30 minutes and can be used once. If it contains a private address on a cloud server, replace that address with the public IP address.
-
-::: warning Do not leave Owner email empty
-An empty field removes the e-mail address of the Owner, who then no longer receives alerts.
-:::
 
 Press Esc at any time to quit without changing anything.
 
@@ -45,7 +41,7 @@ Press Esc at any time to quit without changing anything.
 The recovery removes the password and the TOTP authenticator of the Owner. Passkeys are kept. After signing in, complete these steps on the **Account** page:
 
 1. Under **Authenticator and password**, configure TOTP again and set a password.
-2. Under **Passkeys**, delete the passkeys that no longer work. As long as a passkey is stored in the account, e-mail codes cannot be used.
+2. Under **Passkeys**, delete the passkeys that no longer work. As long as the account has a passkey for the current domain, e-mail codes cannot be used.
 3. If the e-mail address has changed, verify it again under **Email Verification**.
 
 ## Preventing another lockout {#prevention}

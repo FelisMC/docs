@@ -156,14 +156,17 @@ sudo k3s kubectl -n felis logs deploy/felis-operator --tail=500
 | `Helm deployment of … failed` | 查看该行上方的 Helm 错误 |
 | `felis-api did not become Ready in time` | 镜像可能仍在下载。执行 `sudo felis status` 查看，数分钟后重新运行安装命令 |
 
-`WARNING: firewalld is not active…` 仅为提醒，单机部署可以忽略，但须自行放行 [25565 与 30443 端口](/guide/requirements#ports)。
+以下 `WARNING` 表示主机的防火墙须手动设置，见[端口](/guide/requirements#ports)。未放行网段 `10.42.0.0/16` 与 `10.43.0.0/16` 时，平台无法启动。
+
+- `ufw is active …`：执行随后列出的各条 `sudo ufw allow …` 命令；
+- `iptables on this host rejects connections …`：在主机的防火墙规则中放行随后列出的端口与网段。
 
 ### 面板打不开 {#panel-unreachable}
 
 安装完成后无法打开面板或设置链接时，依次检查：
 
 1. **地址**：必须以 `https://` 开头。未使用反向代理或 Cloudflare Tunnel 时，必须包含端口 `:30443`。
-2. **私有地址**：链接中的地址以 `10.`、`172.16`–`172.31` 或 `192.168.` 开头时，将其替换为主机的公网 IP，链接的其余部分保持不变。
+2. **私有地址**：链接中的地址以 `10.`、`172.16`–`172.31` 或 `192.168.` 开头时，将其替换为主机的公网 IP，链接的其余部分保持不变。需要让之后的链接都使用公网 IP 时，在安装命令中附加 `--public-ip <公网 IP>` 重新运行，见[公网地址](/guide/requirements#public-address)。
 3. **证书警告**：浏览器提示连接不安全属于正常现象，选择「高级」后继续访问。
 4. **浏览器**：在微信或 QQ 中打开的链接，须改用系统浏览器打开。
 5. **端口**：在云服务商的安全组与主机防火墙中放行 30443/tcp。使用 ufw 时执行 `sudo ufw allow 30443/tcp`。
@@ -259,8 +262,8 @@ sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
 
 | 提示 | 处理方法 |
 | --- | --- |
-| 该管理员账户已设置 Passkey，请使用 Passkey 登录。 | 保存有 Passkey 的管理员与所有者不能使用邮箱验证码。Passkey 已丢失时，所有者见[恢复所有者登录](/operations/owner-recovery)，管理员由所有者在「用户管理」中生成登录链接，见[处理用户账户](/guide/administration#user-details) |
-| 该账户为管理员账户——请使用管理员登录。 | 在管理控制台（`op.console.<根域名>`）登录 |
+| 该管理员账户已设置 Passkey，请使用 Passkey 登录。 | 保存有当前域名的 Passkey 时，管理员与所有者不能使用邮箱验证码。Passkey 已丢失时，所有者见[恢复所有者登录](/operations/owner-recovery)，管理员由所有者在「用户管理」中生成登录链接，见[处理用户账户](/guide/administration#user-details) |
+| 该账户为管理员账户——请使用管理员登录。 | 在[管理控制台](/operations/access#panel-hostnames)（默认为 `op.console.<根域名>`）登录 |
 | 操作过于频繁，请稍后重试。 | 等待一分钟后重试。所有用户同时出现时，见[所有人同时被限流](#sign-in-rate-limited) |
 | 邮件服务未配置，无法发送验证码。 | 使用其他方式登录，然后[配置邮件服务](/guide/platform-settings#mail-relay) |
 | 验证码邮件发送失败 | [邮件无法送达](#mail-problems) |
@@ -271,7 +274,7 @@ sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
 | 当前部署已禁用本地登录 | 执行 `sudo felis break-glass`，见[恢复所有者登录](/operations/owner-recovery#break-glass) |
 | 登录服务当前不可用。 | [数据库不可用](#database-unavailable) |
 
-更换面板域名后，原有的 Passkey 全部失效，须重新注册，见[更换域名后无法登录](/operations/access#locked-out-after-change)。
+更换面板域名后，在原域名注册的 Passkey 失效，须重新注册。平台已配置邮件服务且账户的邮箱已验证时，可以先使用邮箱验证码登录；其他情况见[更换域名后无法登录](/operations/access#locked-out-after-change)。
 
 ### 所有人同时被限流 {#sign-in-rate-limited}
 
@@ -338,7 +341,7 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 
 管理功能只能在管理控制台中使用。所有者或管理员看到「当前账户无权执行此操作。」时：
 
-1. 检查浏览器地址栏，确认域名为 `op.console.<根域名>`，与「平台设置 → 访问与安全」中的「管理控制台域名」一致。
+1. 检查浏览器地址栏，确认域名与「平台设置 → 访问与安全」中的「管理控制台域名」一致。默认为 `op.console.<根域名>`，接入 Cloudflare Tunnel 时为 `op-console.<根域名>`。
 2. 通过 SSH 隧道访问 `127.0.0.1` 时同样会被拒绝。在本机的 hosts 文件中将管理控制台域名指向隧道地址，再使用该域名访问。
 
 ### 面板操作报错 {#panel-errors}
@@ -364,7 +367,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
 只有个别玩家无法加入时，按客户端的提示查找，见[无法连接服务器](/guide/join-problems)。所有玩家都无法加入时：
 
 1. **确认端口**：在安全组与主机防火墙中放行 25565/tcp，见[端口](/guide/requirements#ports)。使用 ufw 时执行 `sudo ufw allow 25565/tcp`。
-2. **确认地址**：域名应解析到主机的公网 IP，不能经过 Cloudflare 代理（橙色云朵）。使用 IP 地址连接时，须先[指定默认服务器](/guide/player-entry#single-server)。
+2. **确认地址**：域名应解析到主机的公网 IP，不能经过 Cloudflare 代理（橙色云朵）。有多台服务器时，使用 IP 地址连接须[指定默认服务器](/guide/player-entry#single-server)。
 3. **确认游戏代理**：
 
    ```bash
@@ -440,7 +443,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
 
 启动通常在 5 分钟内完成，首次启动与大型整合包耗时较长。
 
-1. 打开服务器的「控制台」标签页，查看当前阶段与「技术详情」。
+1. 打开服务器的「控制台」标签页，查看当前阶段、「技术详情」与安装输出。
 2. 在主机上查看原因：
 
    ```bash
@@ -454,7 +457,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
    | --- | --- |
    | `Insufficient memory`、可调度内存不足 | 降低服务器的内存，或停止其他服务器 |
    | `Insufficient cpu` | 降低服务器的 CPU 限制，或停止其他服务器 |
-   | `Container install-server exited with code 1` | [服务端安装失败](#software-install) |
+   | 服务端软件未能安装完成 | [服务端安装失败](#software-install) |
    | `ImagePullBackOff`、`ErrImagePull` | 使用服务端软件时见 [Java 运行时不可用](#runtime-unavailable)，使用自定义镜像时见[镜像仓库错误](#registry-errors) |
    | 日志中的插件、模组或配置错误 | 见[反复崩溃](/guide/server-problems#crash) |
    | `Permission denied`、`AccessDeniedException` | 自定义镜像在 `/data` 之外写入了文件，须修改镜像 |
@@ -485,12 +488,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
 1. 按[服务器一直处于「启动中」](#server-stuck-starting)查找并排除原因。
 2. 在「控制台」标签页选择「重试启动」。
 
-服务器可以正常启动，但需要更长的时间时，延长时限（单位为秒，默认 300）：
-
-```bash
-sudo k3s kubectl -n minecraft patch minecraftserver <服务器> --type=merge \
-  -p '{"spec":{"startup":{"timeoutSeconds":900,"readinessTimeoutSeconds":900}}}'
-```
+服务器可以正常启动，但需要更长的时间时，先在服务器的「设置」中延长[启动时限](/guide/server-settings#change-settings)，再重试。时限默认为 5 分钟，最长 60 分钟。
 
 平台记录的原因为 `InvalidSpec` 时，服务器的设置无效，消息中给出具体的字段。
 
@@ -505,7 +503,7 @@ sudo k3s kubectl -n minecraft patch minecraftserver <服务器> --type=merge \
 
 ### 服务端安装失败 {#software-install}
 
-服务端文件在启动前下载并校验。查看失败原因：
+服务端文件在启动前下载并校验，安装过程的输出显示在服务器的「控制台」标签页中。面板无法使用时，在主机上查看：
 
 ```bash
 sudo k3s kubectl -n minecraft logs <服务器>-0 -c install-server
@@ -535,7 +533,7 @@ sudo k3s kubectl -n minecraft logs <服务器>-0 -c install-server
 
 ### 服务器无法停止 {#server-wont-stop}
 
-有玩家在线时，服务器先通知玩家并等待 30 秒，随后保存世界。世界较大或正在备份时，需要数分钟。仍然无法停止时：
+有玩家在线时，服务器先通知玩家并等待 30 秒，期间可以[取消停止](/guide/server-power#stop)，随后保存世界。世界较大或正在备份时，需要数分钟。仍然无法停止时：
 
 1. 在服务器页面选择「强制结束」。
 2. 仍无响应时，所有者在「设置 → 危险操作」中选择「应急停止」。世界不会被删除，但最近尚未保存的改动可能丢失。
@@ -581,7 +579,7 @@ sudo k3s kubectl -n minecraft logs <服务器>-0 -c install-server
 
    | 原因 | 处理方法 |
    | --- | --- |
-   | `insufficient_swap` | [添加交换空间](/guide/requirements#swap)，大小不小于所有休眠服务器的内存之和 |
+   | `insufficient_swap` | [添加交换空间](/guide/requirements#manual-swap)，大小不小于所有休眠服务器的内存之和 |
    | `HibernateSkipped` | 世界无法保存。确认服务器已启用 RCON，见[服务器无人时不休眠或停止](#idle-stop) |
    | `incomplete` | 交换空间不足以容纳全部内存。增加交换空间 |
 

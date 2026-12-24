@@ -64,7 +64,7 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 | `/var/lib/felis` | 保留 | 保留 | 删除 |
 | Helm | 保留 | 保留 | 保留 |
 
-各方式都会移除 `felis` 命令、安装器写入的 k3s 配置，以及安装器在 firewalld 中开放的 30443 与 25565 端口。
+各方式都会移除 `felis` 命令、安装器写入的 k3s 配置、安装器在 firewalld 中开放的 30443 与 25565 端口，以及安装器创建的[交换文件](/guide/requirements#swap)。交换文件中的内容超出主机的可用内存时，脚本保留该文件，并输出重启后用于移除它的命令。自行添加的交换空间保持不变。
 
 使用 `--purge` 时，k3s 中存在其他命名空间、Helm 发布，或 `default` 命名空间中存在用户创建的对象，脚本会列出这些内容并保留 k3s。
 
@@ -86,7 +86,7 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 使用过 Cloudflare Tunnel 且不再重新安装时，在 Cloudflare 中删除：
 
 1. 为 Felis 创建的隧道（Zero Trust → Networks → Tunnels）；
-2. `console` 与 `op.console` 域名的 DNS 记录与 Public Hostname；
+2. 面板与管理控制台域名（默认为 `console` 与 `op-console`）的 DNS 记录与 Public Hostname；
 3. 管理控制台的 Access 应用。
 
 ## 卸载工作节点 {#uninstall-worker}

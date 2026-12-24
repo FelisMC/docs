@@ -28,7 +28,8 @@ Felis 处于早期开发阶段，更新可能带来不兼容的变化或数据�
    ```
 
 2. 等待安装完成。安装器安装 k3s 与 Helm，部署 Felis，并等待面板就绪。
-3. 复制输出末尾的设置链接，它位于「Useful commands」之前。
+3. 查看输出末尾的 `open to the internet: …`，确认其中列出的端口已在安全组与防火墙中放行。
+4. 复制随后输出的设置链接，它位于「Useful commands」之前。
 
 安装器中途停止时，先处理它给出的错误，再重新执行同一条命令。重复执行不会丢失数据或已保存的设置。各错误信息的处理方法见[安装器停止](/operations/troubleshooting#installer-stops)。
 
@@ -36,7 +37,7 @@ Felis 处于早期开发阶段，更新可能带来不兼容的变化或数据�
 
 设置链接形如 `https://<主机地址>:30443/setup#token=……`，30 分钟内有效，只能使用一次。
 
-1. 检查链接中的主机地址。云主机上通常显示私有地址（`10.`、`172.16`–`172.31` 或 `192.168.` 开头），须替换为主机的公网 IP，保留 `:30443/setup#token=……` 部分。
+1. 检查链接中的主机地址。主流云服务商的主机显示公网 IP，见[公网地址](/guide/requirements#public-address)。显示私有地址（`10.`、`172.16`–`172.31` 或 `192.168.` 开头）且须从外网访问时，替换为主机的公网 IP，保留 `:30443/setup#token=……` 部分。
 2. 在浏览器中打开链接。Felis 默认使用自签名证书，浏览器提示证书不受信任时，选择「高级」并继续访问。
 
 链接过期、丢失或已使用时，生成新的链接：
@@ -45,7 +46,7 @@ Felis 处于早期开发阶段，更新可能带来不兼容的变化或数据�
 sudo felis setup-link -new-link
 ```
 
-未设置域名时，可以附加 `-public-host <公网 IP>`，使链接直接使用公网 IP。所有者已有登录方式时，该命令不生成链接；无法登录时，见[恢复所有者登录](/operations/owner-recovery)。
+未设置域名时，可以附加 `-public-host <公网 IP>`，为本次生成的链接指定地址。所有者已有登录方式时，该命令不生成链接；无法登录时，见[恢复所有者登录](/operations/owner-recovery)。
 
 页面打不开时，见[面板打不开](/operations/troubleshooting#panel-unreachable)。
 
@@ -62,7 +63,7 @@ sudo felis setup-link -new-link
 | 管理员凭据 | 所有者的登录方式 | 选择 TOTP 动态口令 |
 
 ::: warning 每个步骤须单独保存
-「下一步」不保存当前步骤的更改。修改设置后，先选择该步骤中的保存按钮：「应用访问方式」「设置域名」「应用存储设置」「保存模式与组件设置」或「检查并保存」。
+「下一步」不保存当前步骤的更改。修改设置后，先选择该步骤中的保存按钮：「应用访问方式」「设置域名」「应用存储设置」「保存模式与组件设置」或「检查并保存」。存在未保存的更改时，离开该步骤前会显示确认对话框。
 :::
 
 设置域名或更改访问方式后，面板会重启，并可能改用新的地址。按页面提示继续即可。
@@ -89,7 +90,7 @@ sudo felis setup-link -new-link
    ```
 
 2. 在浏览器中打开下表中的管理控制台，以所有者身份登录。
-3. 使用 Minecraft Java 版连接 `<主机地址>:25565`。未设置默认主服时，连接会被拒绝并显示原因，这表示游戏端口可以访问。
+3. 使用 Minecraft Java 版连接 `<主机地址>:25565`。尚未创建服务器时，连接会被拒绝并显示原因，这表示游戏端口可以访问。
 
 | 用途 | 使用 IP 地址 | 使用域名 |
 | --- | --- | --- |
@@ -102,7 +103,7 @@ sudo felis setup-link -new-link
 ## 后续步骤 {#next-steps}
 
 1. [创建服务器](/guide/create-server#create-server)。
-2. 没有域名时，[指定默认服务器](/guide/player-entry#single-server)，使玩家可以通过 IP 地址进入。
+2. 没有域名且有多台服务器时，[指定默认服务器](/guide/player-entry#single-server)，决定玩家使用 IP 地址连接时进入哪一台。
 3. [配置邮件服务](/guide/platform-settings#mail-relay)并验证所有者的邮箱，以接收告警邮件。
 4. [设置异地副本](/operations/offsite)，在主机损坏时恢复数据。
 5. [设置域名与受信任的证书](/operations/access)。
@@ -130,6 +131,8 @@ sudo felis setup-link -new-link
 | --- | --- |
 | `--dev`、`--version vX.Y.Z` | 见[发布通道](#channels) |
 | `--accept-eula` | 同意 Minecraft EULA，并在安装时启用正式大厅。未指定时大厅停用，可在面板中启用。 |
+| `--public-ip <IPv4 地址>` | 指定设置链接与面板地址使用的公网 IP，升级时保留。填写 `none` 时使用主机的网卡地址。未指定时，在主流云服务商的主机上自动读取，见[公网地址](/guide/requirements#public-address)。已设置域名时不使用此地址。 |
+| `--no-swap` | 不创建交换文件，见[交换空间](/guide/requirements#swap) |
 | `--worker` | 在工作节点上安装软件，见[多机部署与高可用](/guide/distributed) |
 | `--cli-sha256 <校验和>` | 与 `--worker`、`--version` 一同使用，按控制节点给出的校验和验证 `felis` 命令 |
 | `--ha` | 以主控高可用方式安装第一台控制节点，见[主控高可用](/guide/distributed#controller-ha) |
@@ -143,6 +146,8 @@ sudo felis setup-link -new-link
 | --- | --- | --- |
 | `FELIS_CHANNEL` | 最新稳定版本 | `dev` 或版本标签，等同于 `--dev` 与 `--version` |
 | `FELIS_ACCEPT_EULA` | `false` | `true` 等同于 `--accept-eula` |
+| `FELIS_PUBLIC_IP` | 无 | 等同于 `--public-ip` |
+| `FELIS_NO_SWAP` | `false` | `true` 等同于 `--no-swap` |
 | `FELIS_CLI_SHA256` | 无 | 等同于 `--cli-sha256` |
 | `FELIS_NAMESPACE` | `felis` | 控制面所在的命名空间 |
 | `INSTALL_K3S_VERSION` | 安装器内置的版本 | 更改时须同时以 `FELIS_K3S_INSTALL_SHA256` 提供 k3s 安装脚本的校验和 |
@@ -170,7 +175,8 @@ k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 - `minecraft` 命名空间中的登录空间、正式大厅（启用后）、归档服务与用户创建的游戏服务器；
 - 数据库每日备份、看门狗、版本检查等定时任务；
 - 禁止游戏服务器访问主机与各节点的网络策略；
-- firewalld 已启用时，放行 30443/tcp 与 25565/tcp 的规则。
+- firewalld 已启用时，放行 30443/tcp 与 25565/tcp 的规则；
+- 主机没有交换空间时，位于 `/var/lib/felis/swap` 的交换文件，见[交换空间](/guide/requirements#swap)。
 
 安装结束前，安装器立即执行一次数据库备份、版本检查与 Java 运行时同步。各组件的作用与数据位置见[组件](/operations/#components)。
 

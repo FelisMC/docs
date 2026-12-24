@@ -53,11 +53,12 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 生成创建首位所有者的一次性设置链接，有效期 30 分钟。
 
 ```bash
-sudo felis setup-link [-new-link]
+sudo felis setup-link [-new-link] [-public-host <地址>]
 ```
 
 - 登录空间和大厅系统服务器不存在时先创建它们；创建失败只输出提示，不影响设置链接。
 - 所有者已存在时只输出面板地址；指定 `-new-link` 时签发新的设置链接。已拥有登录凭据的账户不会被重置。
+- 未设置根域名时，`-public-host` 指定本次链接使用的 IP 地址或主机名。省略时使用平台记录的[公网地址](/guide/requirements#public-address)，没有公网地址时使用节点地址。
 - 安装器在安装结束时运行一次该命令。
 
 **更改内容**：签发新链接时，之前签发的未使用链接失效。

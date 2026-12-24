@@ -49,19 +49,9 @@ sudo ufw allow from 10.42.0.0/16
 sudo ufw allow from 10.43.0.0/16
 ```
 
-### 添加交换空间 {#swap}
+### 交换空间 {#swap}
 
-内存为 4 GB 的主机建议添加交换空间。Felis 的休眠功能也使用交换空间保存无人在线的服务器，不足时改为停止服务器。使用 `swapon --show` 检查，没有输出时执行：
-
-```bash
-sudo fallocate -l 4G /swapfile
-sudo chmod 600 /swapfile
-sudo mkswap /swapfile
-sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-```
-
-其他内存容量见[交换空间](/guide/requirements#swap)。
+主机没有交换空间时，安装器自动创建交换文件，用于保存休眠的服务器，无需手动操作。大小的计算方式与自行添加的方法见[交换空间](/guide/requirements#swap)。
 
 ## 安装 Felis {#install}
 
@@ -76,7 +66,7 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.s
 安装完成后，终端输出设置链接，其后为常用命令列表：
 
 ```text
-https://10.0.0.5:30443/setup#token=……
+https://203.0.113.10:30443/setup#token=……
 ```
 
 安装中途停止时，按最后一行错误信息查找[安装器停止](/operations/troubleshooting#installer-stops)。
@@ -85,7 +75,7 @@ https://10.0.0.5:30443/setup#token=……
 
 设置链接 30 分钟内有效，只能使用一次。
 
-1. 检查链接中的地址。以 `10.`、`172.16`–`172.31` 或 `192.168.` 开头的地址是主机的私有地址，从外网访问时须替换为公网 IP，其余部分保持不变，例如 `https://203.0.113.10:30443/setup#token=……`。
+1. 检查链接中的地址。主流云服务商的主机显示公网 IP。以 `10.`、`172.16`–`172.31` 或 `192.168.` 开头的地址是主机的私有地址，从外网访问时须替换为公网 IP，其余部分保持不变。
 2. 在浏览器中打开链接。Felis 默认使用自签名证书，浏览器提示连接不安全时，选择「高级」并继续访问。
 3. 「实例初始化」页面共有五个步骤，前四个保持默认，直接选择「管理员凭据」。
 4. 设置所有者的登录方式：
@@ -108,7 +98,7 @@ sudo felis setup-link -new-link -public-host <公网 IP>
 ## 创建服务器 {#create}
 
 1. 在「仪表盘」中选择「创建第一台服务器」。
-2. 填写「服务器名称」，例如 `survival`。名称中没有英文字母或数字时（例如全部为中文），在自动展开的「名称」与「子域名」中填写小写英文。
+2. 填写「服务器名称」，例如 `survival`。名称中没有英文字母或数字时（例如全部为中文），在自动展开的「标识」与「子域名」中填写小写英文。
 3. 「服务端软件」选择 **Paper**，「游戏版本」保持默认的最新正式版本。安装模组须选择 Fabric、Forge 或 NeoForge，见[服务端软件](/guide/software#types)。
 4. 「内存」填写 `2`（4 GB 主机）或 `4`（8 GB 及以上的主机）。
 5. 「自动启动策略」选择「公开——任意玩家加入即启动」。
@@ -117,32 +107,13 @@ sudo felis setup-link -new-link -public-host <公网 IP>
 
 状态变为「启动失败」时，见[服务器无法启动](/guide/server-problems)。
 
-## 设置默认服务器 {#entry}
-
-Felis 按连接地址将玩家送往对应的服务器。使用 IP 地址连接时没有服务器名称可供区分，须指定一台默认服务器：
-
-1. 打开「平台 → 平台设置」，选择「玩家进入」标签页。
-2. 在「玩家进入策略」中设置：
-
-   | 设置 | 值 |
-   | --- | --- |
-   | 进入方式 | 直达主服 |
-   | 默认主服 | 刚创建的服务器 |
-   | 目标未运行时 | 自动启动并等待 |
-   | 启动等待空间 | 登录空间（Limbo） |
-   | 要求关联面板账户 | 关闭 |
-
-3. 选择「保存进入策略」。
-
-::: warning 注意
-选择「直达主服」后，「目标未运行时」自动变为「拒绝连接并说明原因」，须改回「自动启动并等待」，否则服务器休眠后无法通过加入游戏唤醒。
-:::
-
 ## 加入游戏 {#join}
 
 1. 启动与服务器版本相同的 Minecraft Java 版。
 2. 选择「多人游戏 → 添加服务器」，在「服务器地址」中填写主机的公网 IP，选择「完成」。
 3. 选择该服务器并加入。
+
+平台上只有一台服务器时，使用 IP 地址连接即进入该服务器。创建更多服务器后，使用 IP 地址连接进入最早创建的一台，可以[指定其他默认服务器](/guide/player-entry#single-server)，或[设置域名](/operations/access#change-domain)，使每台服务器拥有独立的地址。
 
 其他玩家使用相同的版本与地址加入。Felis 接受正版账号；使用 LittleSkin 等第三方认证站的账号时，须先[添加认证源](/guide/player-entry#add-auth-source)。
 

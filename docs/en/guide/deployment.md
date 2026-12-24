@@ -28,7 +28,8 @@ Felis is in early development, and an update may bring incompatible changes or d
    ```
 
 2. Wait for the installation to finish. The installer installs k3s and Helm, deploys Felis, and waits until the panel is ready.
-3. Copy the setup link near the end of the output, just before "Useful commands".
+3. Read the line `open to the internet: …` near the end of the output, and make sure that the ports it lists are allowed in the security group and the firewall.
+4. Copy the setup link that follows, just before "Useful commands".
 
 If the installer stops partway, solve the error it reports and run the same command again. Running it again does not lose data or saved settings. For each error message, see [The installer stops](/en/operations/troubleshooting#installer-stops).
 
@@ -36,7 +37,7 @@ If the installer stops partway, solve the error it reports and run the same comm
 
 The setup link looks like `https://<host address>:30443/setup#token=……`. It is valid for 30 minutes and can be used once.
 
-1. Check the host address in the link. On a cloud server it is usually a private address starting with `10.`, `172.16`–`172.31` or `192.168.`. Replace it with the public IP address of the host and keep the `:30443/setup#token=……` part.
+1. Check the host address in the link. On hosts of the major cloud providers it is the public IP address; see [Public address](/en/guide/requirements#public-address). If it is a private address starting with `10.`, `172.16`–`172.31` or `192.168.` and the panel is opened from the internet, replace it with the public IP address of the host and keep the `:30443/setup#token=……` part.
 2. Open the link in a browser. Felis uses a self-signed certificate by default. When the browser warns that the certificate is not trusted, choose **Advanced** and continue.
 
 If the link has expired, was lost or has been used, create a new one:
@@ -45,7 +46,7 @@ If the link has expired, was lost or has been used, create a new one:
 sudo felis setup-link -new-link
 ```
 
-Without a domain, `-public-host <public IP>` can be added so that the link contains the public IP address. Once the Owner has a sign-in method, this command no longer creates a link; if sign-in is impossible, see [Recovering Owner access](/en/operations/owner-recovery).
+Without a domain, `-public-host <public IP>` can be added to set the address of the new link. Once the Owner has a sign-in method, this command no longer creates a link; if sign-in is impossible, see [Recovering Owner access](/en/operations/owner-recovery).
 
 If the page does not open, see [The panel does not open](/en/operations/troubleshooting#panel-unreachable).
 
@@ -62,7 +63,7 @@ The **Instance initialization** page has five steps. Only the last one, **Admin 
 | Admin credentials | Sign-in methods of the Owner | Choose the TOTP authenticator |
 
 ::: warning Save each step separately
-**Next** does not save the changes of the current step. After changing a setting, first select the save button of that step: **Apply access method**, **Set domain**, **Apply storage**, **Save mode & components** or **Check and save**.
+**Next** does not save the changes of the current step. After changing a setting, first select the save button of that step: **Apply access method**, **Set domain**, **Apply storage**, **Save mode & components** or **Check and save**. If there are unsaved changes, a confirmation dialog appears before the step is left.
 :::
 
 After a domain has been set or the access method changed, the panel restarts and may use a new address. Follow the instructions on the page.
@@ -89,7 +90,7 @@ Select **Finish & open dashboard** to complete the setup.
    ```
 
 2. Open the admin console from the table below in a browser and sign in as the Owner.
-3. Connect to `<host address>:25565` with Minecraft Java Edition. As long as no main server has been set, the connection is refused with a reason, which shows that the game port can be reached.
+3. Connect to `<host address>:25565` with Minecraft Java Edition. As long as no server has been created, the connection is refused with a reason, which shows that the game port can be reached.
 
 | Purpose | With the IP address | With a domain |
 | --- | --- | --- |
@@ -102,7 +103,7 @@ With direct access, panel addresses with a domain also need `:30443` at the end.
 ## Next steps {#next-steps}
 
 1. [Create a server](/en/guide/create-server#create-server).
-2. Without a domain, [choose a default server](/en/guide/player-entry#single-server) so that players can join with the IP address.
+2. Without a domain and with several servers, [choose a default server](/en/guide/player-entry#single-server), which players enter when they connect with the IP address.
 3. [Set up the mail service](/en/guide/platform-settings#mail-relay) and verify the e-mail address of the Owner to receive alerts.
 4. [Set up off-site copies](/en/operations/offsite) to be able to recover the data if the host is damaged.
 5. [Set a domain and a trusted certificate](/en/operations/access).
@@ -130,6 +131,8 @@ Options are written after `bash -s --`:
 | --- | --- |
 | `--dev`, `--version vX.Y.Z` | See [Release channels](#channels) |
 | `--accept-eula` | Accepts the Minecraft EULA and enables the lobby during installation. Without it, the lobby is off and can be enabled in the panel. |
+| `--public-ip <IPv4 address>` | Sets the public IP address used in the setup link and the panel address; kept by upgrades. With `none`, the address of the network interface is used. Without this option, the address is read automatically on hosts of the major cloud providers; see [Public address](/en/guide/requirements#public-address). It is not used once a domain has been set. |
+| `--no-swap` | Does not create a swap file; see [Swap space](/en/guide/requirements#swap) |
 | `--worker` | Installs the software on a worker node; see [Multi-node and high availability](/en/guide/distributed) |
 | `--cli-sha256 <checksum>` | Used with `--worker` and `--version`; verifies the `felis` command against the checksum given by the controller |
 | `--ha` | Installs the first controller with controller high availability; see [Controller high availability](/en/guide/distributed#controller-ha) |
@@ -143,6 +146,8 @@ Environment variables are written between `sudo` and `bash`, for example `sudo F
 | --- | --- | --- |
 | `FELIS_CHANNEL` | The latest stable release | `dev` or a release tag; same as `--dev` and `--version` |
 | `FELIS_ACCEPT_EULA` | `false` | `true` is the same as `--accept-eula` |
+| `FELIS_PUBLIC_IP` | None | Same as `--public-ip` |
+| `FELIS_NO_SWAP` | `false` | `true` is the same as `--no-swap` |
 | `FELIS_CLI_SHA256` | None | Same as `--cli-sha256` |
 | `FELIS_NAMESPACE` | `felis` | Namespace of the control plane |
 | `INSTALL_K3S_VERSION` | Version built into the installer | When changing it, also provide the checksum of the k3s install script in `FELIS_K3S_INSTALL_SHA256` |
@@ -171,6 +176,7 @@ For the rules that apply to k3s upgrades, see [Upgrading k3s](/en/operations/upg
 - Scheduled jobs for the daily database backup, the watchdog, version checks and others.
 - Network policies that prevent game servers from reaching the host and other nodes.
 - If firewalld is enabled, rules that allow 30443/tcp and 25565/tcp.
+- If the host has no swap space, a swap file in `/var/lib/felis/swap`; see [Swap space](/en/guide/requirements#swap).
 
 Before it finishes, the installer runs a database backup, a version check and the copy of the Java runtimes once. For what each component does and where the data is stored, see [Components](/en/operations/#components).
 

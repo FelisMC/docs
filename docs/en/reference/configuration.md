@@ -18,7 +18,7 @@ Felis configuration has four layers:
 
 ## Installer options {#installer-variables}
 
-The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the release channel, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, and the multi-node values once the cluster has a worker node or highly available controllers.
+The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the release channel, the public address of the host, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, and the multi-node values once the cluster has a worker node or highly available controllers.
 
 ## Helm values {#helm-values}
 
@@ -27,6 +27,8 @@ The flags and environment variables of the install command are listed under [Ins
 | `domain` | Empty | The root domain at first install. When empty, the panel is reached by the host's address. After installation the panel manages it; see [Setting or changing the root domain](/en/operations/access#change-domain). |
 | `access.mode` | `local` | The access method at first install: `local`, `reverse-proxy` or `cloudflare`. After installation the panel manages it; see [Access methods](/en/operations/access#access-methods). |
 | `access.panelNodePort` | `30443` | The HTTPS NodePort of the panel and the API. |
+| `access.publicAddress` | Empty | The public IPv4 address used in panel links when no domain is set. The installer option `--public-ip` sets it. With `none`, the node address is used. |
+| `access.detectedAddress` | Empty | The public address that the installer reads from the cloud provider, used when `access.publicAddress` is empty; see [Public address](/en/guide/requirements#public-address). Every run of the installer updates it, so it is not set by hand. |
 | `storageClassName` | Empty | The StorageClass of the persistent volumes; empty uses the cluster default (`local-path` on k3s). |
 | `postgres.storageSize` | `10Gi` | The size the database volume requests. |
 | `postgres.upgradeFrom` | A PostgreSQL 17 image | An image of each older major version, keyed by major version. Before the database moves to a new major version, the matching image dumps the data; see [PostgreSQL major versions](/en/operations/upgrade#postgresql-major). |
@@ -92,7 +94,8 @@ The `minecraft` namespace holds another copy, read by the backup, restore and ex
 | Key | Default | Description |
 | --- | --- | --- |
 | `panel_hostname` | `console.<root domain>` | Hostname of the panel. |
-| `admin_hostname` | `op.console.<root domain>` | Hostname of the admin console. |
+| `admin_hostname` | `op.console.<root domain>` | Hostname of the admin console. When Cloudflare Tunnel is set up, the panel changes it to `op-console.<root domain>`; see [Cloudflare certificates](/en/operations/access#cloudflare-certificate). |
+| `passkey_domain` | Same as `panel_hostname` | The domain for which passkeys are registered. The platform writes it when the domain changes. Changing this value invalidates existing passkeys. |
 | `access_jwt_aud` | — | Audience of the Cloudflare Access application. When it is set, the visitor's address is read from `CF-Connecting-IP`. |
 | `client_ip_header` | — | Header into which the edge writes the visitor's address: `CF-Connecting-IP` behind the Cloudflare tunnel, `X-Forwarded-For` behind your own reverse proxy. The per-client sign-in rate limit uses it. Empty means the connection's own address, or `CF-Connecting-IP` when `access_jwt_aud` is set. |
 | `trusted_proxies` | Depends on the access method | The source addresses allowed to set the header above. |

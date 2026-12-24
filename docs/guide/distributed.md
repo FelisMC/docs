@@ -93,7 +93,7 @@ Felis 默认安装在一台主机上。单台主机的资源不足时，可以�
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker
    ```
 
-   主控安装的是发布版本时，使用第 2 步输出的安装命令，以保证版本一致。
+   主控安装的是发布版本时，使用第 2 步输出的安装命令，以保证版本一致。主机没有交换空间时，该命令同时创建[交换文件](/guide/requirements#swap)。
 
 4. **加入集群。** 在工作节点上执行：
 
@@ -123,13 +123,17 @@ Felis 默认安装在一台主机上。单台主机的资源不足时，可以�
 
 原有服务器继续运行在原来的机器上。需要移动时，使用[停服迁移](#migrate-server)。
 
+工作节点上的服务器使用[额外端口](/guide/server-settings#extra-ports)时，还须在该工作节点的安全组与防火墙中放行面板显示的外部端口（30000–32767）。
+
+在已加入的工作节点上重新运行第 3 步的命令，可以更新该节点的 k3s。节点保持已加入与已批准的状态，无需新的令牌，见[升级 k3s](/operations/upgrade#k3s)。
+
 ### 批准被拒绝 {#node-approval}
 
 节点批准前不会运行游戏服务器。批准时，平台检查节点是否在线，以及 CPU 架构与 k3s 版本是否与主控一致。
 
 | 提示 | 处理方法 |
 | --- | --- |
-| `candidate node … kubelet version … does not match controller …` | k3s 版本不同。在版本较低的机器上重新运行安装命令，先更新主控 |
+| `candidate node … kubelet version … does not match controller …` | k3s 版本不同。先在主控上重新运行安装命令，再在工作节点上重新运行[第 3 步](#add-worker-steps)的命令，然后再次批准 |
 | `candidate node … architecture … does not match controller …` | CPU 架构不同。更换为与主控架构相同的机器 |
 | 节点失联 | 检查 8472/udp 与 6443/tcp，在工作节点上执行 `sudo journalctl -u k3s-agent -n 100` |
 

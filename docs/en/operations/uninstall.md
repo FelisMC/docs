@@ -64,7 +64,7 @@ An uninstall that keeps the data first creates a database backup, then stops all
 | `/var/lib/felis` | Kept | Kept | Deleted |
 | Helm | Kept | Kept | Kept |
 
-Each method removes the `felis` command, the k3s configuration written by the installer, and the ports 30443 and 25565 that the installer opened in firewalld.
+Each method removes the `felis` command, the k3s configuration written by the installer, the ports 30443 and 25565 that the installer opened in firewalld, and the [swap file](/en/guide/requirements#swap) that the installer created. If the free memory of the host cannot hold the content of the swap file, the script keeps the file and prints the commands that remove it after a restart. Swap space added manually is left unchanged.
 
 With `--purge`, if k3s contains other namespaces or Helm releases, or objects created by users in the `default` namespace, the script lists them and keeps k3s.
 
@@ -86,7 +86,7 @@ The script keeps Helm and system packages, because other programs may use them. 
 If Cloudflare Tunnel was used and no new installation is planned, delete the following in Cloudflare:
 
 1. The tunnel created for Felis (Zero Trust → Networks → Tunnels)
-2. The DNS records and public hostnames of `console` and `op.console`
+2. The DNS records and public hostnames of the panel and the admin console (`console` and `op-console` by default)
 3. The Access application of the admin console
 
 ## Uninstalling a worker node {#uninstall-worker}

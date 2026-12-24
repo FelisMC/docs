@@ -12,7 +12,7 @@ Before installing Felis, prepare a host as follows:
 | System | 64-bit Linux with systemd | Ubuntu 24.04 LTS is recommended; see [Supported systems](#supported-hosts) |
 | CPU | 2 cores | See [Sizing](#sizing) |
 | Memory | 4 GB | Below 3.5 GiB, game servers cannot be created |
-| Swap space | 2 GB | Hibernation needs more; see [Swap space](#swap) |
+| Swap space | 2 GB | Created by the installer if the host has none; see [Swap space](#swap) |
 | Disk | 40 GB | 60 GB or more with many worlds; see [Disk](#disk) |
 | Address | A static IPv4 address | See [Static address](#static-address) |
 | Inbound ports | 25565/tcp, 30443/tcp | See [Ports](#ports) |
@@ -81,7 +81,7 @@ The following ports must not be open to the internet:
 ### Host firewall {#firewall}
 
 - **firewalld** (CentOS, Fedora and others): the installer allows 25565/tcp and 30443/tcp and trusts the internal networks of k3s. No manual steps are needed.
-- **ufw** (Ubuntu, Debian): the installer does not change ufw. If ufw is enabled, run:
+- **ufw** (Ubuntu, Debian): the installer does not change ufw. If ufw is enabled, the installer prints the commands to run:
 
   ```bash
   sudo ufw allow 25565/tcp
@@ -90,7 +90,8 @@ The following ports must not be open to the internet:
   sudo ufw allow from 10.43.0.0/16
   ```
 
-- **No firewall enabled**: nothing to do. The ports 6443/tcp and 8472/udp mentioned by the installer matter only for multi-node deployments.
+- **iptables that rejects connections without a rule** (system images of some cloud providers): the installer does not change these rules and prints the ports and networks to allow.
+- **No firewall enabled**: nothing to do on the host, but the ports must still be allowed in the security group of the cloud provider. The ports 6443/tcp and 8472/udp mentioned by the installer matter only for multi-node deployments.
 
 Before a worker node joins, 6443/tcp and 8472/udp must be allowed between the controller and that node. For the commands for ufw and firewalld, see [Adding worker nodes](/en/guide/distributed#add-workers).
 
@@ -98,7 +99,7 @@ k3s uses the internal networks `10.42.0.0/16` and `10.43.0.0/16`. The address of
 
 ### Public address {#public-address}
 
-The network interface of a cloud server usually has only a private address, and the cloud provider forwards the public IP address to it. The setup link printed by the installer uses the address of the interface, so on a cloud server it must be replaced with the public IP address; see [Opening the setup link](/en/guide/deployment#setup-link).
+The network interface of a cloud server usually has only a private address, and the cloud provider forwards the public IP address to it. On hosts of Alibaba Cloud, Tencent Cloud, AWS, Google Cloud and Azure, the installer reads the public IP address and uses it in the setup link and the panel address. With other providers, add `--public-ip <public IP>` to the install command; see [Installer options](/en/guide/deployment#installer-variables).
 
 For a host in a home or office network, forward 25565/tcp and 30443/tcp to the host in the router, and make sure that the internet connection has a public IPv4 address.
 
@@ -121,9 +122,15 @@ For the space used by each part and ways to add space, see [Storage and disks](/
 
 ## Swap space {#swap}
 
-The installer does not create swap space, so it must be added manually. Swap space has two purposes: it keeps the host responsive when memory is short, and it holds the memory of hibernated servers (hibernation is the default [idle action](/en/guide/server-power#idle)). If there is not enough swap space, idle servers are stopped instead.
+Swap space has two purposes: it keeps the host responsive when memory is short, and it holds the memory of hibernated servers (hibernation is the default [idle action](/en/guide/server-power#idle)). If there is not enough swap space, idle servers are stopped instead.
 
-The size must be at least the total memory of the servers that may be hibernated at the same time, and no less than 2 GB:
+If the host has no swap space, the installer creates the swap file `/var/lib/felis/swap/swapfile` and enables it at every boot. It is as large as the memory of the host, but takes at most half of the free disk space. In addition, one fifth of the disk and at least 10 GiB stay free. If there is no room for a swap file of 2 GiB, the installer skips this step and prints a warning.
+
+Swap space that already exists is left unchanged. The option `--no-swap` turns this off, and later upgrades do not create a swap file either.
+
+### Adding swap space manually {#manual-swap}
+
+For a different size or another disk, add the swap space before installing. The size must be at least the total memory of the servers that may be hibernated at the same time, and no less than 2 GB:
 
 | Host | Servers that hibernate | Recommended size |
 | --- | --- | --- |
@@ -147,7 +154,7 @@ sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
-Some cloud providers set `vm.swappiness` to 0 in their system images, which prevents swap from being used. Check it with `sysctl vm.swappiness`. If the value is 0, restore the default of the kernel:
+Some cloud providers set `vm.swappiness` to 0 in their system images, which prevents swap from being used. The installer restores the default of the kernel, 60. After an installation with `--no-swap`, check it with `sysctl vm.swappiness`. If the value is 0, run:
 
 ```bash
 echo 'vm.swappiness = 60' | sudo tee /etc/sysctl.d/90-swappiness.conf

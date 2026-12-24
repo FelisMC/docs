@@ -15,7 +15,7 @@ description: 平台所有者忘记密码、丢失 Passkey 或认证器，或更�
 | --- | --- |
 | 仍可使用另一种登录方式（TOTP、密码、Passkey） | 使用该方式登录，在「账户」页面更换失效的方式 |
 | 首次安装，设置链接已过期或已使用，且尚未设置任何登录方式 | 执行 `sudo felis setup-link -new-link`，见[打开设置链接](/guide/deployment#setup-link) |
-| 更换域名后 Passkey 失效 | 恢复旧域名，或使用下述应急访问，见[更换域名后无法登录](/operations/access#locked-out-after-change) |
+| 更换域名后 Passkey 失效 | 邮箱已验证且平台已配置邮件服务时，使用邮箱验证码登录；否则恢复旧域名，或使用下述应急访问，见[更换域名后无法登录](/operations/access#locked-out-after-change) |
 | 其他情况 | 使用应急访问 |
 
 ## 使用应急访问恢复 {#break-glass}
@@ -31,12 +31,8 @@ description: 平台所有者忘记密码、丢失 Passkey 或认证器，或更�
 2. 选择第一项 **Provision or reset the Owner account**，按 Enter。
 3. 在 **Admin username** 中填写所有者或任一管理员的用户名。平台向该账户已验证的邮箱发送 6 位验证码。
 4. 填写验证码，10 分钟内有效。收不到邮件或未配置邮件服务时，输入大写的 `OVERRIDE` 继续。
-5. 在 **Owner username** 中填写现有所有者的用户名（默认为 `owner`），在 **Owner email** 中填写所有者当前的邮箱。
+5. 在 **Owner username** 中填写现有所有者的用户名（默认为 `owner`），**Owner email** 留空时保留当前邮箱；邮箱已无法使用，或可能被他人控制时，填写新的邮箱。
 6. 复制最后显示的登录链接，在浏览器中打开。链接 30 分钟内有效，只能使用一次。云主机上显示私有地址时，将其替换为公网 IP。
-
-::: warning Owner email 不要留空
-该字段留空会清除所有者的邮箱，之后不再收到告警邮件。
-:::
 
 按 Esc 可以随时退出，不会更改任何内容。
 
@@ -45,7 +41,7 @@ description: 平台所有者忘记密码、丢失 Passkey 或认证器，或更�
 恢复会清除所有者的密码与 TOTP 认证器，Passkey 保留。登录后，在「账户」页面依次完成：
 
 1. 在「认证器与密码」中重新配置 TOTP，并设置密码。
-2. 在「Passkey 注册管理」中删除无法使用的 Passkey。账户保存有 Passkey 时，不能使用邮箱验证码登录。
+2. 在「Passkey 注册管理」中删除无法使用的 Passkey。账户保存有适用于当前域名的 Passkey 时，不能使用邮箱验证码登录。
 3. 邮箱有变更时，在「邮箱验证」中重新验证。
 
 ## 避免再次无法登录 {#prevention}

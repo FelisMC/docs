@@ -15,7 +15,7 @@ Felis 自身只提供自签名证书，不会向证书颁发机构申请证书�
 | --- | --- | --- | --- | --- |
 | 直接访问（默认） | `https://console.<根域名>:30443` | 自签名，浏览器显示警告 | 25565、30443 | 测试，或仅由少数人使用面板 |
 | 自有反向代理 | `https://console.<根域名>` | 由反向代理申请，受信任 | 25565、80、443 | 拥有域名，推荐使用 Caddy |
-| Cloudflare Tunnel | `https://console.<根域名>` | 由 Cloudflare 提供，受信任；管理控制台须[另行准备证书](#cloudflare-certificate) | 25565 | 域名由 Cloudflare 管理，或 80、443 端口无法使用 |
+| Cloudflare Tunnel | `https://console.<根域名>` | 由 Cloudflare 提供，受信任，域名范围见[Cloudflare 证书](#cloudflare-certificate) | 25565 | 域名由 Cloudflare 管理，或 80、443 端口无法使用 |
 
 三种方式均不影响玩家加入游戏，游戏连接始终直接到达主机的 25565 端口。
 
@@ -26,7 +26,9 @@ Felis 自身只提供自签名证书，不会向证书颁发机构申请证书�
 | 名称 | 默认域名 | 使用者 |
 | --- | --- | --- |
 | 面板 | `console.<根域名>` | 服务器的所有者与协作者；社区托管模式下为全部用户。登录页显示为「团队运维控制台」（默认）或「玩家控制台」（社区托管模式）。 |
-| 管理控制台 | `op.console.<根域名>` | 所有者与管理员。登录页显示为「运维控制台」。 |
+| 管理控制台 | `op.console.<根域名>`；接入 Cloudflare Tunnel 时为 `op-console.<根域名>` | 所有者与管理员。登录页显示为「运维控制台」。 |
+
+当前使用的域名显示在「平台设置 → 访问与安全」的「管理控制台域名」中，可以自行修改，见[自定义域名的限制](#hostname-rules)。本文档中的 `op.console.<根域名>` 均指该域名。
 
 管理功能只能在管理控制台中使用，在面板地址中打开时提示没有权限。尚未设置根域名时，两者共用 `https://<主机地址>:30443`。
 
@@ -38,12 +40,14 @@ Felis 自身只提供自签名证书，不会向证书颁发机构申请证书�
 
 ### 更换前 {#before-change-domain}
 
-1. **添加 DNS 记录。** 将 `<根域名>`、`*.<根域名>`、`console.<根域名>` 与 `op.console.<根域名>` 指向主机的公网 IP，见[域名](/guide/requirements#dns)。
+1. **添加 DNS 记录。** 将 `<根域名>`、`*.<根域名>`、`console.<根域名>` 与 `op.console.<根域名>` 指向主机的公网 IP，见[域名](/guide/requirements#dns)。已接入 Cloudflare Tunnel 时，面板与管理控制台的域名改为在隧道中添加 Public Hostname。
 2. **准备不依赖 Passkey 的登录方式。** 每位所有者与管理员在「账户 → 认证器与密码」中选择「配置 TOTP 密钥」并启用，所有者还应设置密码。
 3. **验证该登录方式。** 在浏览器的无痕窗口中，使用「使用认证器（TOTP）登录」或「使用密码登录」登录一次。
 
-::: danger 邮箱验证码不能代替第 2 步
-所有者与管理员的账户只要保存有 Passkey，就不能使用邮箱验证码登录，即使该 Passkey 已随旧域名失效。仅有 Passkey 与邮箱的账户会在更换域名后无法登录。
+::: warning 使用邮箱验证码代替第 2 步的条件
+更换域名后，所有者与管理员也可以使用邮箱验证码登录，前提是账户的邮箱已验证，且平台已配置[邮件服务](/guide/platform-settings#mail-relay)。仅有 Passkey 的账户会在更换后无法登录。
+
+执行更换的账户在更换后没有可用的登录方式时，面板拒绝更换。其他管理员的登录方式不在检查范围内，须自行确认。
 :::
 
 ### 更换 {#set-domain}
@@ -62,10 +66,10 @@ sudo felis domain set -yes example.com
 
 ### 更换后 {#after-change-domain}
 
-1. 使用 TOTP 或密码登录新的管理控制台，在「账户 → Passkey 注册管理」中删除旧 Passkey 并重新注册。
+1. 使用 TOTP、密码或邮箱验证码登录新的管理控制台，在「账户 → Passkey 注册管理」中重新注册 Passkey，并删除标为「注册于其他域名」的 Passkey。
 2. 选择「检查当前域名」，确认各项均已使用新域名。
 3. 同步更新域名所在的其他位置：
-   - **自有反向代理**：将站点名称改为新的 `console` 与 `op.console` 域名，并取得新证书。
+   - **自有反向代理**：将站点名称改为新的面板域名与管理控制台域名，并取得新证书。
    - **Cloudflare**：更新两条 Public Hostname 与 Access 应用，然后在面板中重新应用访问方式。
    - **自有证书**：换用覆盖新域名的证书，见[使用自有证书](#own-certificate)。
 4. 将新的服务器地址告知玩家。
@@ -74,15 +78,16 @@ sudo felis domain set -yes example.com
 
 | 无法登录的账户 | 处理方法 |
 | --- | --- |
+| 邮箱已验证的任意账户 | 平台已配置邮件服务时，使用邮箱验证码登录 |
 | 所有者 | 在主机上执行 `sudo felis break-glass` 重置登录方式，见[恢复所有者登录](/operations/owner-recovery) |
 | 管理员 | 由所有者在「用户管理」中打开该用户，选择「生成链接」，或选择「解绑 Passkey」 |
-| 普通用户 | 使用邮箱验证码，或在游戏中执行 `/link` 取得绑定码 |
+| 普通用户 | 在游戏中执行 `/link` 取得绑定码 |
 
 也可以执行 `sudo felis domain set -yes <旧根域名>` 恢复旧域名，旧 Passkey 随之恢复可用。
 
 ## 没有域名时的地址 {#no-domain}
 
-没有域名时，玩家通过 IP 地址只能进入「玩家进入策略」指定的一台服务器，见[默认服务器](/guide/player-entry#single-server)。需要让每台服务器拥有独立地址时，可以使用公共的 nip.io 服务：`<任意名称>.203.0.113.10.nip.io` 会自动解析到 `203.0.113.10`，无需注册或添加 DNS 记录。
+没有域名时，玩家通过 IP 地址只能进入同一台服务器：仅有一台服务器时进入该服务器，有多台时进入「玩家进入策略」指定的服务器，见[默认服务器](/guide/player-entry#single-server)。需要让每台服务器拥有独立地址时，可以使用公共的 nip.io 服务：`<任意名称>.203.0.113.10.nip.io` 会自动解析到 `203.0.113.10`，无需注册或添加 DNS 记录。
 
 1. 按[更换前](#before-change-domain)准备好登录方式。
 2. 将根域名设置为 `<公网 IP>.nip.io`，例如 `203.0.113.10.nip.io`。也可以在主机上执行：
@@ -135,9 +140,10 @@ nip.io 由第三方运营，服务中断或主机更换 IP 后，上述地址不
 
 1. [设置根域名](#change-domain)。游戏使用的 `<根域名>` 与 `*.<根域名>` 仍须直接指向主机，并在 Cloudflare 中关闭代理（仅 DNS）。
 2. 在 Cloudflare Zero Trust → Networks → Tunnels 中创建远程管理的隧道，复制 Tunnel Token。
-3. 为 `console.<根域名>` 与 `op.console.<根域名>` 各添加一条 Public Hostname，服务地址填写 `https://felis-api.felis.svc.cluster.local:443`，并在 TLS 设置中开启 No TLS Verify。
-4. 为 `op.console.<根域名>` 准备证书，见[Cloudflare 证书](#cloudflare-certificate)，并在浏览器中打开 `https://op.console.<根域名>`，确认没有证书错误。此时隧道尚未连接，Cloudflare 的错误页面属于正常现象。
-5. 打开「平台设置 → 访问与安全」，将「访问方式」改为「Cloudflare Tunnel」，填写「Cloudflare Tunnel Token」，选择「应用访问方式」并确认。
+3. 为 `console.<根域名>` 与 `op-console.<根域名>` 各添加一条 Public Hostname，服务地址填写 `https://felis-api.felis.svc.cluster.local:443`，并在 TLS 设置中开启 No TLS Verify。
+4. 在浏览器中打开 `https://op-console.<根域名>`，确认没有证书错误。此时隧道尚未连接，Cloudflare 的错误页面属于正常现象。
+5. 配置[不依赖 Passkey 的登录方式](#before-change-domain)。管理控制台域名由 `op.console.<根域名>` 改为 `op-console.<根域名>` 后，已注册的 Passkey 失效，须重新注册。
+6. 打开「平台设置 → 访问与安全」，将「访问方式」改为「Cloudflare Tunnel」，「管理控制台域名」随之改为 `op-console.<根域名>`。填写「Cloudflare Tunnel Token」，选择「应用访问方式」并确认。
 
 连接器须在 2 分钟内连上 Cloudflare。未连上时任务失败，访问方式保持原样，此时检查 Tunnel Token，以及主机能否访问 Cloudflare 的 7844 端口。连接成功后，Felis 关闭 30443 端口，面板只能通过隧道访问。
 
@@ -145,20 +151,22 @@ nip.io 由第三方运营，服务中断或主机更换 IP 后，上述地址不
 
 ### Cloudflare 证书 {#cloudflare-certificate}
 
-Cloudflare 的免费证书（Universal SSL）只覆盖域名本身与第一级子域名，例如 `example.com` 与 `console.example.com`。`op.console.example.com` 属于第二级子域名，没有其他证书时浏览器显示 `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`。可以采用以下任一方法：
+Cloudflare 的免费证书（Universal SSL）只覆盖域名本身与第一级子域名，例如 `example.com`、`console.example.com` 与 `op-console.example.com`。以下域名属于更下级的子域名，没有其他证书时浏览器显示 `ERR_SSL_VERSION_OR_CIPHER_MISMATCH`：
 
-- 在 Cloudflare 中购买 Advanced Certificate Manager，为 `op.console.<根域名>` 申请证书，或启用 Total TLS；
-- 使用另一个未被游戏占用的域名：将该域名（例如 `example.net`）填入「面板域名」，将 `op.example.net` 填入「管理控制台域名」，并以这两个域名添加 Public Hostname。
+- `op.console.example.com`；
+- 根域名自身为子域名（例如 `mc.example.com`）时的 `console.mc.example.com` 与 `op-console.mc.example.com`。
 
-根域名自身为子域名时（例如 `mc.example.com`），`console.mc.example.com` 同样不在免费证书的范围内。
+可以采用以下任一方法：
 
-不购买证书时，可以改用[反向代理](#reverse-proxy)，由 Caddy 免费申请两个域名的证书。
+- 将「面板域名」与「管理控制台域名」改为免费证书覆盖的域名，并以这两个域名添加 Public Hostname。两个域名须符合[自定义域名的限制](#hostname-rules)，例如另一个未被游戏占用的域名 `example.net` 与 `op.example.net`；
+- 在 Cloudflare 中购买 Advanced Certificate Manager，为这两个域名申请证书，或启用 Total TLS；
+- 改用[反向代理](#reverse-proxy)，由 Caddy 免费申请两个域名的证书。
 
 ### 为管理控制台添加 Access {#cloudflare-access}
 
 建议为管理控制台添加 Cloudflare Access，使访客在看到登录页之前先通过身份检查：
 
-1. 在 Cloudflare Zero Trust → Access → Applications 中添加 Self-hosted 应用，应用域名填写 `op.console.<根域名>`。
+1. 在 Cloudflare Zero Trust → Access → Applications 中添加 Self-hosted 应用，应用域名填写管理控制台域名，默认为 `op-console.<根域名>`。
 2. 添加 Allow 策略，只放行管理员的邮箱。
 3. 复制应用的 AUD 标签，连同团队域名（形如 `your-team.cloudflareaccess.com`）填入「Access 应用 AUD 标签」与「Access 团队域名」，重新填写 Tunnel Token 并应用访问方式。
 
@@ -190,21 +198,20 @@ Cloudflare 的免费证书（Universal SSL）只覆盖域名本身与第一级�
 
 在「平台设置 → 访问与安全 → 访问方式与域名」中选择新的访问方式，填写「面板域名」与「管理控制台域名」，选择「应用访问方式」并确认。面板会重启，访问地址可能随之变化。管理控制台改用新域名时，先完成[更换前](#before-change-domain)的准备。
 
-从 Cloudflare Tunnel 切换到其他方式时，Felis 删除隧道连接器并重新开放面板端口。切换后使用以下命令确认端口号，并在防火墙中放行：
-
-```bash
-sudo k3s kubectl -n felis get svc felis-api
-```
-
-端口号可能与原来的 30443 不同。使用安装时的版本重新运行安装命令，可以恢复为 30443。
+从 Cloudflare Tunnel 切换到其他方式时，Felis 删除隧道连接器，并在 30443 端口重新开放面板。切换到直接访问前，先在安全组与防火墙中放行 30443/tcp。该端口已被集群中的其他服务占用时，切换任务失败，访问方式保持原样。
 
 ## 参考 {#access-reference}
 
 ### 自定义域名的限制 {#hostname-rules}
 
-管理控制台域名须位于面板域名之下，例如 `play.example.com` 与 `op.play.example.com`。Passkey 注册在面板域名上，只能在该域名及其下级域名使用，因此面板拒绝 `play.example.com` 与 `admin.example.com` 这样的组合。
+管理控制台域名须符合以下任一条件，其他组合会被面板拒绝：
 
-两个域名为默认值时随根域名一同更换，手动设置的其他值保持不变。设置根域名后，通过 IP 地址只能访问面板，管理功能不可用；根域名包含该 IP 时（例如 `<IP>.nip.io`）除外。
+- 与面板域名相同，或位于面板域名之下，例如 `play.example.com` 与 `op.play.example.com`；
+- 与面板域名同属根域名，例如根域名为 `example.com` 时的 `play.example.com` 与 `admin.example.com`。
+
+Passkey 只能在其注册的域名及该域名的下级域名使用。第一种情况下，Passkey 注册在面板域名上；第二种情况下，Passkey 注册在根域名上。更改后注册域名发生变化时，已有的 Passkey 失效。
+
+两个域名为默认值时随根域名一同更换，手动设置的其他值保持不变；清空后恢复默认值。设置根域名后，通过 IP 地址只能访问面板，管理功能不可用；根域名包含该 IP 时（例如 `<IP>.nip.io`）除外。
 
 ### 面板链接 {#panel-links}
 

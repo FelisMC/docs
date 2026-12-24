@@ -156,14 +156,17 @@ The install command can be run repeatedly. Solve the problem shown in the last l
 | `Helm deployment of … failed` | Read the Helm error above this line |
 | `felis-api did not become Ready in time` | Images may still be downloading. Check with `sudo felis status`, and run the install command again after a few minutes |
 
-`WARNING: firewalld is not active…` is only a reminder. It can be ignored on a single host, but the [ports 25565 and 30443](/en/guide/requirements#ports) must be opened manually.
+The following `WARNING` messages mean that the firewall of the host must be configured manually; see [Ports](/en/guide/requirements#ports). The platform cannot start until the ranges `10.42.0.0/16` and `10.43.0.0/16` are allowed.
+
+- `ufw is active …`: run each `sudo ufw allow …` command listed below the message.
+- `iptables on this host rejects connections …`: allow the listed ports and ranges in the firewall rules of the host.
 
 ### The panel does not open {#panel-unreachable}
 
 If the panel or the setup link does not open after installation, check the following in order:
 
 1. **Address**: it must begin with `https://`. Without a reverse proxy or Cloudflare Tunnel, it must include the port `:30443`.
-2. **Private address**: if the address in the link begins with `10.`, `172.16`–`172.31` or `192.168.`, replace it with the public IP address of the host. Leave the rest of the link unchanged.
+2. **Private address**: if the address in the link begins with `10.`, `172.16`–`172.31` or `192.168.`, replace it with the public IP address of the host. Leave the rest of the link unchanged. To use the public address in all later links, run the install command again with `--public-ip <public IP>`; see [Public address](/en/guide/requirements#public-address).
 3. **Certificate warning**: it is normal that the browser reports an insecure connection. Choose **Advanced** and continue.
 4. **Browser**: a link opened inside a chat app must be opened in the system browser instead.
 5. **Ports**: allow 30443/tcp in the security group of the cloud provider and in the host firewall. With ufw, run `sudo ufw allow 30443/tcp`.
@@ -259,8 +262,8 @@ sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
 
 | Message | What to do |
 | --- | --- |
-| This staff account has a passkey — sign in with it. | Admins and Owners with a stored passkey cannot use e-mail codes. If the passkey of the Owner is lost, see [Recovering Owner access](/en/operations/owner-recovery); for an admin, the Owner creates a sign-in link on the **Users** page; see [Handling user accounts](/en/guide/administration#user-details) |
-| This is a staff account — use Operator sign-in instead. | Sign in on the admin console (`op.console.<root domain>`) |
+| This staff account has a passkey — sign in with it. | Admins and Owners with a passkey for the current domain cannot use e-mail codes. If the passkey of the Owner is lost, see [Recovering Owner access](/en/operations/owner-recovery); for an admin, the Owner creates a sign-in link on the **Users** page; see [Handling user accounts](/en/guide/administration#user-details) |
+| This is a staff account — use Operator sign-in instead. | Sign in on the [admin console](/en/operations/access#panel-hostnames) (`op.console.<root domain>` by default) |
 | Too many requests. Try again shortly. | Wait one minute and try again. If this affects all users at once, see [All users are rate-limited at once](#sign-in-rate-limited) |
 | Mail delivery is not configured, so verification codes cannot be sent. | Sign in with another method, then [set up the mail service](/en/guide/platform-settings#mail-relay) |
 | The verification email could not be delivered | [E-mails do not arrive](#mail-problems) |
@@ -271,7 +274,7 @@ sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
 | Local sign-in is disabled in this deployment. | Run `sudo felis break-glass`; see [Recovering Owner access](/en/operations/owner-recovery#break-glass) |
 | The sign-in service is currently unavailable. | [The database is unavailable](#database-unavailable) |
 
-After the panel domain has been changed, all existing passkeys stop working and must be registered again; see [Locked out after changing the domain](/en/operations/access#locked-out-after-change).
+After the panel domain has been changed, passkeys registered under the old domain stop working and must be registered again. If the mail service is configured and the e-mail address of the account is verified, an e-mail code can be used to sign in first. For other cases, see [Locked out after changing the domain](/en/operations/access#locked-out-after-change).
 
 ### All users are rate-limited at once {#sign-in-rate-limited}
 
@@ -338,7 +341,7 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 
 Administration functions can be used only in the admin console. If an Owner or admin sees "The current account is not authorized to perform this operation.":
 
-1. Check the address bar of the browser. The domain must be `op.console.<root domain>`, the same as **Admin console hostname** under **Platform settings → Access and security**.
+1. Check the address bar of the browser. The domain must be the same as **Admin console hostname** under **Platform settings → Access and security**. The default is `op.console.<root domain>`, or `op-console.<root domain>` with Cloudflare Tunnel.
 2. Access to `127.0.0.1` through an SSH tunnel is refused as well. Point the admin console hostname to the tunnel address in the hosts file of your computer, and open the panel with this hostname.
 
 ### Errors in the panel {#panel-errors}
@@ -364,7 +367,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<request ID>'
 If only some players cannot join, look up the message shown by the client; see [Cannot connect to a server](/en/guide/join-problems). If no player can join:
 
 1. **Check the port**: allow 25565/tcp in the security group and the host firewall; see [Ports](/en/guide/requirements#ports). With ufw, run `sudo ufw allow 25565/tcp`.
-2. **Check the address**: the domain must point to the public IP address of the host, and must not be proxied by Cloudflare (orange cloud). To join by IP address, first [choose a default server](/en/guide/player-entry#single-server).
+2. **Check the address**: the domain must point to the public IP address of the host, and must not be proxied by Cloudflare (orange cloud). To join by IP address when there are several servers, first [choose a default server](/en/guide/player-entry#single-server).
 3. **Check the game proxy**:
 
    ```bash
@@ -440,7 +443,7 @@ For a description of the tokens, see [Secrets](/en/reference/configuration#secre
 
 A server usually starts within 5 minutes. The first start and large modpacks take longer.
 
-1. Open the **Console** tab of the server and read the current stage and the **Technical details**.
+1. Open the **Console** tab of the server and read the current stage, the **Technical details** and the installation output.
 2. Find the reason on the host:
 
    ```bash
@@ -454,7 +457,7 @@ A server usually starts within 5 minutes. The first start and large modpacks tak
    | --- | --- |
    | `Insufficient memory`, "Insufficient schedulable memory" | Reduce the memory of the server, or stop other servers |
    | `Insufficient cpu` | Reduce the CPU limit of the server, or stop other servers |
-   | `Container install-server exited with code 1` | [The server software cannot be installed](#software-install) |
+   | The server software could not be installed | [The server software cannot be installed](#software-install) |
    | `ImagePullBackOff`, `ErrImagePull` | For servers that use server software, see [The Java runtime is unavailable](#runtime-unavailable). For custom images, see [Image registry errors](#registry-errors) |
    | Errors from plugins, mods or configuration files in the log | See [Repeated crashes](/en/guide/server-problems#crash) |
    | `Permission denied`, `AccessDeniedException` | The custom image writes files outside `/data`. Change the image |
@@ -485,12 +488,7 @@ If nothing changes for a long time, run `sudo felis logs operator` and make sure
 1. Find and solve the cause as described in [A server stays at Starting](#server-stuck-starting).
 2. Select **Retry start** on the **Console** tab.
 
-If the server works but needs more time to start, extend the time limit (in seconds, 300 by default):
-
-```bash
-sudo k3s kubectl -n minecraft patch minecraftserver <server> --type=merge \
-  -p '{"spec":{"startup":{"timeoutSeconds":900,"readinessTimeoutSeconds":900}}}'
-```
+If the server works but needs more time to start, raise the [Start time limit](/en/guide/server-settings#change-settings) in the settings of the server before retrying. The limit is 5 minutes by default and 60 minutes at most.
 
 If the reason recorded by the platform is `InvalidSpec`, a setting of the server is invalid. The message names the field.
 
@@ -505,7 +503,7 @@ After more crashes in a row than the set limit, the platform no longer restarts 
 
 ### The server software cannot be installed {#software-install}
 
-The server files are downloaded and verified before the server starts. To see why this failed:
+The server files are downloaded and verified before the server starts. The output of the installation is shown on the **Console** tab of the server. If the panel is unavailable, read it on the host:
 
 ```bash
 sudo k3s kubectl -n minecraft logs <server>-0 -c install-server
@@ -535,7 +533,7 @@ The Java runtimes used by servers are copied from Docker Hub automatically after
 
 ### A server does not stop {#server-wont-stop}
 
-If players are online, the server first notifies them, waits 30 seconds, and then saves the world. This takes several minutes if the world is large or is being backed up. If the server still does not stop:
+If players are online, the server first notifies them, waits 30 seconds, during which the stop can be [cancelled](/en/guide/server-power#stop), and then saves the world. This takes several minutes if the world is large or is being backed up. If the server still does not stop:
 
 1. Select **Force stop** on the server page.
 2. If this has no effect, the Owner selects **Emergency stop** under **Settings → Danger zone**. The world is not deleted, but recent changes that have not been saved may be lost.
@@ -581,7 +579,7 @@ When a server hibernates, its memory is moved to the swap space of the host. If 
 
    | Reason | What to do |
    | --- | --- |
-   | `insufficient_swap` | [Add swap space](/en/guide/requirements#swap) of at least the total memory of all hibernated servers |
+   | `insufficient_swap` | [Add swap space](/en/guide/requirements#manual-swap) of at least the total memory of all hibernated servers |
    | `HibernateSkipped` | The world cannot be saved. Make sure that RCON is enabled on the server; see [An idle server does not hibernate or stop](#idle-stop) |
    | `incomplete` | The swap space cannot hold all of the memory. Add swap space |
 

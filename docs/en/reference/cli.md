@@ -53,11 +53,12 @@ The `felis` on a worker node is the complete binary and is used only to [join th
 Issues the one-time setup link that creates the first Owner. The link is valid for 30 minutes.
 
 ```bash
-sudo felis setup-link [-new-link]
+sudo felis setup-link [-new-link] [-public-host <address>]
 ```
 
 - When the login space and lobby system servers are missing, it creates them first; a failure there only prints a notice and does not affect the setup link.
 - When an Owner exists, it prints only the panel address; with `-new-link` it issues a new setup link. An account that already has sign-in credentials is never reset.
+- When no root domain is set, `-public-host` sets the IP address or hostname used in this link. If it is omitted, the link uses the [public address](/en/guide/requirements#public-address) recorded by the platform, or the node address if there is none.
 - The installer runs this command once at the end of the installation.
 
 **What it changes**: issuing a new link invalidates any unused link issued before.
