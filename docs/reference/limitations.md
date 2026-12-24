@@ -26,7 +26,7 @@ Felis 处于早期开发阶段，仅供测试，不应用于生产环境。本�
 
 ## 安装与升级 {#installation}
 
-- **不支持离线安装。** 安装时须访问 GitHub、Helm 下载站、`ghcr.io` 与 `docker.io`，或使用代理，见[离线环境](/guide/deployment#offline-install)。
+- **不支持离线安装。** 安装时须访问多个外部下载源，或使用代理，完整的地址列表见[离线环境](/guide/deployment#offline-install)。
 - **不自动升级，也不通知新版本。** 可用更新显示在「维护与备份 → 版本更新」中，升级须在主机上执行，见[升级](/operations/upgrade#update)。
 - **升级后通常不能退回旧版本。** 新版本更改数据库结构后，旧版本无法再使用该数据库，恢复升级前的数据库备份同样无效，见[回滚](/operations/upgrade#rollback)。
 - **卸载 k3s 后，重新安装得到全新的平台。** 需要保留数据时，使用默认的卸载方式，见[重新安装](/operations/uninstall#reinstall)。

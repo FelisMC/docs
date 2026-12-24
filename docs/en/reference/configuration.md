@@ -75,19 +75,35 @@ The `minecraft` namespace holds another copy, read by the backup, restore and ex
 ### Editing rules {#editing-rules}
 
 - Settings the panel can change (access method, root domain, upload storage, mail relay, authentication sources, retention) should be changed in the panel.
-- To edit the file by hand, export it, edit it, write it back, run the install command again to update the copy in the `minecraft` namespace, and restart felis-api:
-
-  ```bash
-  sudo k3s kubectl -n felis get secret felis-config -o jsonpath='{.data.felis\.toml}' | base64 -d > felis.toml
-  # edit felis.toml
-  sudo k3s kubectl -n felis create secret generic felis-config --from-file=felis.toml \
-    --dry-run=client -o yaml | sudo k3s kubectl apply -f -
-  sudo k3s kubectl -n felis rollout restart deploy/felis-api
-  ```
-
+- Other settings must be edited by hand; see [Editing by hand](#manual-edit).
 - Unknown keys are refused. A misspelt key stops every component that reads the file with `config: unknown keys in <file>: <key>`.
 - Time spans are written `90d` (days), `3mo` (months of 30 days), or a duration such as `12h` or `10m`. Sizes are written with `Gi`, `Mi`, `Ki`, `G`, `M` or `K`, or as a number of bytes.
 - `[database] url` contains the database password, so the file is kept only in a Secret. Every other credential is kept out of the file: a key ending in `_ref` names the environment variable that holds the value, which comes from the matching Secret.
+
+### Editing by hand {#manual-edit}
+
+1. Export the file on the controller:
+
+   ```bash
+   sudo k3s kubectl -n felis get secret felis-config -o jsonpath='{.data.felis\.toml}' | base64 -d > felis.toml
+   ```
+
+2. Edit `felis.toml` in the current directory.
+3. Write the edited file back:
+
+   ```bash
+   sudo k3s kubectl -n felis create secret generic felis-config --from-file=felis.toml \
+     --dry-run=client -o yaml | sudo k3s kubectl apply -f -
+   ```
+
+4. Run the [install command](/en/operations/upgrade#update) again to update the copy in the `minecraft` namespace.
+5. Restart felis-api:
+
+   ```bash
+   sudo k3s kubectl -n felis rollout restart deploy/felis-api
+   ```
+
+6. Delete the exported `felis.toml`, which contains the database password.
 
 ### [auth] {#auth}
 

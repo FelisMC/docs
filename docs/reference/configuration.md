@@ -75,19 +75,35 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
 ### 编辑规则 {#editing-rules}
 
 - 面板可以修改的设置（访问方式、根域名、上传存储、邮件服务、认证源、保留策略）应在面板中修改。
-- 需要手动修改时，导出文件，编辑后写回，再重新运行安装命令同步 `minecraft` 命名空间中的副本，最后重启 felis-api：
-
-  ```bash
-  sudo k3s kubectl -n felis get secret felis-config -o jsonpath='{.data.felis\.toml}' | base64 -d > felis.toml
-  # 编辑 felis.toml
-  sudo k3s kubectl -n felis create secret generic felis-config --from-file=felis.toml \
-    --dry-run=client -o yaml | sudo k3s kubectl apply -f -
-  sudo k3s kubectl -n felis rollout restart deploy/felis-api
-  ```
-
+- 其他设置须手动修改，见[手动修改](#manual-edit)。
 - 不接受未知配置项。拼写错误的配置项会使所有读取该文件的组件停止，并报告 `config: unknown keys in <file>: <key>`。
 - 时间跨度写作 `90d`（天）、`3mo`（每月按 30 天计）或 `12h`、`10m` 等时长。容量使用 `Gi`、`Mi`、`Ki`、`G`、`M`、`K` 后缀，或直接写字节数。
 - `[database] url` 中包含数据库密码，因此该文件只保存在 Secret 中。其他凭据都不写入该文件：以 `_ref` 结尾的配置项指定保存凭据值的环境变量名，其值来自对应的 Secret。
+
+### 手动修改 {#manual-edit}
+
+1. 在主控上导出文件：
+
+   ```bash
+   sudo k3s kubectl -n felis get secret felis-config -o jsonpath='{.data.felis\.toml}' | base64 -d > felis.toml
+   ```
+
+2. 编辑当前目录中的 `felis.toml`。
+3. 将修改后的文件写回：
+
+   ```bash
+   sudo k3s kubectl -n felis create secret generic felis-config --from-file=felis.toml \
+     --dry-run=client -o yaml | sudo k3s kubectl apply -f -
+   ```
+
+4. 重新运行[安装命令](/operations/upgrade#update)，同步 `minecraft` 命名空间中的副本。
+5. 重启 felis-api：
+
+   ```bash
+   sudo k3s kubectl -n felis rollout restart deploy/felis-api
+   ```
+
+6. 删除导出的 `felis.toml`，其中包含数据库密码。
 
 ### [auth] {#auth}
 

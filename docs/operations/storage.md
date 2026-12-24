@@ -16,7 +16,7 @@ Felis 的全部数据保存在主机的 `/var/lib/rancher/k3s` 目录下，默�
 
 ```bash
 df -h /var/lib/rancher
-sudo du -sh /var/lib/rancher/k3s/storage/* | sort -h | tail
+sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*' | sort -h | tail
 ```
 
 第一条命令显示剩余空间，第二条列出占用最多的目录。目录名包含用途，例如 `pvc-<ID>_minecraft_felis-backups` 为世界备份。

@@ -26,7 +26,7 @@ Felis is in early development. It is for testing only and should not be used in 
 
 ## Installation and upgrades {#installation}
 
-- **No offline installation.** The installation needs access to GitHub, the Helm download site, `ghcr.io` and `docker.io`, or a proxy; see [Offline environments](/en/guide/deployment#offline-install).
+- **No offline installation.** The installation needs access to several external download sources, or a proxy. For the full list of addresses, see [Offline environments](/en/guide/deployment#offline-install).
 - **No automatic upgrades and no notification of new versions.** Available updates are shown under **Maintenance & Backups → Updates**, and the upgrade is run on the host; see [Upgrading](/en/operations/upgrade#update).
 - **Going back to an older version is usually impossible.** Once a new version has changed the structure of the database, older versions can no longer use it. Restoring a database backup from before the upgrade does not help either; see [Rolling back](/en/operations/upgrade#rollback).
 - **After k3s has been uninstalled, a new installation starts with an empty platform.** To keep the data, use the default uninstall method; see [Reinstalling](/en/operations/uninstall#reinstall).

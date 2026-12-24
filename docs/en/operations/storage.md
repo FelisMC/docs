@@ -16,7 +16,7 @@ Run this on the host:
 
 ```bash
 df -h /var/lib/rancher
-sudo du -sh /var/lib/rancher/k3s/storage/* | sort -h | tail
+sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*' | sort -h | tail
 ```
 
 The first command shows the free space, and the second one lists the largest directories. The name of a directory contains its purpose. For example, `pvc-<ID>_minecraft_felis-backups` holds the world backups.
