@@ -27,6 +27,7 @@
   --vp-font-family-base: 'Inter', 'SF Pro Display', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --vp-font-family-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   --vp-nav-height: 76px;
+  --vp-layout-max-width: 100%;
   --felis-selection: rgb(199 232 107 / 55%);
 }
 
@@ -51,6 +52,7 @@ body { -webkit-font-smoothing: antialiased; }
 html[lang='zh-CN'] { --vp-code-copy-copied-text-content: '已复制'; }
 ::selection { color: var(--vp-c-text-1); background: var(--felis-selection); }
 :focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 4px; }
+.VPNavBar > .wrapper > .container { max-width: none; }
 .VPNavBarTitle .title { font-size: 21px; font-weight: 650; letter-spacing: -0.6px; }
 .VPNavBarTitle .logo { width: 36px; height: 36px; }
 .VPNavBarMenuLink { font-size: 13px; }
@@ -58,6 +60,7 @@ html[lang='zh-CN'] { --vp-code-copy-copied-text-content: '已复制'; }
 .VPSocialLinks.VPNavBarSocialLinks.social-links { margin-right: 0; }
 .VPSidebarItem.is-active > .item { padding: 0 10px; border-radius: 5px; background: var(--felis-lime); }
 .VPSidebarItem.is-active > .item > .link .text { color: #263b08 !important; }
+body:not(.VPNolebaseEnhancedReadabilitiesLayoutSwitchBothWidthAdjustable) .VPDoc.has-aside .content-container { max-width: none; }
 .vp-doc h1 { font-size: 34px; line-height: 1.35; font-weight: 600; letter-spacing: -0.04em; }
 .vp-doc h2 { font-weight: 550; letter-spacing: -0.02em; }
 .vp-doc p, .vp-doc li { line-height: 1.9; }
@@ -65,6 +68,17 @@ html[lang='zh-CN'] { --vp-code-copy-copied-text-content: '已复制'; }
 .vp-doc .custom-block { border-radius: 5px; }
 .vp-doc .mermaid { overflow-x: auto; }
 .VPDocAsideOutline .outline-title { font-weight: 500; }
+
+/* The English navigation bar is wider than a tablet screen. */
+@media (min-width: 768px) and (max-width: 959px) {
+  .VPNavBar .VPNolebaseEnhancedReadabilitiesMenu, .VPNavBarSearch .DocSearch-Button-Keys { display: none; }
+  .VPNavBarMenu .VPNavBarMenuLink { padding: 0 5px; }
+}
+
+/* VitePress assumes a 64px navigation bar here. */
+@media (min-width: 960px) {
+  .VPSidebar > .curtain { top: calc(var(--vp-nav-height) * -1); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
