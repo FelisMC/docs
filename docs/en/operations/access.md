@@ -105,7 +105,21 @@ nip.io is operated by a third party. If the service is interrupted, or the IP ad
 The following steps use Caddy, which requests and renews the certificate automatically.
 
 1. [Set the root domain](#change-domain) and make sure that the `console` and `op.console` hostnames resolve to the host.
-2. Allow 80/tcp and 443/tcp in the security group and the firewall.
+2. Allow 80/tcp and 443/tcp in the security group of the cloud provider and in the host firewall. The commands for the host firewall are as follows; skip them if no firewall is enabled:
+
+   ::: code-group
+
+   ```bash [firewalld (Rocky, CentOS, Fedora and others)]
+   sudo firewall-cmd --permanent --add-service=http --add-service=https
+   sudo firewall-cmd --reload
+   ```
+
+   ```bash [ufw (Ubuntu, Debian)]
+   sudo ufw allow 80,443/tcp
+   ```
+
+   :::
+
 3. [Install Caddy](https://caddyserver.com/docs/install) on the host and set the content of `/etc/caddy/Caddyfile` to:
 
    ```text

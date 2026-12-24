@@ -87,12 +87,19 @@ A wrong disk or partition number can destroy all data.
 2. Enlarge the disk in the console of the cloud provider.
 3. Install the partition tool:
 
-   ```bash
-   sudo apt install cloud-guest-utils      # Ubuntu / Debian
-   sudo dnf install cloud-utils-growpart   # CentOS / RHEL / Rocky
+   ::: code-group
+
+   ```bash [Rocky, CentOS, RHEL, Fedora]
+   sudo dnf install cloud-utils-growpart
    ```
 
-4. List the disks, partitions and file systems, and note the partition mounted at `/`:
+   ```bash [Ubuntu, Debian]
+   sudo apt install cloud-guest-utils
+   ```
+
+   :::
+
+4. List the disks, partitions and file systems, and note the partition mounted at `/` and its type in the `FSTYPE` column. A partition shown as `LVM2_member` uses LVM; in this case, also note the name of the logical volume below it that is mounted at `/`:
 
    ```bash
    lsblk -f
@@ -104,19 +111,30 @@ A wrong disk or partition number can destroy all data.
    sudo growpart /dev/vda 3
    ```
 
-6. Depending on the type shown in step 4, run one of these groups of commands:
+6. Run the commands for the type shown in step 4:
 
-   ```bash
-   # ext4 (common on Ubuntu and Debian)
-   sudo resize2fs /dev/vda3
+   ::: code-group
 
-   # XFS without LVM
-   sudo xfs_growfs /
-
-   # LVM (common on CentOS and RHEL)
+   ```bash [LVM]
    sudo pvresize /dev/vda3
-   sudo lvextend -r -l +100%FREE /dev/<volume group>/root
+   sudo lvextend -r -l +100%FREE /dev/mapper/<logical volume name>
    ```
+
+   ```bash [XFS (without LVM)]
+   sudo xfs_growfs /
+   ```
+
+   ```bash [ext4 (without LVM)]
+   sudo resize2fs /dev/vda3
+   ```
+
+   ```bash [btrfs]
+   sudo btrfs filesystem resize max /
+   ```
+
+   :::
+
+   The installers of Rocky Linux, CentOS and RHEL use LVM by default, system images of cloud providers usually use XFS or ext4, and Fedora uses btrfs by default.
 
 7. Run `df -h /` and make sure that the size has increased.
 
@@ -128,10 +146,23 @@ With the data on a separate disk, growing worlds cannot fill the system disk. Th
 These steps require experience with disk management on Linux. [Back up all worlds](/en/operations/backup#backup-now) before starting.
 :::
 
-1. Attach the new disk, and use `lsblk` to check its name and make sure that it is empty. Install the required tools and create a file system; on distributions of the RHEL family, use `dnf` instead of `apt`. The following example uses `/dev/vdb`:
+1. Attach the new disk, and use `lsblk` to check its name and make sure that it is empty. Install the required tools:
+
+   ::: code-group
+
+   ```bash [Rocky, CentOS, RHEL, Fedora]
+   sudo dnf install xfsprogs rsync
+   ```
+
+   ```bash [Ubuntu, Debian]
+   sudo apt install xfsprogs rsync
+   ```
+
+   :::
+
+   Create a file system. The following example uses `/dev/vdb`:
 
    ```bash
-   sudo apt install xfsprogs rsync
    sudo mkfs.xfs /dev/vdb
    U=$(sudo blkid -s UUID -o value /dev/vdb)
    ```

@@ -169,7 +169,21 @@ sudo k3s kubectl -n felis logs deploy/felis-operator --tail=500
 2. **私有地址**：链接中的地址以 `10.`、`172.16`–`172.31` 或 `192.168.` 开头时，将其替换为主机的公网 IP，链接的其余部分保持不变。需要让之后的链接都使用公网 IP 时，在安装命令中附加 `--public-ip <公网 IP>` 重新运行，见[公网地址](/guide/requirements#public-address)。
 3. **证书警告**：浏览器提示连接不安全属于正常现象，选择「高级」后继续访问。
 4. **浏览器**：在微信或 QQ 中打开的链接，须改用系统浏览器打开。
-5. **端口**：在云服务商的安全组与主机防火墙中放行 30443/tcp。使用 ufw 时执行 `sudo ufw allow 30443/tcp`。
+5. **端口**：在云服务商的安全组与主机防火墙中放行 30443/tcp。主机防火墙的命令如下：
+
+   ::: code-group
+
+   ```bash [firewalld（Rocky、CentOS、Fedora 等）]
+   sudo firewall-cmd --permanent --add-port=30443/tcp
+   sudo firewall-cmd --reload
+   ```
+
+   ```bash [ufw（Ubuntu、Debian）]
+   sudo ufw allow 30443/tcp
+   ```
+
+   :::
+
 6. **服务状态**：在主机上执行：
 
    ```bash
@@ -366,7 +380,21 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
 
 只有个别玩家无法加入时，按客户端的提示查找，见[无法连接服务器](/guide/join-problems)。所有玩家都无法加入时：
 
-1. **确认端口**：在安全组与主机防火墙中放行 25565/tcp，见[端口](/guide/requirements#ports)。使用 ufw 时执行 `sudo ufw allow 25565/tcp`。
+1. **确认端口**：在安全组与主机防火墙中放行 25565/tcp，见[端口](/guide/requirements#ports)。主机防火墙的命令如下：
+
+   ::: code-group
+
+   ```bash [firewalld（Rocky、CentOS、Fedora 等）]
+   sudo firewall-cmd --permanent --add-port=25565/tcp
+   sudo firewall-cmd --reload
+   ```
+
+   ```bash [ufw（Ubuntu、Debian）]
+   sudo ufw allow 25565/tcp
+   ```
+
+   :::
+
 2. **确认地址**：域名应解析到主机的公网 IP，不能经过 Cloudflare 代理（橙色云朵）。已设置根域名且有多台服务器时，使用 IP 地址连接须先[指定默认服务器](/guide/player-entry#single-server)；未设置根域名时进入最早创建的一台。
 3. **确认游戏代理**：
 

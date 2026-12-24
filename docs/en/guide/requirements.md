@@ -80,15 +80,19 @@ The following ports must not be open to the internet:
 
 ### Host firewall {#firewall}
 
-- **firewalld** (CentOS, Fedora and others): the installer allows 25565/tcp and 30443/tcp and trusts the internal networks of k3s. No manual steps are needed.
-- **ufw** (Ubuntu, Debian): the installer does not change ufw. If ufw is enabled, the installer prints the commands to run:
+- **firewalld** (Rocky Linux, AlmaLinux, CentOS, RHEL, Fedora): the installer allows 25565/tcp and 30443/tcp and trusts the internal networks of k3s. No manual steps are needed.
+- **ufw** (Ubuntu, Debian): the installer does not change ufw. If `sudo ufw status` prints `Status: active`, run these commands before the installation:
 
-  ```bash
+  ::: code-group
+
+  ```bash [Ubuntu and Debian only (ufw)]
   sudo ufw allow 25565/tcp
   sudo ufw allow 30443/tcp
   sudo ufw allow from 10.42.0.0/16
   sudo ufw allow from 10.43.0.0/16
   ```
+
+  :::
 
 - **iptables that rejects connections without a rule** (system images of some cloud providers): the installer does not change these rules and prints the ports and networks to allow.
 - **No firewall enabled**: nothing to do on the host, but the ports must still be allowed in the security group of the cloud provider. The ports 6443/tcp and 8472/udp mentioned by the installer matter only for multi-node deployments.

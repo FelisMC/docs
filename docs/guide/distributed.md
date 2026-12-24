@@ -58,26 +58,34 @@ Felis 默认安装在一台主机上。单台主机的资源不足时，可以�
    | 主控 | 6443/tcp、8472/udp | 工作节点 |
    | 工作节点 | 8472/udp | 主控 |
 
+   在主控上，按主控的防火墙执行：
+
    ::: code-group
 
-   ```bash [ufw]
-   # 在主控上执行
+   ```bash [firewalld（Rocky、CentOS、Fedora 等）]
+   sudo felis node allow-peer <工作节点地址>
+   ```
+
+   ```bash [ufw（Ubuntu、Debian）]
    sudo ufw allow from <工作节点地址> to any port 6443 proto tcp
    sudo ufw allow from <工作节点地址> to any port 8472 proto udp
-   # 在工作节点上执行
+   ```
+
+   :::
+
+   工作节点使用 firewalld 时，由第 3、4 步自动设置，无需操作。使用 ufw 时，在工作节点上执行：
+
+   ::: code-group
+
+   ```bash [仅限 Ubuntu、Debian（ufw）]
    sudo ufw allow from <主控地址> to any port 8472 proto udp
    sudo ufw allow from 10.42.0.0/16
    sudo ufw allow from 10.43.0.0/16
    ```
 
-   ```bash [firewalld]
-   # 在主控上执行；工作节点由第 4 步自动设置
-   sudo felis node allow-peer <工作节点地址>
-   ```
-
    :::
 
-   没有启用主机防火墙时，在云服务商的安全组中设置。
+   云服务商设有安全组时，在安全组中同样按上表放行。
 
 2. **创建接入令牌。** 在主控上执行。令牌只能使用一次，10 分钟内有效，可以通过 `--ttl` 延长至 1 小时：
 

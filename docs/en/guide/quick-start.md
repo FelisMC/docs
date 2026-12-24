@@ -34,20 +34,25 @@ In the security group (or firewall) of the cloud provider's console, allow these
 
 For a host on a home network, forward both ports to it in the router, and confirm that the internet connection has a public IPv4 address.
 
-Then check the firewall on the host itself:
+The firewall on the host itself depends on the system:
 
-```bash
-sudo ufw status
-```
+| System | Firewall | What to do |
+| --- | --- | --- |
+| Rocky Linux, AlmaLinux, CentOS, RHEL, Fedora | firewalld | Nothing; the installer opens the ports |
+| Ubuntu, Debian | ufw | Run `sudo ufw status`. If the output is `Status: active`, run the following commands; otherwise nothing |
 
-If the output is `Status: active`, run the following commands. If it is `Status: inactive` or the command is not found, skip this step:
+::: code-group
 
-```bash
+```bash [Ubuntu and Debian only (ufw)]
 sudo ufw allow 25565/tcp
 sudo ufw allow 30443/tcp
 sudo ufw allow from 10.42.0.0/16
 sudo ufw allow from 10.43.0.0/16
 ```
+
+:::
+
+For any other firewall, see [Host firewall](/en/guide/requirements#firewall).
 
 ### Swap space {#swap}
 

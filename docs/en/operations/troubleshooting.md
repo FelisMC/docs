@@ -169,7 +169,21 @@ If the panel or the setup link does not open after installation, check the follo
 2. **Private address**: if the address in the link begins with `10.`, `172.16`–`172.31` or `192.168.`, replace it with the public IP address of the host. Leave the rest of the link unchanged. To use the public address in all later links, run the install command again with `--public-ip <public IP>`; see [Public address](/en/guide/requirements#public-address).
 3. **Certificate warning**: it is normal that the browser reports an insecure connection. Choose **Advanced** and continue.
 4. **Browser**: a link opened inside a chat app must be opened in the system browser instead.
-5. **Ports**: allow 30443/tcp in the security group of the cloud provider and in the host firewall. With ufw, run `sudo ufw allow 30443/tcp`.
+5. **Ports**: allow 30443/tcp in the security group of the cloud provider and in the host firewall. The commands for the host firewall are:
+
+   ::: code-group
+
+   ```bash [firewalld (Rocky, CentOS, Fedora and others)]
+   sudo firewall-cmd --permanent --add-port=30443/tcp
+   sudo firewall-cmd --reload
+   ```
+
+   ```bash [ufw (Ubuntu, Debian)]
+   sudo ufw allow 30443/tcp
+   ```
+
+   :::
+
 6. **Service**: run this on the host:
 
    ```bash
@@ -366,7 +380,21 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<request ID>'
 
 If only some players cannot join, look up the message shown by the client; see [Cannot connect to a server](/en/guide/join-problems). If no player can join:
 
-1. **Check the port**: allow 25565/tcp in the security group and the host firewall; see [Ports](/en/guide/requirements#ports). With ufw, run `sudo ufw allow 25565/tcp`.
+1. **Check the port**: allow 25565/tcp in the security group and the host firewall; see [Ports](/en/guide/requirements#ports). The commands for the host firewall are:
+
+   ::: code-group
+
+   ```bash [firewalld (Rocky, CentOS, Fedora and others)]
+   sudo firewall-cmd --permanent --add-port=25565/tcp
+   sudo firewall-cmd --reload
+   ```
+
+   ```bash [ufw (Ubuntu, Debian)]
+   sudo ufw allow 25565/tcp
+   ```
+
+   :::
+
 2. **Check the address**: the domain must point to the public IP address of the host, and must not be proxied by Cloudflare (orange cloud). To join by IP address when a root domain is set and there are several servers, first [choose a default server](/en/guide/player-entry#single-server); without a root domain, the connection enters the server that was created first.
 3. **Check the game proxy**:
 

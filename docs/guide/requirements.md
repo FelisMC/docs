@@ -80,15 +80,19 @@ description: 选择主机的配置，放行所需的端口，以及对系统、�
 
 ### 主机防火墙 {#firewall}
 
-- **firewalld**（CentOS、Fedora 等）：安装器自动放行 25565/tcp 与 30443/tcp，并信任 k3s 的内部网段，无需手动操作。
-- **ufw**（Ubuntu、Debian）：安装器不修改 ufw。ufw 已启用时，安装器输出须执行的命令：
+- **firewalld**（Rocky Linux、AlmaLinux、CentOS、RHEL、Fedora）：安装器自动放行 25565/tcp 与 30443/tcp，并信任 k3s 的内部网段，无需手动操作。
+- **ufw**（Ubuntu、Debian）：安装器不修改 ufw。`sudo ufw status` 输出 `Status: active` 时，在安装前执行：
 
-  ```bash
+  ::: code-group
+
+  ```bash [仅限 Ubuntu、Debian（ufw）]
   sudo ufw allow 25565/tcp
   sudo ufw allow 30443/tcp
   sudo ufw allow from 10.42.0.0/16
   sudo ufw allow from 10.43.0.0/16
   ```
+
+  :::
 
 - **iptables 拒绝未列出的连接**（部分云服务商的系统镜像）：安装器不修改这些规则，并输出须放行的端口与网段。
 - **未启用防火墙**：主机上无需操作，但仍须在云服务商的安全组中放行端口。安装器提示的 6443/tcp 与 8472/udp 仅与多机部署有关。

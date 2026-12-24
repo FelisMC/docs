@@ -87,12 +87,19 @@ sudo du -sh /var/lib/rancher/k3s/storage/* | sort -h | tail
 2. 在云服务商的控制台中扩大磁盘。
 3. 安装分区工具：
 
-   ```bash
-   sudo apt install cloud-guest-utils      # Ubuntu / Debian
-   sudo dnf install cloud-utils-growpart   # CentOS / RHEL / Rocky
+   ::: code-group
+
+   ```bash [Rocky、CentOS、RHEL、Fedora]
+   sudo dnf install cloud-utils-growpart
    ```
 
-4. 查看磁盘、分区与文件系统，记下挂载在 `/` 的分区：
+   ```bash [Ubuntu、Debian]
+   sudo apt install cloud-guest-utils
+   ```
+
+   :::
+
+4. 查看磁盘、分区与文件系统，记下挂载在 `/` 的分区，以及 `FSTYPE` 一列显示的类型。分区显示为 `LVM2_member` 时，表示使用 LVM，同时记下其下一级挂载在 `/` 的逻辑卷名称：
 
    ```bash
    lsblk -f
@@ -104,19 +111,30 @@ sudo du -sh /var/lib/rancher/k3s/storage/* | sort -h | tail
    sudo growpart /dev/vda 3
    ```
 
-6. 按第 4 步显示的类型，执行其中一组命令：
+6. 按第 4 步显示的类型，选择对应的一组命令执行：
 
-   ```bash
-   # ext4（Ubuntu、Debian 常见）
-   sudo resize2fs /dev/vda3
+   ::: code-group
 
-   # XFS，未使用 LVM
-   sudo xfs_growfs /
-
-   # LVM（CentOS、RHEL 常见）
+   ```bash [LVM]
    sudo pvresize /dev/vda3
-   sudo lvextend -r -l +100%FREE /dev/<卷组>/root
+   sudo lvextend -r -l +100%FREE /dev/mapper/<逻辑卷名称>
    ```
+
+   ```bash [XFS（未使用 LVM）]
+   sudo xfs_growfs /
+   ```
+
+   ```bash [ext4（未使用 LVM）]
+   sudo resize2fs /dev/vda3
+   ```
+
+   ```bash [btrfs]
+   sudo btrfs filesystem resize max /
+   ```
+
+   :::
+
+   Rocky Linux、CentOS 与 RHEL 的安装程序默认使用 LVM，云服务商的系统镜像通常使用 XFS 或 ext4，Fedora 默认使用 btrfs。
 
 7. 执行 `df -h /`，确认容量已增加。
 
@@ -128,10 +146,23 @@ sudo du -sh /var/lib/rancher/k3s/storage/* | sort -h | tail
 以下操作须由熟悉 Linux 磁盘管理的人员执行。开始前[备份全部世界](/operations/backup#backup-now)。
 :::
 
-1. 接入新磁盘，用 `lsblk` 确认其名称且内容为空。安装所需工具并创建文件系统，RHEL 系发行版使用 `dnf` 代替 `apt`。以下示例为 `/dev/vdb`：
+1. 接入新磁盘，用 `lsblk` 确认其名称且内容为空。安装所需工具：
+
+   ::: code-group
+
+   ```bash [Rocky、CentOS、RHEL、Fedora]
+   sudo dnf install xfsprogs rsync
+   ```
+
+   ```bash [Ubuntu、Debian]
+   sudo apt install xfsprogs rsync
+   ```
+
+   :::
+
+   创建文件系统。以下示例为 `/dev/vdb`：
 
    ```bash
-   sudo apt install xfsprogs rsync
    sudo mkfs.xfs /dev/vdb
    U=$(sudo blkid -s UUID -o value /dev/vdb)
    ```

@@ -34,20 +34,25 @@ Felis 处于早期开发阶段，更新可能带来不兼容的变化或数据�
 
 主机位于家庭网络时，在路由器中将这两个端口转发到该主机，并确认宽带具有公网 IPv4 地址。
 
-随后检查主机自身的防火墙：
+主机自身的防火墙因系统而异：
 
-```bash
-sudo ufw status
-```
+| 系统 | 防火墙 | 需要的操作 |
+| --- | --- | --- |
+| Rocky Linux、AlmaLinux、CentOS、RHEL、Fedora | firewalld | 无需操作，安装器自动放行端口 |
+| Ubuntu、Debian | ufw | 执行 `sudo ufw status`，输出 `Status: active` 时执行以下命令，其他情况无需操作 |
 
-输出 `Status: active` 时，执行以下命令。输出 `Status: inactive` 或提示找不到命令时，跳过此步：
+::: code-group
 
-```bash
+```bash [仅限 Ubuntu、Debian（ufw）]
 sudo ufw allow 25565/tcp
 sudo ufw allow 30443/tcp
 sudo ufw allow from 10.42.0.0/16
 sudo ufw allow from 10.43.0.0/16
 ```
+
+:::
+
+使用其他防火墙时，见[主机防火墙](/guide/requirements#firewall)。
 
 ### 交换空间 {#swap}
 

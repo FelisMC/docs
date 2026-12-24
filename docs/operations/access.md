@@ -105,7 +105,21 @@ nip.io 由第三方运营，服务中断或主机更换 IP 后，上述地址不
 以下步骤使用 Caddy，证书由 Caddy 自动申请与续期。
 
 1. [设置根域名](#change-domain)，并确认 `console` 与 `op.console` 两个域名已解析到主机。
-2. 在安全组与防火墙中放行 80/tcp 与 443/tcp。
+2. 在云服务商的安全组与主机防火墙中放行 80/tcp 与 443/tcp。主机防火墙的命令如下，未启用防火墙时无需执行：
+
+   ::: code-group
+
+   ```bash [firewalld（Rocky、CentOS、Fedora 等）]
+   sudo firewall-cmd --permanent --add-service=http --add-service=https
+   sudo firewall-cmd --reload
+   ```
+
+   ```bash [ufw（Ubuntu、Debian）]
+   sudo ufw allow 80,443/tcp
+   ```
+
+   :::
+
 3. 在主机上[安装 Caddy](https://caddyserver.com/docs/install)，将 `/etc/caddy/Caddyfile` 的内容设置为：
 
    ```text

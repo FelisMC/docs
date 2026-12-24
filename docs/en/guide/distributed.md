@@ -58,26 +58,34 @@ Step 6 runs the install command again on the controller. If there is a new versi
    | Controller | 6443/tcp, 8472/udp | Worker node |
    | Worker node | 8472/udp | Controller |
 
+   On the controller, run the commands for its firewall:
+
    ::: code-group
 
-   ```bash [ufw]
-   # On the controller
+   ```bash [firewalld (Rocky, CentOS, Fedora and others)]
+   sudo felis node allow-peer <worker address>
+   ```
+
+   ```bash [ufw (Ubuntu, Debian)]
    sudo ufw allow from <worker address> to any port 6443 proto tcp
    sudo ufw allow from <worker address> to any port 8472 proto udp
-   # On the worker node
+   ```
+
+   :::
+
+   If the worker node uses firewalld, steps 3 and 4 configure it and nothing needs to be done. If it uses ufw, run this on the worker node:
+
+   ::: code-group
+
+   ```bash [Ubuntu and Debian only (ufw)]
    sudo ufw allow from <controller address> to any port 8472 proto udp
    sudo ufw allow from 10.42.0.0/16
    sudo ufw allow from 10.43.0.0/16
    ```
 
-   ```bash [firewalld]
-   # On the controller; step 4 configures the worker node automatically
-   sudo felis node allow-peer <worker address>
-   ```
-
    :::
 
-   If no host firewall is enabled, open them in the security group of the cloud provider.
+   If the cloud provider uses security groups, allow the ports in the table there as well.
 
 2. **Create a join token.** Run this on the controller. The token can be used once and is valid for 10 minutes; `--ttl` extends this to up to 1 hour:
 
