@@ -51,6 +51,7 @@ export default withMermaid({
   appearance: true,
   lastUpdated: true,
   markdown: {
+    theme: { light: 'github-light-high-contrast', dark: 'github-dark-default' },
     config(md) {
       const fence = md.renderer.rules.fence!
       md.renderer.rules.fence = (...args) => fence(...args).replace(
@@ -60,6 +61,7 @@ export default withMermaid({
     },
   },
   mermaid: {
+    theme: 'neutral',
     sequence: { useMaxWidth: false, wrap: true },
   },
   head: [
@@ -70,7 +72,7 @@ export default withMermaid({
     ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' }],
     ['link', { rel: 'mask-icon', href: '/safari-pinned-tab.svg', color: '#65a26c' }],
     ['meta', { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' }],
-    ['meta', { name: 'theme-color', content: '#000000', media: '(prefers-color-scheme: dark)' }],
+    ['meta', { name: 'theme-color', content: '#161619', media: '(prefers-color-scheme: dark)' }],
   ],
   vite: {
     optimizeDeps: {
