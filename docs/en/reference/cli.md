@@ -19,6 +19,7 @@ The installer writes the administrator command `/usr/local/bin/felis` on the con
 Conventions:
 
 - The administrator kubeconfig `/etc/rancher/k3s/k3s.yaml` is readable by root only, so every subcommand must run with `sudo`.
+- `felis`, `k3s` and `helm` are in `/usr/local/bin`. `sudo` on Rocky Linux, AlmaLinux, CentOS and RHEL does not search this directory, so the installer creates links to them in `/usr/bin`. If `command not found` still appears, run the install command again, or use the full path, for example `sudo /usr/local/bin/felis status`.
 - `felis -h` lists the subcommands of the administrator command; subcommands that run in felis-api accept `felis <subcommand> -h` to print their flags.
 - Flags of subcommands that run in felis-api take one or two dashes: `-new-link` and `--new-link` are the same.
 - The control-plane namespace defaults to `FELIS_NAMESPACE` at install time (default `felis`) and can be overridden at run time with the environment variable of the same name, for example `sudo FELIS_NAMESPACE=felis felis status`.

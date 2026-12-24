@@ -17,7 +17,7 @@ Felis 处于早期开发阶段，更新可能带来不兼容的变化或数据�
 
 | 项目 | 最低要求 | 说明 |
 | --- | --- | --- |
-| 系统 | 64 位 Linux，使用 systemd | 推荐 Ubuntu 24.04 LTS |
+| 系统 | 64 位 Linux，使用 systemd | 推荐 Ubuntu 24.04 LTS。Rocky Linux、AlmaLinux、CentOS 与 RHEL 须为 9 或更高版本，并先按[系统要求](/guide/requirements#red-hat-family)安装所需的软件包 |
 | CPU | 2 核 | |
 | 内存 | 4 GB | 可运行一台小型服务器；模组服务器建议 8 GB 以上 |
 | 磁盘 | 40 GB | |

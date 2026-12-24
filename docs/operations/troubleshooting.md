@@ -75,6 +75,8 @@ description: 按现象查找安装失败、面板无法访问、玩家无法加�
 
 以下命令只读取状态，不修改任何内容，可以随时执行。
 
+出现 `sudo: felis: command not found` 时，重新运行安装命令，或使用完整路径 `sudo /usr/local/bin/felis`，见[命令行参考](/reference/cli#cli)。
+
 ### 查看平台状态 {#check-status}
 
 ```bash
@@ -261,13 +263,19 @@ sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
    ```
 
    更换根域名的影响见[设置或更换根域名](/operations/access#change-domain)。
-3. 多机部署且主控的地址变化时，在主控上执行 `sudo felis node token`，再在每台工作节点上以新地址重新加入：
+3. 多机部署且主控的地址变化时，按[开放端口](/guide/distributed#add-worker-steps)一步，在使用 ufw 的工作节点上放行主控的新地址。然后在主控上创建令牌：
+
+   ```bash
+   sudo felis node token
+   ```
+
+   在每台工作节点上以新地址重新加入。执行后粘贴令牌，再按回车键：
 
    ```bash
    sudo felis node join --server https://<主控的新 IP>:6443 --token-file -
    ```
 
-4. 工作节点的地址变化时，在主控上执行 `sudo felis node allow-peer <工作节点的新 IP>`，在工作节点上执行 `sudo systemctl restart k3s-agent`，然后在主控上重新运行安装命令。
+4. 工作节点的地址变化时，按[开放端口](/guide/distributed#add-worker-steps)一步，在主控上放行工作节点的新地址。然后在工作节点上执行 `sudo systemctl restart k3s-agent`，最后在主控上重新运行安装命令。
 5. 执行 `sudo felis doctor`，确认不再出现 `node/<节点名>/address`。
 
 ## 登录与面板 {#panel-problems}
@@ -295,7 +303,7 @@ sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
 面板位于反向代理或 Cloudflare 之后，而访问方式仍为「直接访问」时，所有用户被视为同一地址，共用一份登录次数。
 
 1. 打开「平台设置 → 访问与安全 → 访问方式与域名」，将访问方式改为实际使用的方式，见[选择访问方式](/operations/access#access-methods)。
-2. 使用自有反向代理时，在防火墙中只允许该代理访问 30443 端口。
+2. 自有反向代理位于其他机器或 CDN 之后时，在同一页面的「额外信任的代理地址」中填写其出口地址或 CIDR 网段。
 
 确认限流依据的地址：
 
@@ -600,7 +608,12 @@ sudo k3s kubectl -n minecraft logs <服务器>-0 -c install-server
 
    ```bash
    sudo k3s kubectl -n minecraft get events --field-selector involvedObject.name=<服务器> | grep -i hibernat
-   swapon --show
+   ```
+
+   查看主机的交换空间：
+
+   ```bash
+   sudo swapon --show
    ```
 
 2. 按原因处理：
@@ -850,11 +863,15 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 #### 重建数据库密钥 {#recreate-db-secrets}
 
 - **`felis-postgres-superuser` 或 `felis-db-jobs` 缺失**：重新运行安装命令，自动重新创建。
-- **`felis-db-password` 缺失**：须使用原密码重新创建，再重新运行安装命令。原密码位于 `felis.toml` 的数据库地址中：
+- **`felis-db-password` 缺失**：须使用原密码重新创建，再重新运行安装命令。先查看 `felis.toml` 中的数据库地址，其格式为 `postgres://felis:<密码>@felis-postgres…`：
 
   ```bash
   sudo k3s kubectl -n felis get secret felis-config -o jsonpath='{.data.felis\.toml}' | base64 -d | grep 'postgres://'
-  # 地址格式为 postgres://felis:<密码>@felis-postgres…
+  ```
+
+  将地址中的密码填入以下命令并执行：
+
+  ```bash
   sudo k3s kubectl -n felis create secret generic felis-db-password --from-literal=password='<密码>' \
     --dry-run=client -o yaml | sudo k3s kubectl apply -f -
   ```
@@ -978,7 +995,7 @@ sudo k3s kubectl -n felis-build get jobs,pods
 sudo k3s kubectl -n felis-build logs job/<构建任务> --all-containers --prefix
 ```
 
-`[registry]` 设置的修改方法见[编辑规则](/reference/configuration#editing-rules)。镜像通过扫描后不会再次扫描；需要重新扫描时，执行 `sudo felis mirror-build-tools` 更新漏洞库，再重新构建。
+`[registry]` 设置的修改方法见[手动修改](/reference/configuration#manual-edit)。镜像通过扫描后不会再次扫描；需要重新扫描时，执行 `sudo felis mirror-build-tools` 更新漏洞库，再重新构建。
 
 ### 构建无法开始 {#build-pods-not-starting}
 
@@ -990,14 +1007,24 @@ sudo k3s kubectl -n felis-build logs job/<构建任务> --all-containers --prefi
 | `rootlesskit` 错误，例如 `operation not permitted` | 主机禁止普通用户创建用户命名空间，见下文 |
 | 设置 `build_user_namespaces = "on"` 后无法构建 | 主机不支持该功能，改为 `"auto"` |
 
-允许普通用户创建用户命名空间（Ubuntu 23.10 及更高版本）。该设置影响主机上的全部程序：
+允许普通用户创建用户命名空间，按主机的系统执行。该设置影响主机上的全部程序：
 
-```bash
+::: code-group
+
+```bash [Rocky、CentOS、RHEL、Fedora]
+echo 'user.max_user_namespaces = 28633' | sudo tee /etc/sysctl.d/99-zz-felis-build.conf
+sudo sysctl --system
+```
+
+```bash [Ubuntu 23.10 及更高版本]
 echo 'kernel.apparmor_restrict_unprivileged_userns = 0' | sudo tee /etc/sysctl.d/60-felis-build.conf
 sudo sysctl --system
 ```
 
-Ubuntu 24.04 及更高版本通常无需该设置，保持 `build_user_namespaces = "auto"` 即可。
+:::
+
+- Rocky Linux、CentOS、RHEL 与 Fedora 默认允许，仅在 `sudo sysctl user.max_user_namespaces` 的结果为 0 时需要该设置。
+- Ubuntu 24.04 及更高版本通常无需该设置，保持 `build_user_namespaces = "auto"` 即可。
 
 #### 无法访问互联网的主机 {#offline-build-tools}
 
@@ -1012,12 +1039,21 @@ Ubuntu 24.04 及更高版本通常无需该设置，保持 `build_user_namespace
 | `mirror/trivy-java-db:1` | `mirror.gcr.io/aquasec/trivy-java-db:1` |
 | `mirror/eclipse-temurin:<8、17、21 或 25>-jre` | `docker.io/library/eclipse-temurin:<版本>-jre` |
 
-以 `platform` 用户推送到 `localhost:5000/<内部名称>`：
+以下步骤在主控上执行：
 
-```bash
-sudo k3s kubectl -n felis port-forward svc/registry 5000:5000
-sudo k3s kubectl -n felis get secret felis-registry-auth -o jsonpath='{.data.platform}' | base64 -d   # 密码
-```
+1. 查看 `platform` 用户的密码：
+
+   ```bash
+   sudo k3s kubectl -n felis get secret felis-registry-auth -o jsonpath='{.data.platform}' | base64 -d
+   ```
+
+2. 转发镜像仓库的端口，推送完成前保持该命令运行：
+
+   ```bash
+   sudo k3s kubectl -n felis port-forward svc/registry 5000:5000
+   ```
+
+3. 打开另一个终端，以 `platform` 用户将镜像推送到 `localhost:5000/<内部名称>`。
 
 两个漏洞库须定期重新推送。
 

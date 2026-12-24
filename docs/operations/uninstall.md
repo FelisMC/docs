@@ -79,7 +79,31 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 
 ## 清理其他内容 {#remove-packages}
 
-脚本保留 Helm 与系统软件包，因为其他程序可能正在使用。不再需要时，删除 `/usr/local/bin/helm`。
+脚本保留 Helm 与系统软件包，因为其他程序可能正在使用。不再需要 Helm 时，删除 `/usr/local/bin/helm`，以及指向它的链接 `/usr/bin/helm`。
+
+### 主机防火墙的规则 {#firewall-cleanup}
+
+使用 firewalld 时，脚本自动移除安装器添加的规则。使用 ufw 时，规则由管理员添加，须自行删除：
+
+::: code-group
+
+```bash [仅限 Ubuntu、Debian（ufw）]
+sudo ufw delete allow 25565/tcp
+sudo ufw delete allow 30443/tcp
+```
+
+:::
+
+k3s 已一并卸载时，再删除内部网段的规则。k3s 仍保留时，这两条规则须继续存在：
+
+::: code-group
+
+```bash [仅限 Ubuntu、Debian（ufw）]
+sudo ufw delete allow from 10.42.0.0/16
+sudo ufw delete allow from 10.43.0.0/16
+```
+
+:::
 
 ### Cloudflare 资源 {#cloudflare-cleanup}
 
@@ -98,12 +122,26 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall.sh | sudo bash -s -- --remove-k3s --yes
    ```
 
-3. 在主控主机上删除该节点。启用 firewalld 时，同时移除放行规则：
+3. 在主控上删除该节点：
 
    ```bash
    sudo k3s kubectl delete node <节点名>
-   sudo felis node revoke-peer <工作节点 IP>
    ```
+
+4. 在主控上，按主控的防火墙移除为该节点添加的放行规则：
+
+   ::: code-group
+
+   ```bash [firewalld（Rocky、CentOS、Fedora 等）]
+   sudo felis node revoke-peer <工作节点地址>
+   ```
+
+   ```bash [ufw（Ubuntu、Debian）]
+   sudo ufw delete allow from <工作节点地址> to any port 6443 proto tcp
+   sudo ufw delete allow from <工作节点地址> to any port 8472 proto udp
+   ```
+
+   :::
 
 ## 卸载高可用集群 {#uninstall-ha}
 

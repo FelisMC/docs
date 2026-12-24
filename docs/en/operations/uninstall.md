@@ -79,7 +79,31 @@ With `--purge`, if k3s contains other namespaces or Helm releases, or objects cr
 
 ## Cleaning up other items {#remove-packages}
 
-The script keeps Helm and system packages, because other programs may use them. If Helm is no longer needed, delete `/usr/local/bin/helm`.
+The script keeps Helm and system packages, because other programs may use them. If Helm is no longer needed, delete `/usr/local/bin/helm` and the link to it at `/usr/bin/helm`.
+
+### Rules of the host firewall {#firewall-cleanup}
+
+With firewalld, the script removes the rules that the installer added. With ufw, the rules were added by the administrator and must be deleted manually:
+
+::: code-group
+
+```bash [Ubuntu and Debian only (ufw)]
+sudo ufw delete allow 25565/tcp
+sudo ufw delete allow 30443/tcp
+```
+
+:::
+
+If k3s has been uninstalled as well, also delete the rules for the internal networks. As long as k3s is kept, these two rules must stay:
+
+::: code-group
+
+```bash [Ubuntu and Debian only (ufw)]
+sudo ufw delete allow from 10.42.0.0/16
+sudo ufw delete allow from 10.43.0.0/16
+```
+
+:::
 
 ### Cleaning up Cloudflare {#cloudflare-cleanup}
 
@@ -98,12 +122,26 @@ If Cloudflare Tunnel was used and no new installation is planned, delete the fol
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall.sh | sudo bash -s -- --remove-k3s --yes
    ```
 
-3. Delete the node on the controller. With firewalld enabled, also remove its rule:
+3. Delete the node on the controller:
 
    ```bash
    sudo k3s kubectl delete node <node name>
+   ```
+
+4. On the controller, remove the rules added for this node, with the commands for the firewall of the controller:
+
+   ::: code-group
+
+   ```bash [firewalld (Rocky, CentOS, Fedora and others)]
    sudo felis node revoke-peer <worker address>
    ```
+
+   ```bash [ufw (Ubuntu, Debian)]
+   sudo ufw delete allow from <worker address> to any port 6443 proto tcp
+   sudo ufw delete allow from <worker address> to any port 8472 proto udp
+   ```
+
+   :::
 
 ## Uninstalling a high-availability cluster {#uninstall-ha}
 

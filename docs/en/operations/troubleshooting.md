@@ -75,6 +75,8 @@ Two kinds of problems can be examined in the panel first: for messages shown by 
 
 The following commands only read the state and change nothing. They can be run at any time.
 
+If `sudo: felis: command not found` appears, run the install command again, or use the full path `sudo /usr/local/bin/felis`; see [Command-line reference](/en/reference/cli#cli).
+
 ### Platform status {#check-status}
 
 ```bash
@@ -261,13 +263,19 @@ sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
    ```
 
    For the effects of changing the root domain, see [Setting or changing the root domain](/en/operations/access#change-domain).
-3. In a multi-node deployment, if the address of the controller has changed, run `sudo felis node token` on the controller, then join each worker node again with the new address:
+3. In a multi-node deployment, if the address of the controller has changed, allow the new address on every worker node that uses ufw, as described in the step [Open the ports](/en/guide/distributed#add-worker-steps). Then create a token on the controller:
+
+   ```bash
+   sudo felis node token
+   ```
+
+   Join each worker node again with the new address. After running the command, paste the token and press Enter:
 
    ```bash
    sudo felis node join --server https://<new controller IP>:6443 --token-file -
    ```
 
-4. If the address of a worker node has changed, run `sudo felis node allow-peer <new worker IP>` on the controller and `sudo systemctl restart k3s-agent` on the worker node, then run the install command again on the controller.
+4. If the address of a worker node has changed, allow the new address on the controller, as described in the step [Open the ports](/en/guide/distributed#add-worker-steps). Then run `sudo systemctl restart k3s-agent` on the worker node, and finally run the install command again on the controller.
 5. Run `sudo felis doctor` and make sure that `node/<node name>/address` no longer appears.
 
 ## Sign-in and panel {#panel-problems}
@@ -295,7 +303,7 @@ After the panel domain has been changed, passkeys registered under the old domai
 If the panel is behind a reverse proxy or Cloudflare while the access method is still **Direct access**, all users appear to have the same address and share one limit.
 
 1. Open **Platform settings → Access and security → Access and domain** and change the access method to the one actually in use; see [Access methods](/en/operations/access#access-methods).
-2. With a reverse proxy, allow only this proxy to reach port 30443 in the firewall.
+2. If your own reverse proxy runs on another machine or behind a CDN, enter its outgoing addresses or CIDR ranges under **Additional trusted proxy addresses** on the same page.
 
 To see which address the limit is based on:
 
@@ -600,7 +608,12 @@ When a server hibernates, its memory is moved to the swap space of the host. If 
 
    ```bash
    sudo k3s kubectl -n minecraft get events --field-selector involvedObject.name=<server> | grep -i hibernat
-   swapon --show
+   ```
+
+   Show the swap space of the host:
+
+   ```bash
+   sudo swapon --show
    ```
 
 2. Use the reason shown:
@@ -850,11 +863,15 @@ If the data is damaged, [restore a database backup](/en/operations/backup#restor
 #### Recreate the database keys {#recreate-db-secrets}
 
 - **`felis-postgres-superuser` or `felis-db-jobs` is missing**: run the install command again to create it.
-- **`felis-db-password` is missing**: create it again with the original password, then run the install command again. The original password is in the database address in `felis.toml`:
+- **`felis-db-password` is missing**: create it again with the original password, then run the install command again. First look up the database address in `felis.toml`, which has the form `postgres://felis:<password>@felis-postgres…`:
 
   ```bash
   sudo k3s kubectl -n felis get secret felis-config -o jsonpath='{.data.felis\.toml}' | base64 -d | grep 'postgres://'
-  # The address has the form postgres://felis:<password>@felis-postgres…
+  ```
+
+  Put the password from the address into this command and run it:
+
+  ```bash
   sudo k3s kubectl -n felis create secret generic felis-db-password --from-literal=password='<password>' \
     --dry-run=client -o yaml | sudo k3s kubectl apply -f -
   ```
@@ -978,7 +995,7 @@ sudo k3s kubectl -n felis-build get jobs,pods
 sudo k3s kubectl -n felis-build logs job/<build job> --all-containers --prefix
 ```
 
-For how to change `[registry]` settings, see [Editing rules](/en/reference/configuration#editing-rules). Once an image has passed the scan, it is not scanned again. To scan it again, run `sudo felis mirror-build-tools` to update the vulnerability database, then build it again.
+For how to change `[registry]` settings, see [Editing by hand](/en/reference/configuration#manual-edit). Once an image has passed the scan, it is not scanned again. To scan it again, run `sudo felis mirror-build-tools` to update the vulnerability database, then build it again.
 
 ### Builds do not start {#build-pods-not-starting}
 
@@ -990,14 +1007,24 @@ For how to change `[registry]` settings, see [Editing rules](/en/reference/confi
 | `rootlesskit` errors, for example `operation not permitted` | The host does not let regular users create user namespaces; see below |
 | Builds fail after setting `build_user_namespaces = "on"` | The host does not support this feature. Change the value to `"auto"` |
 
-To let regular users create user namespaces (Ubuntu 23.10 and later), run the following commands. The setting applies to all programs on the host:
+To let regular users create user namespaces, run the commands for the system of the host. The setting applies to all programs on the host:
 
-```bash
+::: code-group
+
+```bash [Rocky, CentOS, RHEL, Fedora]
+echo 'user.max_user_namespaces = 28633' | sudo tee /etc/sysctl.d/99-zz-felis-build.conf
+sudo sysctl --system
+```
+
+```bash [Ubuntu 23.10 and later]
 echo 'kernel.apparmor_restrict_unprivileged_userns = 0' | sudo tee /etc/sysctl.d/60-felis-build.conf
 sudo sysctl --system
 ```
 
-Ubuntu 24.04 and later usually do not need this setting. Keep `build_user_namespaces = "auto"`.
+:::
+
+- Rocky Linux, CentOS, RHEL and Fedora allow this by default. They need the setting only if `sudo sysctl user.max_user_namespaces` shows 0.
+- Ubuntu 24.04 and later usually do not need this setting. Keep `build_user_namespaces = "auto"`.
 
 #### Hosts without internet access {#offline-build-tools}
 
@@ -1012,12 +1039,21 @@ Get the following images on a computer with internet access, then push them to t
 | `mirror/trivy-java-db:1` | `mirror.gcr.io/aquasec/trivy-java-db:1` |
 | `mirror/eclipse-temurin:<8, 17, 21 or 25>-jre` | `docker.io/library/eclipse-temurin:<version>-jre` |
 
-Push them to `localhost:5000/<internal name>` as the user `platform`:
+Then, on the controller:
 
-```bash
-sudo k3s kubectl -n felis port-forward svc/registry 5000:5000
-sudo k3s kubectl -n felis get secret felis-registry-auth -o jsonpath='{.data.platform}' | base64 -d   # Password
-```
+1. Look up the password of the user `platform`:
+
+   ```bash
+   sudo k3s kubectl -n felis get secret felis-registry-auth -o jsonpath='{.data.platform}' | base64 -d
+   ```
+
+2. Forward the port of the image registry, and keep this command running until everything has been pushed:
+
+   ```bash
+   sudo k3s kubectl -n felis port-forward svc/registry 5000:5000
+   ```
+
+3. In another terminal, push the images to `localhost:5000/<internal name>` as the user `platform`.
 
 The two vulnerability databases must be pushed again regularly.
 

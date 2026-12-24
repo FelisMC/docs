@@ -19,6 +19,7 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 通用约定：
 
 - 管理员 kubeconfig `/etc/rancher/k3s/k3s.yaml` 仅 root 可读，所有子命令都须以 `sudo` 运行。
+- `felis`、`k3s` 与 `helm` 位于 `/usr/local/bin`。Rocky Linux、AlmaLinux、CentOS 与 RHEL 的 `sudo` 不搜索该目录，因此安装器在 `/usr/bin` 中创建指向它们的链接。仍出现 `command not found` 时，重新运行安装命令，或使用完整路径，例如 `sudo /usr/local/bin/felis status`。
 - `felis -h` 列出管理员命令的子命令；在 felis-api 中执行的子命令支持 `felis <子命令> -h` 显示其参数。
 - 在 felis-api 中执行的子命令，参数可使用一个或两个短横线：`-new-link` 与 `--new-link` 等价。
 - 控制面命名空间默认为安装时的 `FELIS_NAMESPACE`（默认 `felis`），运行时可用同名环境变量覆盖，例如 `sudo FELIS_NAMESPACE=felis felis status`。

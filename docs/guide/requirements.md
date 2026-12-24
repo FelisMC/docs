@@ -80,7 +80,7 @@ description: 选择主机的配置，放行所需的端口，以及对系统、�
 
 ### 主机防火墙 {#firewall}
 
-- **firewalld**（Rocky Linux、AlmaLinux、CentOS、RHEL、Fedora）：安装器自动放行 25565/tcp 与 30443/tcp，并信任 k3s 的内部网段，无需手动操作。
+- **firewalld**（Rocky Linux、AlmaLinux、CentOS、RHEL、Fedora）：安装器自动放行 25565/tcp 与 30443/tcp，并信任 k3s 的内部网段，无需手动操作。使用自有反向代理时，80/tcp 与 443/tcp 须自行放行，见[使用反向代理取得证书](/operations/access#reverse-proxy)。
 - **ufw**（Ubuntu、Debian）：安装器不修改 ufw。`sudo ufw status` 输出 `Status: active` 时，在安装前执行：
 
   ::: code-group
@@ -128,9 +128,9 @@ k3s 使用 `10.42.0.0/16` 与 `10.43.0.0/16` 两个内部网段。主机地址�
 
 交换空间有两个用途：避免内存紧张时主机失去响应，以及存放休眠服务器的内存（休眠是默认的[空闲处理](/guide/server-power#idle)方式）。空间不足时，空闲的服务器改为停止。
 
-主机没有交换空间时，安装器创建交换文件 `/var/lib/felis/swap/swapfile`，并在开机时自动启用。其大小等于主机的内存，且不超过可用磁盘空间的一半；磁盘中另外保留总容量的五分之一，不少于 10 GiB。磁盘空间不足以创建 2 GiB 的交换文件时，安装器跳过此步骤并给出提示。
+主机没有交换空间，或只有内存压缩设备 zram（Fedora 的默认设置）时，安装器创建交换文件 `/var/lib/felis/swap/swapfile`，并在开机时自动启用。其大小等于主机的内存，且不超过可用磁盘空间的一半；磁盘中另外保留总容量的五分之一，不少于 10 GiB。磁盘空间不足以创建 2 GiB 的交换文件时，安装器跳过此步骤并给出提示。
 
-已有交换空间的主机保持原样。安装时附加 `--no-swap` 可以停用此功能，之后的升级同样不创建交换文件。
+已有交换分区或交换文件的主机保持原样。安装时附加 `--no-swap` 可以停用此功能，之后的升级同样不创建交换文件。
 
 ### 自行添加交换空间 {#manual-swap}
 
@@ -145,12 +145,20 @@ k3s 使用 `10.42.0.0/16` 与 `10.43.0.0/16` 两个内部网段。主机地址�
 先检查现有的交换空间：
 
 ```bash
-swapon --show
+sudo swapon --show
 ```
 
-没有输出时，执行以下命令创建 4 GB 的交换文件，并在开机时自动启用。需要其他大小时，修改第一行中的 `4G`：
+没有输出，或只列出 `/dev/zram` 开头的设备时，创建交换文件。命令取决于根目录的文件系统，使用以下命令查看：
 
 ```bash
+stat -f -c %T /
+```
+
+输出为 `btrfs` 时使用「btrfs」中的命令，其他情况使用「ext4、XFS」中的命令。两者都创建 4 GB 的交换文件，并在开机时自动启用。需要其他大小时，修改其中的 `4G` 或 `4g`：
+
+::: code-group
+
+```bash [ext4、XFS]
 sudo fallocate -l 4G /swapfile
 sudo chmod 600 /swapfile
 sudo mkswap /swapfile
@@ -158,11 +166,28 @@ sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
-部分云服务商的系统镜像将 `vm.swappiness` 设为 0，使交换空间不起作用。安装器将其恢复为内核默认值 60。使用 `--no-swap` 安装时须自行检查，`sysctl vm.swappiness` 的结果为 0 时执行：
+```bash [btrfs]
+sudo btrfs subvolume create /swap
+sudo btrfs filesystem mkswapfile --size 4g /swap/swapfile
+sudo swapon /swap/swapfile
+echo '/swap/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+:::
+
+btrfs 的命令需要 btrfs-progs 6.1 或更高版本。
+
+部分云服务商的系统镜像将 `vm.swappiness` 设为 0，使交换空间不起作用。安装器将其恢复为内核默认值 60。使用 `--no-swap` 安装时须自行检查：
 
 ```bash
-echo 'vm.swappiness = 60' | sudo tee /etc/sysctl.d/90-swappiness.conf
-sudo sysctl --system
+sudo sysctl vm.swappiness
+```
+
+结果为 0 时执行：
+
+```bash
+echo 'vm.swappiness = 60' | sudo tee /etc/sysctl.d/99-zz-swappiness.conf
+sudo sysctl -p /etc/sysctl.d/99-zz-swappiness.conf
 ```
 
 ## 域名（可选） {#dns}
@@ -193,15 +218,35 @@ sudo timedatectl set-ntp true
 主机须满足：
 
 - 64 位 x86（`x86_64`）或 ARM（`aarch64`）处理器；
-- 以 systemd 作为 init 系统，并启用内存 cgroup 控制器；
+- 以 systemd 作为 init 系统；
+- 使用 cgroup v2，并启用内存控制器。`stat -f -c %T /sys/fs/cgroup` 应输出 `cgroup2fs`；
 - 具有 root 权限；
 - 提供 `curl`、`tar` 与 `sha256sum`。
 
+Ubuntu 22.04、Debian 11、Rocky Linux 9、AlmaLinux 9、CentOS Stream 9、RHEL 9 及各自更高的版本默认使用 cgroup v2。Rocky Linux 8 等 Red Hat 系 8 版默认使用 cgroup v1，k3s 无法启动，须先升级系统。
+
 Ubuntu 24.04 LTS（x86_64）与 CentOS Stream 9（aarch64，启用 firewalld 与 SELinux）为参考平台。安装器不检查发行版版本，其他较新的发行版通常也可使用。在启用 SELinux 的 Red Hat 系或 SUSE 系主机上，k3s 安装脚本另外安装 k3s-selinux。
 
-在 Raspberry Pi 上，须在 `/boot/firmware/cmdline.txt` 中添加 `cgroup_memory=1 cgroup_enable=memory` 并重启。
-
 主机上已有 k3s、Helm、Docker 等软件时，见[已有软件的主机](/guide/deployment#existing-software)。
+
+### Rocky Linux、AlmaLinux、CentOS 与 RHEL {#red-hat-family}
+
+最小化安装的系统可能没有 `tar`，安装 Felis 前执行：
+
+```bash
+sudo dnf install -y tar
+```
+
+10 版将 k3s 所需的部分内核模块放在单独的软件包中，还须安装该软件包并重启主机：
+
+```bash
+sudo dnf install -y kernel-modules-extra
+sudo reboot
+```
+
+### Raspberry Pi {#raspberry-pi}
+
+在 Ubuntu 或 Raspberry Pi OS（基于 Debian 12 及更高版本）中，编辑 `/boot/firmware/cmdline.txt`，在唯一一行的末尾添加 `cgroup_memory=1 cgroup_enable=memory`，然后重启。
 
 ## 调整游戏代理内存 {#proxy-heap}
 

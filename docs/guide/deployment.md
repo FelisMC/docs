@@ -15,7 +15,8 @@ Felis 处于早期开发阶段，更新可能带来不兼容的变化或数据�
 
 - 主机符合[环境要求](/guide/requirements)：64 位 Linux、至少 4 GB 内存与 40 GB 磁盘、固定的 IPv4 地址。
 - 具有 root 权限，或可以执行 `sudo`。
-- 云服务商的安全组与主机防火墙已放行 25565/tcp 与 30443/tcp，见[端口](/guide/requirements#ports)。
+- 云服务商的安全组已放行 25565/tcp 与 30443/tcp，见[端口](/guide/requirements#ports)。
+- 主机使用 ufw（Ubuntu、Debian）时，已添加[主机防火墙](/guide/requirements#firewall)中的规则。使用 firewalld（Rocky Linux、CentOS、Fedora 等）时，由安装器自动放行。
 - 使用自有域名时，已添加 DNS 记录，见[域名](/guide/requirements#dns)。域名可在安装后再设置。
 - 主机上已有 k3s、Helm 或占用上述端口的程序时，先阅读[已有软件的主机](#existing-software)。
 
@@ -170,7 +171,7 @@ k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 
 ### 安装内容 {#what-gets-installed}
 
-- k3s 单节点集群，以及位于 `/usr/local/bin/felis` 的管理命令 `felis`；
+- k3s 单节点集群，以及位于 `/usr/local/bin/felis` 的管理命令 `felis`。`/usr/bin` 中另有 `felis`、`k3s` 与 `helm` 的链接，使 `sudo` 在各发行版上都能找到这些命令；
 - `felis` 命名空间中的面板、数据库、镜像仓库与游戏代理；
 - `minecraft` 命名空间中的登录空间、正式大厅（启用后）、归档服务与用户创建的游戏服务器；
 - 数据库每日备份、看门狗、版本检查等定时任务；
@@ -188,6 +189,7 @@ k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 | --- | --- |
 | `github.com`、`raw.githubusercontent.com`、`release-assets.githubusercontent.com` | `felis` 命令、k3s |
 | `get.helm.sh` | Helm |
+| `rpm.rancher.io` 与发行版的软件源 | 启用 SELinux 的 Red Hat 系主机上的 k3s-selinux 及其依赖。使用主控高可用时，各发行版都从软件源安装 iSCSI 工具 |
 | `ghcr.io`、`pkg-containers.githubusercontent.com` | Felis 的 chart 与镜像 |
 | `registry-1.docker.io`、`auth.docker.io`、`production.cloudflare.docker.com` | PostgreSQL、镜像仓库、cloudflared、Java 运行时与 k3s 组件 |
 | `sessionserver.mojang.com`、`api.mojang.com` | 验证玩家的 Minecraft 账号 |

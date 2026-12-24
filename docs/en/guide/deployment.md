@@ -15,7 +15,8 @@ Felis is in early development, and an update may bring incompatible changes or d
 
 - The host meets the [requirements](/en/guide/requirements): 64-bit Linux, at least 4 GB of memory and 40 GB of disk, and a static IPv4 address.
 - Root access or the use of `sudo` is available.
-- The security group of the cloud provider and the firewall of the host allow 25565/tcp and 30443/tcp; see [Ports](/en/guide/requirements#ports).
+- The security group of the cloud provider allows 25565/tcp and 30443/tcp; see [Ports](/en/guide/requirements#ports).
+- If the host uses ufw (Ubuntu, Debian), the rules under [Host firewall](/en/guide/requirements#firewall) have been added. With firewalld (Rocky Linux, CentOS, Fedora and others), the installer opens the ports.
 - For a domain of your own, the DNS records have been added; see [Domain](/en/guide/requirements#dns). The domain can also be set after installation.
 - If k3s, Helm or a program that uses these ports is already on the host, read [Hosts with existing software](#existing-software) first.
 
@@ -170,7 +171,7 @@ For the rules that apply to k3s upgrades, see [Upgrading k3s](/en/operations/upg
 
 ### What is installed {#what-gets-installed}
 
-- A single-node k3s cluster, and the management command `felis` at `/usr/local/bin/felis`.
+- A single-node k3s cluster, and the management command `felis` at `/usr/local/bin/felis`. Links to `felis`, `k3s` and `helm` in `/usr/bin` let `sudo` find these commands on every distribution.
 - In the `felis` namespace: the panel, the database, the image registry and the game proxy.
 - In the `minecraft` namespace: the login space, the lobby (if enabled), the archive service and the game servers created by users.
 - Scheduled jobs for the daily database backup, the watchdog, version checks and others.
@@ -188,6 +189,7 @@ Offline installation is not supported. A host with restricted outbound access mu
 | --- | --- |
 | `github.com`, `raw.githubusercontent.com`, `release-assets.githubusercontent.com` | The `felis` command, k3s |
 | `get.helm.sh` | Helm |
+| `rpm.rancher.io` and the package repositories of the distribution | k3s-selinux and its dependencies on hosts of the Red Hat family with SELinux enabled. With controller high availability, the iSCSI tools come from the package repositories on every distribution |
 | `ghcr.io`, `pkg-containers.githubusercontent.com` | Chart and images of Felis |
 | `registry-1.docker.io`, `auth.docker.io`, `production.cloudflare.docker.com` | PostgreSQL, image registry, cloudflared, Java runtimes and k3s components |
 | `sessionserver.mojang.com`, `api.mojang.com` | Verifying the Minecraft accounts of players |

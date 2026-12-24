@@ -147,13 +147,34 @@ Felis 默认安装在一台主机上。单台主机的资源不足时，可以�
 
 ### 令牌与放行规则 {#node-tokens}
 
+以下命令均在主控上执行。列出接入令牌：
+
 ```bash
-sudo felis node token list               # 列出接入令牌
-sudo felis node token revoke <令牌 ID>    # 撤销未使用的令牌
-sudo felis node revoke-peer <工作节点地址> # 移除 firewalld 中的放行规则
+sudo felis node token list
 ```
 
-移除工作节点的步骤见[卸载工作节点](/operations/uninstall#uninstall-worker)。
+撤销未使用的令牌：
+
+```bash
+sudo felis node token revoke <令牌 ID>
+```
+
+工作节点不再使用时，按主控的防火墙移除为它添加的放行规则：
+
+::: code-group
+
+```bash [firewalld（Rocky、CentOS、Fedora 等）]
+sudo felis node revoke-peer <工作节点地址>
+```
+
+```bash [ufw（Ubuntu、Debian）]
+sudo ufw delete allow from <工作节点地址> to any port 6443 proto tcp
+sudo ufw delete allow from <工作节点地址> to any port 8472 proto udp
+```
+
+:::
+
+移除工作节点的完整步骤见[卸载工作节点](/operations/uninstall#uninstall-worker)。
 
 ## 停服迁移 {#migrate-server}
 
@@ -257,15 +278,35 @@ sudo felis node revoke-peer <工作节点地址> # 移除 firewalld 中的放行
    服务器令牌可以控制整个集群，且不会过期。传输时须使用 SSH 或 SCP，并确认文件仅 root 可读。
    :::
 
-3. **开放端口。** 启用 firewalld 时，在每台已有的主控上执行：
+3. **开放端口。** 在每台已有的主控上，按该主控的防火墙执行：
 
-   ```bash
+   ::: code-group
+
+   ```bash [firewalld（Rocky、CentOS、Fedora 等）]
    sudo felis node allow-controller <新主控地址>
    ```
 
-   使用其他防火墙时，按[环境要求](#controller-ha-requirements)手动放行。
+   ```bash [ufw（Ubuntu、Debian）]
+   sudo ufw allow from <新主控地址> to any port 6443,2379:2380,10250 proto tcp
+   sudo ufw allow from <新主控地址> to any port 8472 proto udp
+   ```
 
-4. **加入新主控。** 在新主控上执行。启用 firewalld 时，为每台已有的主控附加一个 `--peer`，否则可以省略：
+   :::
+
+   新主控使用 firewalld 时，由第 4 步自动设置，无需操作。使用 ufw 时，先在新主控上添加[主机防火墙](/guide/requirements#firewall)中的规则，再为每台已有的主控执行一次：
+
+   ::: code-group
+
+   ```bash [仅限 Ubuntu、Debian（ufw）]
+   sudo ufw allow from <已有主控地址> to any port 6443,2379:2380,10250 proto tcp
+   sudo ufw allow from <已有主控地址> to any port 8472 proto udp
+   ```
+
+   :::
+
+   云服务商设有安全组时，在安全组中同样放行[环境要求](#controller-ha-requirements)中的端口。
+
+4. **加入新主控。** 在新主控上执行。新主控使用 firewalld 时，为每台已有的主控附加一个 `--peer`，其他情况可以省略：
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- \
@@ -283,13 +324,27 @@ sudo felis node revoke-peer <工作节点地址> # 移除 firewalld 中的放行
 
 步骤与[接入工作节点](#add-workers)相同，并有以下区别：
 
-- 在每台主控上放行工作节点的地址。
-- 工作节点启用 firewalld 时，安装时为每台主控附加一个 `--peer`：
+- 在每台主控上放行工作节点的地址，命令见[接入工作节点](#add-worker-steps)的第 1 步。
+- 工作节点使用 firewalld 时，安装时为每台主控附加一个 `--peer`：
 
   ```bash
   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- \
     --worker --peer <主控 1 地址> --peer <主控 2 地址> --peer <主控 3 地址>
   ```
+
+- 工作节点使用 ufw 时，`--peer` 不起作用。在工作节点上放行内部网段，并为每台主控放行一次 8472/udp：
+
+  ::: code-group
+
+  ```bash [仅限 Ubuntu、Debian（ufw）]
+  sudo ufw allow from 10.42.0.0/16
+  sudo ufw allow from 10.43.0.0/16
+  sudo ufw allow from <主控 1 地址> to any port 8472 proto udp
+  sudo ufw allow from <主控 2 地址> to any port 8472 proto udp
+  sudo ufw allow from <主控 3 地址> to any port 8472 proto udp
+  ```
+
+  :::
 
 ### 移除主控 {#controller-ha-remove}
 
@@ -300,11 +355,20 @@ sudo felis node revoke-peer <工作节点地址> # 移除 firewalld 中的放行
    sudo k3s kubectl delete node <节点名称>
    ```
 
-3. 启用 firewalld 时，在其余每台主控上移除放行规则：
+3. 在其余每台主控上，按该主控的防火墙移除放行规则：
 
-   ```bash
+   ::: code-group
+
+   ```bash [firewalld（Rocky、CentOS、Fedora 等）]
    sudo felis node revoke-controller <已移除主控的地址>
    ```
+
+   ```bash [ufw（Ubuntu、Debian）]
+   sudo ufw delete allow from <已移除主控的地址> to any port 6443,2379:2380,10250 proto tcp
+   sudo ufw delete allow from <已移除主控的地址> to any port 8472 proto udp
+   ```
+
+   :::
 
 移除后，主控数量不应少于三台。
 

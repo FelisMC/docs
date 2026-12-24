@@ -80,7 +80,7 @@ The following ports must not be open to the internet:
 
 ### Host firewall {#firewall}
 
-- **firewalld** (Rocky Linux, AlmaLinux, CentOS, RHEL, Fedora): the installer allows 25565/tcp and 30443/tcp and trusts the internal networks of k3s. No manual steps are needed.
+- **firewalld** (Rocky Linux, AlmaLinux, CentOS, RHEL, Fedora): the installer allows 25565/tcp and 30443/tcp and trusts the internal networks of k3s. No manual steps are needed. For a reverse proxy of your own, open 80/tcp and 443/tcp yourself; see [Getting a certificate with a reverse proxy](/en/operations/access#reverse-proxy).
 - **ufw** (Ubuntu, Debian): the installer does not change ufw. If `sudo ufw status` prints `Status: active`, run these commands before the installation:
 
   ::: code-group
@@ -128,9 +128,9 @@ For the space used by each part and ways to add space, see [Storage and disks](/
 
 Swap space has two purposes: it keeps the host responsive when memory is short, and it holds the memory of hibernated servers (hibernation is the default [idle action](/en/guide/server-power#idle)). If there is not enough swap space, idle servers are stopped instead.
 
-If the host has no swap space, the installer creates the swap file `/var/lib/felis/swap/swapfile` and enables it at every boot. It is as large as the memory of the host, but takes at most half of the free disk space. In addition, one fifth of the disk and at least 10 GiB stay free. If there is no room for a swap file of 2 GiB, the installer skips this step and prints a warning.
+If the host has no swap space, or only zram, which compresses memory (the default on Fedora), the installer creates the swap file `/var/lib/felis/swap/swapfile` and enables it at every boot. It is as large as the memory of the host, but takes at most half of the free disk space. In addition, one fifth of the disk and at least 10 GiB stay free. If there is no room for a swap file of 2 GiB, the installer skips this step and prints a warning.
 
-Swap space that already exists is left unchanged. The option `--no-swap` turns this off, and later upgrades do not create a swap file either.
+A swap partition or swap file that already exists is left unchanged. The option `--no-swap` turns this off, and later upgrades do not create a swap file either.
 
 ### Adding swap space manually {#manual-swap}
 
@@ -145,12 +145,20 @@ For a different size or another disk, add the swap space before installing. The 
 Check the existing swap space first:
 
 ```bash
-swapon --show
+sudo swapon --show
 ```
 
-If nothing is printed, run the following commands to create a swap file of 4 GB and enable it at every boot. For another size, change `4G` in the first line:
+If nothing is printed, or only devices that start with `/dev/zram`, create a swap file. The commands depend on the file system of the root directory, which this command shows:
 
 ```bash
+stat -f -c %T /
+```
+
+If it prints `btrfs`, use the commands under **btrfs**; otherwise use those under **ext4, XFS**. Both create a swap file of 4 GB and enable it at every boot. For another size, change `4G` or `4g`:
+
+::: code-group
+
+```bash [ext4, XFS]
 sudo fallocate -l 4G /swapfile
 sudo chmod 600 /swapfile
 sudo mkswap /swapfile
@@ -158,11 +166,28 @@ sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
-Some cloud providers set `vm.swappiness` to 0 in their system images, which prevents swap from being used. The installer restores the default of the kernel, 60. After an installation with `--no-swap`, check it with `sysctl vm.swappiness`. If the value is 0, run:
+```bash [btrfs]
+sudo btrfs subvolume create /swap
+sudo btrfs filesystem mkswapfile --size 4g /swap/swapfile
+sudo swapon /swap/swapfile
+echo '/swap/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+:::
+
+The commands for btrfs need btrfs-progs 6.1 or later.
+
+Some cloud providers set `vm.swappiness` to 0 in their system images, which prevents swap from being used. The installer restores the default of the kernel, 60. After an installation with `--no-swap`, check the value:
 
 ```bash
-echo 'vm.swappiness = 60' | sudo tee /etc/sysctl.d/90-swappiness.conf
-sudo sysctl --system
+sudo sysctl vm.swappiness
+```
+
+If it is 0, run:
+
+```bash
+echo 'vm.swappiness = 60' | sudo tee /etc/sysctl.d/99-zz-swappiness.conf
+sudo sysctl -p /etc/sysctl.d/99-zz-swappiness.conf
 ```
 
 ## Domain (optional) {#dns}
@@ -193,15 +218,35 @@ If the firewall restricts outbound traffic, allow UDP 123.
 The host must have:
 
 - a 64-bit x86 (`x86_64`) or ARM (`aarch64`) processor;
-- systemd as its init system, with the memory cgroup controller enabled;
+- systemd as its init system;
+- cgroup v2 with the memory controller enabled: `stat -f -c %T /sys/fs/cgroup` should print `cgroup2fs`;
 - root access;
 - `curl`, `tar` and `sha256sum`.
 
+Ubuntu 22.04, Debian 11, Rocky Linux 9, AlmaLinux 9, CentOS Stream 9, RHEL 9 and later versions of each use cgroup v2 by default. Version 8 of the Red Hat family, such as Rocky Linux 8, uses cgroup v1 by default, on which k3s cannot start; upgrade the system first.
+
 Ubuntu 24.04 LTS (x86_64) and CentOS Stream 9 (aarch64, with firewalld and SELinux enabled) are the reference platforms. The installer does not check the version of the distribution, and other recent distributions usually work as well. On hosts of the Red Hat or SUSE family with SELinux enabled, the k3s install script also installs k3s-selinux.
 
-On a Raspberry Pi, add `cgroup_memory=1 cgroup_enable=memory` to `/boot/firmware/cmdline.txt` and restart it.
-
 If k3s, Helm, Docker or similar software is already installed, see [Hosts with existing software](/en/guide/deployment#existing-software).
+
+### Rocky Linux, AlmaLinux, CentOS and RHEL {#red-hat-family}
+
+A minimal installation of these systems may lack `tar`. Before installing Felis, run:
+
+```bash
+sudo dnf install -y tar
+```
+
+Version 10 keeps some of the kernel modules that k3s needs in a separate package. Install it as well and restart the host:
+
+```bash
+sudo dnf install -y kernel-modules-extra
+sudo reboot
+```
+
+### Raspberry Pi {#raspberry-pi}
+
+On Ubuntu or Raspberry Pi OS (based on Debian 12 or later), edit `/boot/firmware/cmdline.txt`, add `cgroup_memory=1 cgroup_enable=memory` to the end of its only line, and restart.
 
 ## Game proxy memory {#proxy-heap}
 

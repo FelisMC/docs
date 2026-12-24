@@ -17,7 +17,7 @@ Felis is in early development, and an update may bring incompatible changes or d
 
 | Item | Minimum | Notes |
 | --- | --- | --- |
-| System | 64-bit Linux with systemd | Ubuntu 24.04 LTS is recommended |
+| System | 64-bit Linux with systemd | Ubuntu 24.04 LTS is recommended. Rocky Linux, AlmaLinux, CentOS and RHEL must be version 9 or later; install the [packages they need](/en/guide/requirements#red-hat-family) first |
 | CPU | 2 cores | |
 | Memory | 4 GB | Enough for one small server; 8 GB or more is recommended for modded servers |
 | Disk | 40 GB | |

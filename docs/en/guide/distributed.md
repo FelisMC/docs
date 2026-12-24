@@ -147,13 +147,34 @@ A node does not run game servers until it is approved. On approval, the platform
 
 ### Tokens and firewall rules {#node-tokens}
 
+Run these commands on the controller. To list the join tokens:
+
 ```bash
-sudo felis node token list                # List join tokens
-sudo felis node token revoke <token ID>   # Revoke an unused token
-sudo felis node revoke-peer <worker address>  # Remove the firewalld rule
+sudo felis node token list
 ```
 
-To remove a worker node, see [Uninstalling a worker node](/en/operations/uninstall#uninstall-worker).
+To revoke an unused token:
+
+```bash
+sudo felis node token revoke <token ID>
+```
+
+When a worker node is no longer used, remove the rules added for it, with the commands for the firewall of the controller:
+
+::: code-group
+
+```bash [firewalld (Rocky, CentOS, Fedora and others)]
+sudo felis node revoke-peer <worker address>
+```
+
+```bash [ufw (Ubuntu, Debian)]
+sudo ufw delete allow from <worker address> to any port 6443 proto tcp
+sudo ufw delete allow from <worker address> to any port 8472 proto udp
+```
+
+:::
+
+For all the steps to remove a worker node, see [Uninstalling a worker node](/en/operations/uninstall#uninstall-worker).
 
 ## Migrating a server {#migrate-server}
 
@@ -257,15 +278,35 @@ The installer installs Longhorn and the iSCSI components needed to replicate the
    The server token gives control over the whole cluster and never expires. Transfer it only over SSH or SCP, and make sure that only root can read the file.
    :::
 
-3. **Open the ports.** With firewalld enabled, run this on every existing controller:
+3. **Open the ports.** On every existing controller, run the commands for its firewall:
 
-   ```bash
+   ::: code-group
+
+   ```bash [firewalld (Rocky, CentOS, Fedora and others)]
    sudo felis node allow-controller <new controller address>
    ```
 
-   With another firewall, open the ports listed in the [requirements](#controller-ha-requirements) manually.
+   ```bash [ufw (Ubuntu, Debian)]
+   sudo ufw allow from <new controller address> to any port 6443,2379:2380,10250 proto tcp
+   sudo ufw allow from <new controller address> to any port 8472 proto udp
+   ```
 
-4. **Add the new controller.** Run this on the new controller. With firewalld enabled, add one `--peer` for each existing controller; otherwise it can be left out:
+   :::
+
+   If the new controller uses firewalld, step 4 configures it and nothing needs to be done. If it uses ufw, first add the rules under [Host firewall](/en/guide/requirements#firewall) on the new controller, then run this once for each existing controller:
+
+   ::: code-group
+
+   ```bash [Ubuntu and Debian only (ufw)]
+   sudo ufw allow from <existing controller address> to any port 6443,2379:2380,10250 proto tcp
+   sudo ufw allow from <existing controller address> to any port 8472 proto udp
+   ```
+
+   :::
+
+   If the cloud provider uses security groups, allow the ports in the [requirements](#controller-ha-requirements) there as well.
+
+4. **Add the new controller.** Run this on the new controller. If it uses firewalld, add one `--peer` for each existing controller; otherwise `--peer` can be left out:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- \
@@ -283,13 +324,27 @@ To upgrade, run the [install command](/en/operations/upgrade#update) on each con
 
 The steps are the same as in [Adding worker nodes](#add-workers), with these differences:
 
-- Allow the address of the worker node on every controller.
-- If firewalld is enabled on the worker node, add one `--peer` for each controller when installing:
+- Allow the address of the worker node on every controller, with the commands in step 1 of [Adding worker nodes](#add-worker-steps).
+- If the worker node uses firewalld, add one `--peer` for each controller when installing:
 
   ```bash
   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- \
     --worker --peer <controller 1 address> --peer <controller 2 address> --peer <controller 3 address>
   ```
+
+- If the worker node uses ufw, `--peer` has no effect. On the worker node, allow the internal networks, and 8472/udp once for each controller:
+
+  ::: code-group
+
+  ```bash [Ubuntu and Debian only (ufw)]
+  sudo ufw allow from 10.42.0.0/16
+  sudo ufw allow from 10.43.0.0/16
+  sudo ufw allow from <controller 1 address> to any port 8472 proto udp
+  sudo ufw allow from <controller 2 address> to any port 8472 proto udp
+  sudo ufw allow from <controller 3 address> to any port 8472 proto udp
+  ```
+
+  :::
 
 ### Removing a controller {#controller-ha-remove}
 
@@ -300,11 +355,20 @@ The steps are the same as in [Adding worker nodes](#add-workers), with these dif
    sudo k3s kubectl delete node <node name>
    ```
 
-3. With firewalld enabled, remove the rules on every remaining controller:
+3. On every remaining controller, remove the rules with the commands for its firewall:
 
-   ```bash
+   ::: code-group
+
+   ```bash [firewalld (Rocky, CentOS, Fedora and others)]
    sudo felis node revoke-controller <address of the removed controller>
    ```
+
+   ```bash [ufw (Ubuntu, Debian)]
+   sudo ufw delete allow from <address of the removed controller> to any port 6443,2379:2380,10250 proto tcp
+   sudo ufw delete allow from <address of the removed controller> to any port 8472 proto udp
+   ```
+
+   :::
 
 At least three controllers should remain.
 
