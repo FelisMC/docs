@@ -14,7 +14,15 @@ import './style.css'
 export default {
   extends: DefaultTheme,
   enhanceApp({ app }) {
-    app.provide(InjectionKey, { spotlight: { defaultToggle: true } })
+    app.provide(InjectionKey, {
+      // 布局动画在每次打开页面时也会播放，期间站点标题与搜索框重叠。
+      layoutSwitch: {
+        disableAnimation: true,
+        contentLayoutMaxWidth: { disableAnimation: true },
+        pageLayoutMaxWidth: { disableAnimation: true },
+      },
+      spotlight: { defaultToggle: true },
+    })
   },
   Layout: () => h(DefaultTheme.Layout, null, {
     'nav-bar-content-after': () => h(NolebaseEnhancedReadabilitiesMenu),
