@@ -87,7 +87,7 @@ The old domain can also be restored with `sudo felis domain set -yes <old root d
 
 ## Addresses without a domain {#no-domain}
 
-Without a domain, all players who join by IP address enter the same server. This is the only server or, with several servers, the one chosen in the **Player entry policy**; see [Default server](/en/guide/player-entry#single-server). To give each server its own address, the public service nip.io can be used: `<any name>.203.0.113.10.nip.io` always resolves to `203.0.113.10`, without registration or DNS records.
+Without a domain, all players who join by IP address enter the same server. This is the only server or, with several servers, the one chosen in the **Player entry policy**, or the one created first if none has been chosen; see [Default server](/en/guide/player-entry#single-server). If the [lobby](/en/guide/player-entry#lobby) is enabled and no default server has been chosen, players enter the lobby. To give each server its own address, the public service nip.io can be used: `<any name>.203.0.113.10.nip.io` always resolves to `203.0.113.10`, without registration or DNS records.
 
 1. Prepare the sign-in methods as described in [Before the change](#before-change-domain).
 2. Set the root domain to `<public IP>.nip.io`, for example `203.0.113.10.nip.io`. The same change can be made on the host:
@@ -209,9 +209,9 @@ The hostname of the admin console must meet one of these conditions. The panel r
 - It is the same as the hostname of the panel or below it, for example `op.play.example.com` for `play.example.com`.
 - It is under the root domain together with the hostname of the panel, for example `admin.example.com` and `play.example.com` with the root domain `example.com`.
 
-Passkeys work only on the domain they are registered for and the names below it. In the first case, this is the hostname of the panel; in the second case, it is the root domain. If a change moves passkeys to another domain, existing passkeys stop working.
+Passkeys work only on the domain they are registered for and the names below it. In the first case, this is the hostname of the panel; in the second case, it is the root domain. When the hostnames change, passkeys stay on their previous domain as long as it covers both new hostnames. For example, after the admin console has returned from `op-console.<root domain>` to `op.console.<root domain>`, passkeys remain registered for the root domain. If a change moves passkeys to another domain, existing passkeys stop working.
 
-If the two hostnames have their default values, they change together with the root domain. Values that were set manually are kept; clearing one restores the default. Once a root domain is set, the IP address opens only the panel, without the management features, unless the root domain contains this IP address, as in `<IP>.nip.io`.
+If the two hostnames have their default values, they change together with the root domain. Values that were set manually are kept. With direct access, clearing one restores the default; with a reverse proxy or Cloudflare Tunnel, **Admin console hostname** must not be empty. Once a root domain is set, the IP address opens only the panel, without the management features, unless the root domain contains this IP address, as in `<IP>.nip.io`.
 
 ### Panel links {#panel-links}
 

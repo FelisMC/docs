@@ -15,7 +15,7 @@ All servers accept connections on the same port, 25565, and the game proxy forwa
 | Platform setup | Address |
 | --- | --- |
 | A root domain is set | `<subdomain>.<root domain>`, for example `survival.example.com`. The address is shown at the top of the server page and can be copied there. |
-| No domain | The public IP address of the host, for example `203.0.113.10`. If the platform has only one server, the connection enters it; if there are several, it enters the [default server](/en/guide/player-entry#single-server). |
+| No domain | The public IP address of the host, for example `203.0.113.10`. If the platform has only one server, the connection enters it; if there are several, it enters the [default server](/en/guide/player-entry#single-server). If the [lobby](/en/guide/player-entry#lobby) is enabled and no default server has been chosen, the connection enters the lobby. |
 
 With the default port, no port number is needed after the address.
 

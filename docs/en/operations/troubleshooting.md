@@ -367,7 +367,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<request ID>'
 If only some players cannot join, look up the message shown by the client; see [Cannot connect to a server](/en/guide/join-problems). If no player can join:
 
 1. **Check the port**: allow 25565/tcp in the security group and the host firewall; see [Ports](/en/guide/requirements#ports). With ufw, run `sudo ufw allow 25565/tcp`.
-2. **Check the address**: the domain must point to the public IP address of the host, and must not be proxied by Cloudflare (orange cloud). To join by IP address when there are several servers, first [choose a default server](/en/guide/player-entry#single-server).
+2. **Check the address**: the domain must point to the public IP address of the host, and must not be proxied by Cloudflare (orange cloud). To join by IP address when a root domain is set and there are several servers, first [choose a default server](/en/guide/player-entry#single-server); without a root domain, the connection enters the server that was created first.
 3. **Check the game proxy**:
 
    ```bash
@@ -503,7 +503,7 @@ After more crashes in a row than the set limit, the platform no longer restarts 
 
 ### The server software cannot be installed {#software-install}
 
-The server files are downloaded and verified before the server starts. The output of the installation is shown on the **Console** tab of the server. If the panel is unavailable, read it on the host:
+The server files are downloaded and verified before the server starts. The output of the installation is shown on the **Console** tab of the server. To see the whole output, or if the panel is unavailable, read it on the host:
 
 ```bash
 sudo k3s kubectl -n minecraft logs <server>-0 -c install-server

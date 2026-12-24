@@ -52,7 +52,7 @@ If a world volume left by a deleted server has the same ID, creation is refused.
 
 ## Self-service creation {#self-service}
 
-A regular account can create servers if all of these conditions are met. Otherwise, **New server** on the **Servers** page is unavailable and the page shows the reason:
+A regular account can create servers if all of these conditions are met. Otherwise, the **Servers** page does not show **New server** and gives the reason instead:
 
 - The platform is in Community hosting. In this mode, the subtitle of the panel's sign-in page is **Player console**; in Team operations mode it is **Team operations console**.
 - The account has [linked a Minecraft account](/en/guide/account#account-linking).

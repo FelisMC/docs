@@ -28,8 +28,8 @@ Felis is in early development, and an update may bring incompatible changes or d
    ```
 
 2. Wait for the installation to finish. The installer installs k3s and Helm, deploys Felis, and waits until the panel is ready.
-3. Read the line `open to the internet: …` near the end of the output, and make sure that the ports it lists are allowed in the security group and the firewall.
-4. Copy the setup link that follows, just before "Useful commands".
+3. Copy the setup link near the end of the output.
+4. Read the line after the link that starts with `open to the internet`, and make sure that the ports it lists are allowed in the security group and the firewall.
 
 If the installer stops partway, solve the error it reports and run the same command again. Running it again does not lose data or saved settings. For each error message, see [The installer stops](/en/operations/troubleshooting#installer-stops).
 

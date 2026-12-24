@@ -367,7 +367,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
 只有个别玩家无法加入时，按客户端的提示查找，见[无法连接服务器](/guide/join-problems)。所有玩家都无法加入时：
 
 1. **确认端口**：在安全组与主机防火墙中放行 25565/tcp，见[端口](/guide/requirements#ports)。使用 ufw 时执行 `sudo ufw allow 25565/tcp`。
-2. **确认地址**：域名应解析到主机的公网 IP，不能经过 Cloudflare 代理（橙色云朵）。有多台服务器时，使用 IP 地址连接须[指定默认服务器](/guide/player-entry#single-server)。
+2. **确认地址**：域名应解析到主机的公网 IP，不能经过 Cloudflare 代理（橙色云朵）。已设置根域名且有多台服务器时，使用 IP 地址连接须先[指定默认服务器](/guide/player-entry#single-server)；未设置根域名时进入最早创建的一台。
 3. **确认游戏代理**：
 
    ```bash
@@ -503,7 +503,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
 
 ### 服务端安装失败 {#software-install}
 
-服务端文件在启动前下载并校验，安装过程的输出显示在服务器的「控制台」标签页中。面板无法使用时，在主机上查看：
+服务端文件在启动前下载并校验，安装过程的输出显示在服务器的「控制台」标签页中。需要完整输出或面板无法使用时，在主机上查看：
 
 ```bash
 sudo k3s kubectl -n minecraft logs <服务器>-0 -c install-server

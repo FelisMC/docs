@@ -94,7 +94,7 @@ If the rebuild fails, solve the cause shown in the log and select **Start rebuil
 | --- | --- |
 | TOTP authenticator, password of the Owner | Still works |
 | Passkey | Works only after the original panel hostname has been set again |
-| E-mail code | Not available to the Owner and admins with a stored passkey; available to regular users |
+| E-mail code | Works if the e-mail address is verified and the mail service is configured, except for the Owner and admins with a passkey for the current domain |
 
 If the Owner has no usable sign-in method, run `sudo felis break-glass` on the new host; see [Recovering Owner access](/en/operations/owner-recovery). If the task log states that the backup contains no TOTP key, the previous authenticator does not work either; use the same method.
 

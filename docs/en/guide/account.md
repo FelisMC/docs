@@ -8,7 +8,7 @@ searchWords:
 
 # Panel accounts {#account}
 
-A panel account is used to manage servers in a browser. The account of the platform Owner is created during [installation](/en/guide/quick-start#owner), and admin accounts are created by the Owner. All other accounts are created automatically at the first sign-in with a binding code from the game. They have no password, and their username is the UUID of the Minecraft account.
+A panel account is used to manage servers in a browser. The account of the platform Owner is created during [installation](/en/guide/quick-start#owner), and admin accounts are created by the Owner. Regular accounts are created automatically at the first sign-in with a binding code from the game, with the UUID of the Minecraft account as the username. The Owner can also [create](/en/guide/administration#create-user) them and choose the username. Regular accounts have no password.
 
 Apart from signing in, everything on this page is done on the **Account** page of the panel. **Account details** on that page shows the username, role and account ID of the current account.
 
@@ -52,10 +52,10 @@ To use another address, select **Change email** and repeat these steps; sessions
 
 A passkey signs in with a fingerprint, face recognition or the PIN of the device:
 
-1. Under **Passkeys**, enter a **Device Nickname** and select **Add Passkey**.
+1. Under **Passkeys**, select **Add Passkey**, enter a **Device Nickname** and select **Continue**.
 2. Complete the verification in the browser.
 
-Passkeys require the panel to be opened at a domain with a trusted certificate. They cannot be registered at an IP address or with a self-signed certificate. If an account has only one passkey and neither a verified e-mail address nor an enabled authenticator, that passkey cannot be deleted. The platform Owner is exempt while password sign-in is enabled.
+Passkeys require the panel to be opened at a domain with a trusted certificate. They cannot be registered at an IP address or with a self-signed certificate. If an account has only one passkey for the current domain and no verified e-mail address, that passkey cannot be deleted. Verify an e-mail address or register another passkey first.
 
 A passkey works only under the domain for which it was registered. After the platform has changed its domain, existing passkeys are marked "Registered under another domain". Register a new passkey, then delete the old one.
 
@@ -73,7 +73,7 @@ An account must be linked to a Minecraft account before it can claim, start, sto
 1. Run `/link` in the game to get a binding code.
 2. Under **Minecraft link**, enter the code and select **Link**.
 
-A Minecraft account can be linked to only one panel account. To use another one, select **Unlink** first, then link the new account. A regular user needs a verified e-mail address or a passkey before unlinking their only Minecraft account. If linking fails, see [Linking or claiming fails](/en/operations/troubleshooting#account-link-errors).
+A Minecraft account can be linked to only one panel account. To use another one, select **Unlink** first, then link the new account. A regular user needs a verified e-mail address or a passkey for the current domain before unlinking their only Minecraft account. If linking fails, see [Linking or claiming fails](/en/operations/troubleshooting#account-link-errors).
 
 The Owner and admins can also link by profile name: choose an **Authentication source**, enter the **Minecraft profile name or UUID**, select **Look up profile**, then **Confirm profile link**.
 

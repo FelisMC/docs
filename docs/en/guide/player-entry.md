@@ -27,7 +27,7 @@ With an IP address, the platform cannot tell from the address which server is me
 | --- | --- |
 | One | Enter that server |
 | Several, without a root domain | Enter the server that was created first |
-| Several, with a root domain | Refused with the message "No destination is configured for this entry. Contact the administrator." |
+| Several, with a root domain | Refused with the message "No destination is configured for this entry. Contact the administrator." Players who must sign in on the web are told after signing in to use a server address; see [Entry mode](#entry-mode) |
 
 The automatically selected server is shown under **Default destination (optional)**. To use another server:
 
@@ -201,7 +201,7 @@ Only the platform Owner can change files, restore backups and edit the advanced 
 
 The global blacklist records, by UUID, the game identities that are not allowed to log in. It applies to all servers and is independent of the player entry policy. Only the platform Owner can change it. To keep a player out of one server, [ban the player](/en/guide/server-players#ban) on that server.
 
-1. Open **Platform → Platform settings → Player entry** and go to **Global blacklist**.
+1. Open **Platform → Platform settings → Player entry** and go to **Global blacklist**. On Felis-nano, **Global blacklist** is directly on the **Platform settings** page.
 2. Choose the **Authentication source** and enter a **Profile name or UUID** and a **Reason** (1–200 characters). Some third-party sources do not support lookup by name and require the UUID the profile has in that source.
 3. Select **Add to blacklist**.
 

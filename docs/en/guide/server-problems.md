@@ -77,11 +77,11 @@ The `crash-reports` directory contains more detailed reports. Include them when 
 
 ## Server software installation failed {#install-failed}
 
-If the panel shows "The server software could not be installed", the server files could not be prepared. **Technical details** shows the last output of the installation, and the **Console** tab shows all of it.
+If the panel shows "The server software could not be installed", the server files could not be prepared. **Technical details** shows the last output of the installation. The **Console** tab shows more of it, starting with the last 200 lines. The platform Owner can view the whole output on the host; see [The server software cannot be installed](/en/operations/troubleshooting#software-install).
 
 - **Custom jar**: make sure that the path under **Settings → Server software** matches the location of the jar in **Files**. If the jar has not been uploaded yet, upload it before starting the server.
 - **Other server software**: the download site is usually unavailable for a moment. Wait a few minutes and select **Retry start**, or choose another build.
-- If several attempts fail, look up the error from the installation output; see [The server software cannot be installed](/en/operations/troubleshooting#software-install).
+- If several attempts fail, act on the error in the installation output.
 
 If the message says that the required Java runtime has not been copied to the platform registry yet, the platform is still preparing the runtime. Try again later. If the message persists, see [The Java runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).
 

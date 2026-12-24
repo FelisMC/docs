@@ -89,7 +89,7 @@ Messages during the web sign-in:
 | The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel. | The account may not sign in to the panel. Playing is not affected. An account that needs to manage a server can be [added as a collaborator](/en/guide/collaborators). |
 | This is a staff account — use Operator sign-in instead. | Admins and the Owner sign in on the admin console; see [Sign-in for the Owner and admins](/en/guide/administration#staff-sign-in). |
 
-If the sign-in page does not open and its address starts with `10.`, `172.16`–`172.31` or `192.168.`, the link contains the private address of the host. The platform needs a domain; see [Addresses without a domain](/en/operations/access#no-domain).
+If the sign-in page does not open and its address starts with `10.`, `172.16`–`172.31` or `192.168.`, the link contains the private address of the host. Replace it with the public IP address of the host to open the page. For later links to show the public address, the platform Owner runs the install command again with `--public-ip <public IP>`, see [Public address](/en/guide/requirements#public-address), or sets a domain, see [Addresses without a domain](/en/operations/access#no-domain).
 
 ## Disconnected after entering {#kicked}
 

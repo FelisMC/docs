@@ -7,7 +7,7 @@ searchWords:
 
 # 面板账户 {#account}
 
-面板账户用于在浏览器中管理服务器。平台所有者的账户在[安装](/guide/quick-start#owner)时创建，管理员账户由所有者创建；其他账户在首次使用游戏绑定码登录时自动创建，不设密码，用户名为 Minecraft 账号的 UUID。
+面板账户用于在浏览器中管理服务器。平台所有者的账户在[安装](/guide/quick-start#owner)时创建，管理员账户由所有者创建。普通账户在首次使用游戏绑定码登录时自动创建，用户名为 Minecraft 账号的 UUID；也可以由所有者[创建](/guide/administration#create-user)，用户名由所有者填写。普通账户不设密码。
 
 除登录外，本页的操作均在面板的「账户」页面中完成。该页面的「账户信息」显示当前账户的用户名、角色与账户 ID。
 
@@ -51,10 +51,10 @@ searchWords:
 
 Passkey 使用指纹、面容或设备 PIN 登录：
 
-1. 在「Passkey 注册管理」中填写「设备昵称」，选择「注册新 Passkey」。
+1. 在「Passkey 注册管理」中选择「注册新 Passkey」，填写「设备昵称」，选择「继续」。
 2. 按浏览器提示完成验证。
 
-Passkey 要求通过带有受信任证书的域名访问面板；使用 IP 地址或自签名证书时无法注册。账户只剩一个 Passkey，且邮箱未验证、认证器未启用时，不能删除该 Passkey；已启用密码登录的平台所有者不受此限制。
+Passkey 要求通过带有受信任证书的域名访问面板；使用 IP 地址或自签名证书时无法注册。账户只剩一个适用于当前域名的 Passkey，且邮箱未验证时，不能删除该 Passkey，须先验证邮箱或注册其他 Passkey。
 
 Passkey 只能在注册时的域名下使用。平台更换域名后，原有的 Passkey 标为「注册于其他域名」，须重新注册，再删除原有的一项。
 
@@ -72,7 +72,7 @@ Passkey 只能在注册时的域名下使用。平台更换域名后，原有的
 1. 在游戏中执行 `/link`，获得绑定码。
 2. 在「Minecraft 关联」中输入绑定码，选择「关联」。
 
-同一个 Minecraft 账号只能关联一个面板账户。需要更换时，先选择「解绑」，再关联新的账号。普通用户解绑唯一的 Minecraft 账号前，须已验证邮箱或注册 Passkey。关联失败时，见[关联或认领失败](/operations/troubleshooting#account-link-errors)。
+同一个 Minecraft 账号只能关联一个面板账户。需要更换时，先选择「解绑」，再关联新的账号。普通用户解绑唯一的 Minecraft 账号前，须已验证邮箱，或拥有适用于当前域名的 Passkey。关联失败时，见[关联或认领失败](/operations/troubleshooting#account-link-errors)。
 
 所有者与管理员还可以按角色名关联：选择「认证源」，输入「Minecraft 角色名或 UUID」，选择「查询角色」，再选择「确认关联此角色」。
 

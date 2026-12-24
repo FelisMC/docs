@@ -18,7 +18,7 @@ Felis configuration has four layers:
 
 ## Installer options {#installer-variables}
 
-The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the release channel, the public address of the host, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, and the multi-node values once the cluster has a worker node or highly available controllers.
+The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the public address of the host, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, and the multi-node values once the cluster has a worker node or highly available controllers.
 
 ## Helm values {#helm-values}
 
@@ -28,7 +28,7 @@ The flags and environment variables of the install command are listed under [Ins
 | `access.mode` | `local` | The access method at first install: `local`, `reverse-proxy` or `cloudflare`. After installation the panel manages it; see [Access methods](/en/operations/access#access-methods). |
 | `access.panelNodePort` | `30443` | The HTTPS NodePort of the panel and the API. |
 | `access.publicAddress` | Empty | The public IPv4 address used in panel links when no domain is set. The installer option `--public-ip` sets it. With `none`, the node address is used. |
-| `access.detectedAddress` | Empty | The public address that the installer reads from the cloud provider, used when `access.publicAddress` is empty; see [Public address](/en/guide/requirements#public-address). Every run of the installer updates it, so it is not set by hand. |
+| `access.detectedAddress` | Empty | The public address that the installer reads from the cloud provider, used when `access.publicAddress` is empty; see [Public address](/en/guide/requirements#public-address). Every run of the installer updates it, so it is not set by hand. With highly available controllers, the installer leaves it unchanged. |
 | `storageClassName` | Empty | The StorageClass of the persistent volumes; empty uses the cluster default (`local-path` on k3s). |
 | `postgres.storageSize` | `10Gi` | The size the database volume requests. |
 | `postgres.upgradeFrom` | A PostgreSQL 17 image | An image of each older major version, keyed by major version. Before the database moves to a new major version, the matching image dumps the data; see [PostgreSQL major versions](/en/operations/upgrade#postgresql-major). |

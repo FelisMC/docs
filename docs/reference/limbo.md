@@ -62,7 +62,7 @@ Limbo 没有 RCON，无法使用 Felis 通常的 RCON 就绪探测；仅检查 T
 | `FELIS_API_CONNECT_TIMEOUT_SECONDS` | 连接 felis-api 的超时，1–120 秒 | `10` |
 | `FELIS_API_REQUEST_TIMEOUT_SECONDS` | felis-api 请求的超时，1–120 秒 | `10` |
 
-缺少 API 配置，或既没有 `FELIS_PANEL_HOSTNAME` 也没有 `FELIS_ROOT_DOMAIN` 时，登录流程保持关闭，插件只提供就绪检查。未配置的镜像因此仍可启动，但不会认证玩家。
+缺少 `FELIS_API_BASE_URL` 或 `FELIS_SERVICE_TOKEN` 时，登录流程保持关闭，插件只提供就绪检查。未配置的镜像因此仍可启动，但不会认证玩家。`FELIS_PANEL_HOSTNAME` 与 `FELIS_ROOT_DOMAIN` 均未设置时，登录链接使用 felis-api 返回的面板地址。
 
 ### 自动接入 {#wiring}
 

@@ -10,7 +10,7 @@ description: 选择运行模式，配置邮件服务、启动上限、备份保�
 | 标签页 | 设置 |
 | --- | --- |
 | 常规 | [运行模式与可选组件](#runtime-mode)、[品牌](#branding)、[默认界面语言](#default-language) |
-| 玩家进入 | [玩家进入策略](/guide/player-entry#entry-policy)、[启动与唤醒策略](#wake-policy) |
+| 玩家进入 | [玩家进入策略](/guide/player-entry#entry-policy)、[启动与唤醒策略](#wake-policy)、[全局黑名单](/guide/player-entry#blacklist) |
 | 通知与保留 | [邮件服务](#mail-relay)、[监控心跳](#heartbeat)、[备份与审计保留](#retention) |
 | 访问与安全 | [访问方式与域名](/operations/access)、[上传存储](/operations/storage#upload-storage)、[游戏代理](/guide/requirements#proxy-heap)、[凭据轮换](/reference/configuration#rotate-credentials)、[系统服务器补全](#access-security)、[API 密钥](#api-keys) |
 | 分布式 | [节点管理](/guide/distributed#node-operations) |

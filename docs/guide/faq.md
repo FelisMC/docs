@@ -27,7 +27,7 @@ Docker 可以与 Felis 共存。其他程序占用 25565 或 30443 端口时，�
 
 ### 没有域名可以使用吗？ {#no-domain}
 
-可以。玩家使用主机的公网 IP 地址连接。平台上仅有一台服务器时直接进入该服务器，有多台时进入[默认服务器](/guide/player-entry#single-server)。没有域名时无法使用 Passkey，浏览器打开面板时会提示证书不受信任。
+可以。玩家使用主机的公网 IP 地址连接。平台上仅有一台服务器时直接进入该服务器，有多台时进入[默认服务器](/guide/player-entry#single-server)；启用[正式大厅](/guide/player-entry#lobby)且未指定默认服务器时，进入大厅。没有域名时无法使用 Passkey，浏览器打开面板时会提示证书不受信任。
 
 ### 没有公网 IP 可以使用吗？ {#no-public-ip}
 

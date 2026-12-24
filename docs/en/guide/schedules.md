@@ -38,7 +38,7 @@ Select one, check the time and content, and select **Create**.
 5. If the task contains a stop, restart, force stop or backup, choose under **Warn players** how long before the run online players are notified. The default is 5 minutes.
 6. Select **Create**.
 
-**Run now** runs a task immediately to check that it works as intended. The warning set under **Warn players** is not sent in this case. Stop and restart steps still give a 30-second notice in the game; a force stop disconnects players immediately. During the countdown of a stop step, [Cancel stop](/en/guide/server-power#stop) is available on the server page.
+**Run now** runs a task immediately to check that it works as intended. The warning set under **Warn players** is not sent in this case. Stop and restart steps still give a 30-second notice in the game; a force stop disconnects players immediately. During the countdown of a stop or restart step, [Cancel stop](/en/guide/server-power#stop) is available on the server page.
 
 To pause a task, turn off **Enabled**.
 
@@ -69,7 +69,7 @@ A task has 1 to 10 steps, with at most one backup step, and cannot consist of de
 | Result | Meaning |
 | --- | --- |
 | Succeeded | All steps were completed. |
-| Skipped | The server was not running, so the command could not be run; or the server was already in the target state. |
+| Skipped | The server was not running, so the command could not be run; or the server was already in the target state; or, while the task was waiting for the server to stop, the stop was cancelled or the server was started. The remaining steps are not run. |
 | Failed | A step failed and the remaining steps were not run. A server that the task had stopped is started again. |
 | Missed | The platform could not run the task within 10 minutes of its time, for example because the host was off. The task runs at its next scheduled time. |
 

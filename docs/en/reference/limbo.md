@@ -62,7 +62,7 @@ The configuration is a deployment input and is never compiled into the plugin. O
 | `FELIS_API_CONNECT_TIMEOUT_SECONDS` | Timeout for connecting to felis-api, 1–120 seconds | `10` |
 | `FELIS_API_REQUEST_TIMEOUT_SECONDS` | Timeout for a felis-api request, 1–120 seconds | `10` |
 
-When the API configuration is missing, or neither `FELIS_PANEL_HOSTNAME` nor `FELIS_ROOT_DOMAIN` is set, the sign-in flow stays off and the plugin serves only the readiness check. An unconfigured image therefore still starts, but does not authenticate players.
+When `FELIS_API_BASE_URL` or `FELIS_SERVICE_TOKEN` is missing, the sign-in flow stays off and the plugin serves only the readiness check. An unconfigured image therefore still starts, but does not authenticate players. When neither `FELIS_PANEL_HOSTNAME` nor `FELIS_ROOT_DOMAIN` is set, login links use the panel address returned by felis-api.
 
 ### Automatic wiring {#wiring}
 

@@ -10,7 +10,7 @@ The platform settings are under **Platform → Platform settings**. Only the pla
 | Tab | Settings |
 | --- | --- |
 | General | [Runtime mode and optional components](#runtime-mode), [Branding](#branding), [Default interface language](#default-language) |
-| Player entry | [Player entry policy](/en/guide/player-entry#entry-policy), [Startup and wake policy](#wake-policy) |
+| Player entry | [Player entry policy](/en/guide/player-entry#entry-policy), [Startup and wake policy](#wake-policy), [Global blacklist](/en/guide/player-entry#blacklist) |
 | Notifications and retention | [Mail delivery](#mail-relay), [Monitoring heartbeat](#heartbeat), [Backup and audit retention](#retention) |
 | Access and security | [Access and domain](/en/operations/access), [Upload storage](/en/operations/storage#upload-storage), [Game proxy](/en/guide/requirements#proxy-heap), [Credential rotation](/en/reference/configuration#rotate-credentials), [System server completion](#access-security), [API keys](#api-keys) |
 | Distributed | [Managing nodes](/en/guide/distributed#node-operations) |

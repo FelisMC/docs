@@ -18,7 +18,7 @@ Felis 的配置分为四层：
 
 ## 安装选项 {#installer-variables}
 
-安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入发布通道、主机的公网地址、游戏服务器的出站拒绝列表、带 `--accept-eula` 时的 `velocity.lobbyEula=true`，以及集群中有工作节点或控制节点高可用时的多机模式参数。
+安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入主机的公网地址、游戏服务器的出站拒绝列表、带 `--accept-eula` 时的 `velocity.lobbyEula=true`，以及集群中有工作节点或控制节点高可用时的多机模式参数。
 
 ## Helm 参数 {#helm-values}
 
@@ -28,7 +28,7 @@ Felis 的配置分为四层：
 | `access.mode` | `local` | 首次安装时的访问方式：`local`、`reverse-proxy` 或 `cloudflare`。安装后由面板管理，见[选择访问方式](/operations/access#access-methods)。 |
 | `access.panelNodePort` | `30443` | 面板和 API 的 HTTPS NodePort。 |
 | `access.publicAddress` | 空 | 未设置域名时，面板链接使用的公网 IPv4 地址，由安装选项 `--public-ip` 设置。填写 `none` 时使用节点地址。 |
-| `access.detectedAddress` | 空 | 安装器从云服务商读取的公网地址，`access.publicAddress` 为空时使用，见[公网地址](/guide/requirements#public-address)。每次运行安装器时更新，无需手动设置。 |
+| `access.detectedAddress` | 空 | 安装器从云服务商读取的公网地址，`access.publicAddress` 为空时使用，见[公网地址](/guide/requirements#public-address)。每次运行安装器时更新，无需手动设置；使用[主控高可用](/guide/distributed#controller-ha)时，安装器不更新该值。 |
 | `storageClassName` | 空 | 持久卷使用的 StorageClass，留空时使用集群默认值（k3s 为 `local-path`）。 |
 | `postgres.storageSize` | `10Gi` | 数据库卷申请的容量。 |
 | `postgres.upgradeFrom` | PostgreSQL 17 的镜像 | 各个较早大版本的镜像，按大版本号索引。数据库迁移到新大版本前，以对应镜像导出数据，见[PostgreSQL 大版本](/operations/upgrade#postgresql-major)。 |

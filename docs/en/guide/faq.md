@@ -27,7 +27,7 @@ Docker can run next to Felis. If another program uses port 25565 or 30443, the i
 
 ### Can it be used without a domain? {#no-domain}
 
-Yes. Players connect with the public IP address of the host. If the platform has only one server, they enter it directly; if it has several, they enter the [default server](/en/guide/player-entry#single-server). Without a domain, passkeys are unavailable and browsers warn about the certificate when opening the panel.
+Yes. Players connect with the public IP address of the host. If the platform has only one server, they enter it directly; if it has several, they enter the [default server](/en/guide/player-entry#single-server). If the [lobby](/en/guide/player-entry#lobby) is enabled and no default server has been chosen, they enter the lobby. Without a domain, passkeys are unavailable and browsers warn about the certificate when opening the panel.
 
 ### Can it be used without a public IP? {#no-public-ip}
 
