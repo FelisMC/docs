@@ -15,7 +15,7 @@ description: Felis 的仓库结构、本地开发流程、测试与检查、代�
 | `charts/felis/` | 部署 Felis 的 Helm chart |
 | `internal/` | 后端各包，见下表 |
 | `api/openapi.yaml` | HTTP API 的 OpenAPI 定义，发布在 [/openapi.yaml](/openapi.yaml) |
-| `panel/` | React 与 Vite Web 面板；`panel/dev/` 是本地模拟 API，`panel/e2e/` 是浏览器测试 |
+| `panel/` | React 与 Vite Web 面板；`panel/dev/` 是本地模拟 API |
 | `plugins/` | Velocity、Limbo、Paper 插件与加载器模组，见[服务端插件](/reference/plugins) |
 | `deploy/` | 安装器 `install.sh`、卸载脚本 `uninstall.sh`、系统服镜像的 Dockerfile（`limbo/`、`lobby/`、`paper/`、`velocity/`）、Felis-nano 的 Compose 部署 `nano/`、游戏组件版本锁 `game-stack.lock`、告警规则 `alerts/`、CRD 定义 `crd/`、发布资产脚本和端到端测试脚本 |
 | `assets/` | 品牌图标，见[品牌图标](#brand-icons) |
@@ -131,14 +131,14 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.s
 | Go 格式 | `gofmt -l .` 不得输出任何文件 |
 | Go 静态检查 | `go vet ./...`；staticcheck（版本固定在 `ci.yml` 中） |
 | Go 测试 | `go test -race ./...` |
-| Go 漏洞检查 | `go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...` |
+| Go 漏洞检查 | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` |
 | PostgreSQL 集成测试 | `go test -race -tags pgint -count=1 ./internal/pgint/`，针对 PostgreSQL 13 和 18 |
-| Shell 脚本 | 按各脚本的 shebang 检查语法；shellcheck 0.11.0（`-S warning`） |
+| Shell 脚本 | 按各脚本的 shebang 检查语法；shellcheck 0.12.0（`-S warning`） |
 | 告警规则 | `promtool check rules` |
 | 面板 | `npm test`、`npm run typecheck`、`npm run lint` |
 | API 类型 | `npm run gen:api` 后 `panel/src/lib/openapi.gen.ts` 不得有差异 |
 | 插件 | `bash plugins/test.sh`（JDK 25） |
-| 加载器模组 | `bash plugins/test-mods.sh`（JDK 17） |
+| 加载器模组 | `bash plugins/test-mods.sh`（JDK 25） |
 
 新增测试只针对以下情况：
 

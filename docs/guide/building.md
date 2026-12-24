@@ -11,10 +11,9 @@ description: 构建 Felis 所需的工具链，以及构建后端、面板、镜
 
 | 工具 | 版本 | 用途 |
 | --- | --- | --- |
-| Go | 1.27.4（`go.mod` 中的 `go` 指令） | 构建 `felis` 二进制，运行 Go 测试 |
-| Node.js 与 npm | Node.js 22（与 `Dockerfile` 中的 `node:22` 一致） | 构建和测试面板（`panel/`，依赖由 `panel/package-lock.json` 锁定） |
-| JDK | 25 | 构建并测试 Velocity、Paper、Limbo 插件；Paper 需要 Java 25 工具链 |
-| JDK | 17 | 构建 Fabric、Forge、NeoForge 模组 |
+| Go | 1.27.5（`go.mod` 中的 `go` 指令） | 构建 `felis` 二进制，运行 Go 测试 |
+| Node.js 与 npm | Node.js 26（与 `Dockerfile` 中的 `node:26` 一致） | 构建和测试面板（`panel/`，依赖由 `panel/package-lock.json` 锁定） |
+| JDK | 25 | 构建并测试全部插件与加载器模组；Forge 与 NeoForge 模组的 Minecraft 工具所需的 JDK 21 由 Gradle 自动下载 |
 | Docker | 支持 BuildKit；构建多架构发布资产时需要 buildx 和 QEMU（binfmt） | 构建容器镜像和发布资产 |
 | Gradle | 无需单独安装 | 每个插件模块自带固定版本和校验和的 Gradle wrapper |
 
@@ -132,7 +131,7 @@ FELIS_TEST_PG_EXEC='docker exec -i <container>' FELIS_TEST_PG_URL='…' \
   go test -tags pgint ./internal/pgint/
 ```
 
-**Shell 脚本**：检查语法，并使用 shellcheck 0.11.0 检查警告：
+**Shell 脚本**：检查语法，并使用 shellcheck 0.12.0 检查警告：
 
 ```bash
 for f in $(git ls-files '*.sh'); do bash -n "$f"; done
@@ -159,7 +158,7 @@ npm run lint            # ESLint，不允许警告
 
 ```bash
 bash plugins/test.sh        # JDK 25：Velocity、Paper、Limbo 插件的构建与测试
-bash plugins/test-mods.sh   # JDK 17：Fabric、Forge、NeoForge 模组的构建
+bash plugins/test-mods.sh   # JDK 25：Fabric、Forge、NeoForge 模组的构建
 ```
 
 也可以单独运行某一组插件测试：

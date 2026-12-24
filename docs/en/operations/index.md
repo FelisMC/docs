@@ -45,7 +45,7 @@ Besides the long-running components above, the chart creates these CronJobs. Tim
 | `felis-watchdog` | `felis` | Every 5 minutes | Health checks, alert mail and the external heartbeat; see [Watchdog](/en/operations/monitoring#watchdog) |
 | `felis-db-backup` | `felis` | Daily at 03:00 | Creates a database bundle; see [Database backups](/en/operations/backup#database-backups) |
 | `felis-update-check` | `felis` | Daily at 04:15 | Records a component version check; see [Component versions](/en/operations/upgrade#component-versions) |
-| `felis-build-tools` | `felis` | Daily at 03:45 | Copies the Java runtimes servers need into the in-cluster registry; while [Custom container images](/en/guide/administration#runtime-mode) is enabled it also copies kaniko, Trivy and its vulnerability database, and it copies them once immediately when the feature is turned on |
+| `felis-build-tools` | `felis` | Daily at 03:45 | Copies the Java runtimes servers need into the in-cluster registry; while [Custom container images](/en/guide/administration#runtime-mode) is enabled it also copies BuildKit, Trivy and its vulnerability database, and it copies them once immediately when the feature is turned on |
 | `felis-reaper` | `minecraft` | Every 15 minutes | Deletes expired world backups and archives and deletes idle worlds; see [World cleanup](/en/operations/backup#world-cleanup) |
 
 The installer runs `felis-build-tools`, `felis-db-backup` and `felis-update-check` once before the installation ends. Before an upgrade, the chart also runs a database backup (labelled `pre-migrate`), and the upgrade stops when it fails.

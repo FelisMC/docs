@@ -171,7 +171,7 @@ sudo felis db audit-export [-since 日期] [-until 日期] > audit.jsonl
 
 ### felis mirror-build-tools {#mirror-build-tools}
 
-以 CronJob `felis-build-tools` 为模板立即创建一个 Job，将服务器所需的 Java 运行时、kaniko、Trivy 及其漏洞库复制到集群内镜像仓库。
+以 CronJob `felis-build-tools` 为模板立即创建一个 Job，将服务器所需的 Java 运行时、BuildKit、Trivy 及其漏洞库复制到集群内镜像仓库。
 
 ```bash
 sudo felis mirror-build-tools

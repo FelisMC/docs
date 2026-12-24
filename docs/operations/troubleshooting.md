@@ -829,7 +829,7 @@ sudo k3s kubectl -n felis logs deploy/felis-velocity --tail=200
 
 **原因**
 
-构建以 Job 形式运行在 `felis-build` 命名空间中。构建 Pod 依次执行 `egress-gate`、`context-fetch`、`kaniko`、`trivy`、`sbom` 和 `scan-gate` 步骤，全部成功后才执行最后的 `push` 步骤，因此被扫描拦截的镜像不会进入镜像仓库。构建错误会指明失败的步骤及其最后几行输出、超出的期限或扫描结论。
+构建以 Job 形式运行在 `felis-build` 命名空间中。构建 Pod 依次执行 `egress-gate`、`context-fetch`、`build`、`trivy`、`sbom` 和 `scan-gate` 步骤，全部成功后才执行最后的 `push` 步骤，因此被扫描拦截的镜像不会进入镜像仓库。构建错误会指明失败的步骤及其最后几行输出、超出的期限或扫描结论。
 
 | 错误或状态 | 原因 |
 | --- | --- |
@@ -880,21 +880,25 @@ sudo k3s kubectl -n felis logs deploy/felis-velocity --tail=200
 
 **原因**
 
-构建 Pod 运行 Kaniko 和 Trivy，Trivy 需要读取漏洞库和 Java 库。构建命名空间无法访问互联网，因此这四项都来自内部镜像仓库中的副本：
+构建 Pod 运行 BuildKit 和 Trivy，Trivy 需要读取漏洞库和 Java 库。构建命名空间无法访问互联网，因此它们都来自内部镜像仓库中的副本：
 
-| 工具 | 镜像仓库中的副本 |
-| --- | --- |
-| Kaniko | `mirror/kaniko-executor:v1.24.0` |
-| Trivy | `mirror/trivy:0.77.0` |
-| 漏洞库 | `mirror/trivy-db:2` |
-| Java 库 | `mirror/trivy-java-db:1` |
+| 工具 | 镜像仓库中的副本 | 上游 |
+| --- | --- | --- |
+| BuildKit（在用户命名空间中运行） | `mirror/buildkit:v0.35.2` | `docker.io/moby/buildkit:v0.35.2` |
+| BuildKit（免 root） | `mirror/buildkit:v0.35.2-rootless` | `docker.io/moby/buildkit:v0.35.2-rootless` |
+| Trivy | `mirror/trivy:0.77.0` | `ghcr.io/aquasecurity/trivy:0.77.0` |
+| 漏洞库 | `mirror/trivy-db:2` | `mirror.gcr.io/aquasec/trivy-db:2` |
+| Java 库 | `mirror/trivy-java-db:1` | `mirror.gcr.io/aquasec/trivy-java-db:1` |
 
-CronJob `felis-build-tools` 复制这些副本：安装命令结束时运行一次，之后每天 03:45 运行（Helm 参数 `cronjobs.buildTools.schedule`）。复制需要能够访问 gcr.io、ghcr.io、mirror.gcr.io 和 Docker Hub。
+CronJob `felis-build-tools` 复制这些副本：安装命令结束时运行一次，之后每天 03:45 运行（Helm 参数 `cronjobs.buildTools.schedule`）。复制需要能够访问 ghcr.io、mirror.gcr.io 和 Docker Hub。
+
+节点支持用户命名空间时，构建 Pod 在独立的用户命名空间中运行；其他节点使用免 root 的 BuildKit，它要求节点允许普通用户创建用户命名空间。
 
 | 症状 | 原因 |
 | --- | --- |
 | 构建一直处于「排队中」 | 已有 `[registry] max_concurrent_builds` 个构建正在运行（默认 2，最多 6）。排队的构建按提交先后启动。 |
-| `mirror/kaniko-executor` 或 `mirror/trivy` 出现 `ImagePullBackOff` | 首次复制尚未完成，或安装时节点无法访问互联网。 |
+| `mirror/buildkit` 或 `mirror/trivy` 出现 `ImagePullBackOff` | 复制尚未完成，或安装、升级时节点无法访问互联网。 |
+| `build` 步骤失败并提示 `rootlesskit` 错误，例如 `operation not permitted` | 构建使用免 root 的 BuildKit，但节点禁止普通用户创建用户命名空间。 |
 | 扫描失败并提示 `failed to download vulnerability DB` | 缺少 `mirror/trivy-db:2`。 |
 | 看门狗提示 `the vulnerability DB was last refreshed … ago` | 定时任务执行失败（网络、镜像仓库停止或磁盘已满）。连续三天没有成功执行时看门狗发出警告；扫描仍会拦截，但依据的是旧的漏洞公告。 |
 | 设置 `build_user_namespaces = "on"` 后没有构建能够启动 | 节点无法运行 `hostUsers: false` 的 Pod。用户命名空间需要 Kubernetes 1.33 或更高版本、containerd 2.x，以及支持 idmapped mount 的内核（5.19 或更高版本；RHEL 和 CentOS Stream 9 内核已包含回移补丁）。 |
@@ -905,10 +909,11 @@ CronJob `felis-build-tools` 复制这些副本：安装命令结束时运行一�
 sudo k3s kubectl -n felis-build get pods
 sudo k3s kubectl -n felis get cronjob felis-build-tools
 sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50
-sudo k3s kubectl -n felis logs deploy/felis-api | grep 'build pods run'
+sudo k3s kubectl -n felis logs deploy/felis-api | grep -E 'build pods run|rootless BuildKit'
+sysctl user.max_user_namespaces kernel.apparmor_restrict_unprivileged_userns
 ```
 
-felis-api 启动时在日志中说明构建 Pod 是否使用用户命名空间：`build pods run in a user namespace (hostUsers: false)` 或 `build pods run without a user namespace: …`。
+设置为 `auto` 时，felis-api 启动后在日志中说明构建方式：`build pods run in a user namespace (hostUsers: false)` 或 `builds use rootless BuildKit: …`。
 
 **解决**
 
@@ -920,7 +925,7 @@ felis-api 启动时在日志中说明构建 Pod 是否使用用户命名空间�
 
    该命令从 CronJob `felis-build-tools` 创建一个 Job，复制全部构建工具与运行时。
 
-2. 隔离网络中的安装：在可访问互联网的机器上获取这四个镜像，通过端口转发以 `platform` 用户身份按上表名称推送到镜像仓库：
+2. 隔离网络中的安装：在可访问互联网的机器上获取上表中的镜像，通过端口转发以 `platform` 用户身份按上表名称推送到镜像仓库：
 
    ```bash
    sudo k3s kubectl -n felis port-forward svc/registry 5000:5000
@@ -930,10 +935,14 @@ felis-api 启动时在日志中说明构建 Pod 是否使用用户命名空间�
 
    推送目标为 `localhost:5000/mirror/<名称>:<标签>`。两个数据库应按需要的漏洞公告时效定期重复推送。定时任务能够访问上游之前，看门狗警告会一直保留。
 3. 如果设置 `build_user_namespaces = "on"` 后构建无法启动，将其改回 `"auto"`（默认值，仅在节点支持时启用用户命名空间）或 `"off"`，修改方法见[镜像构建失败](#build-failures)。
+4. 免 root 的 BuildKit 无法启动时，在节点上允许普通用户创建用户命名空间：`user.max_user_namespaces` 须大于 0；节点存在 `kernel.apparmor_restrict_unprivileged_userns` 时（Ubuntu 23.10 及更高版本），将其设置为 `0`：
 
-::: info 说明
-Kaniko v1.24.0 是上游的最后一个版本，不再获得安全修复。如需使用仍在维护的分支，将其镜像复制到 `mirror/` 下，并将 `[registry] kaniko_image` 设置为该镜像。
-:::
+   ```bash
+   echo 'kernel.apparmor_restrict_unprivileged_userns = 0' | sudo tee /etc/sysctl.d/60-felis-build.conf
+   sudo sysctl --system
+   ```
+
+   该设置对节点上的全部程序生效。Ubuntu 24.04 及更高版本支持在用户命名空间中运行构建 Pod，保持 `build_user_namespaces = "auto"` 时无需修改。
 
 ### 镜像仓库推送或拉取失败 {#registry-errors}
 
@@ -1631,7 +1640,7 @@ felis-api 每 15 秒检查一次计划任务，按顺序执行任务的各个步
 | 游戏代理或插件访问内部 API 返回 401 | [内部 API 错误](#internal-api-errors) |
 | 账号绑定或认领错误 | [账号绑定错误](#account-link-errors) |
 | 构建失败；扫描拦截；`context_changed`；`uploads_full` | [镜像构建失败](#build-failures) |
-| 构建一直「排队中」；`mirror/kaniko-executor` 出现 `ImagePullBackOff`；`failed to download vulnerability DB` | [构建 Pod 无法启动](#build-pods-not-starting) |
+| 构建一直「排队中」；`mirror/buildkit` 出现 `ImagePullBackOff`；`rootlesskit` 错误；`failed to download vulnerability DB` | [构建 Pod 无法启动](#build-pods-not-starting) |
 | 镜像仓库推送或拉取失败；拉取 `registry.felis.svc:5000/…` 时无法解析主机名 | [镜像仓库推送或拉取失败](#registry-errors) |
 | `image_not_in_registry`、`registry_unavailable`、`image_change_unconfirmed`；将世界迁移到更新的 Minecraft 版本 | [创建服务器或更换镜像被拒绝](#game-images) |
 | 使用服务端软件的服务器启动失败；`install-server` 日志报错 | [服务端软件安装失败](#software-install) |

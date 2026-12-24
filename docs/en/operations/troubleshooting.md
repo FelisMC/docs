@@ -1122,7 +1122,7 @@ These entries cover image builds from the **Build pipeline**, the platform regis
 
 **Cause**
 
-A build runs as a Job in the `felis-build` namespace. Its pod runs the steps `egress-gate`, `context-fetch`, `kaniko`, `trivy`, `sbom` and `scan-gate` in turn, and the final `push` step runs only after all of them succeed, so an image the scan blocks never reaches the registry. The build's error names the step that failed together with the last lines of its output, the deadline it exceeded, or the scan verdict.
+A build runs as a Job in the `felis-build` namespace. Its pod runs the steps `egress-gate`, `context-fetch`, `build`, `trivy`, `sbom` and `scan-gate` in turn, and the final `push` step runs only after all of them succeed, so an image the scan blocks never reaches the registry. The build's error names the step that failed together with the last lines of its output, the deadline it exceeded, or the scan verdict.
 
 | Error or state | Cause |
 | --- | --- |
@@ -1173,21 +1173,25 @@ A scan reflects the vulnerability database on the day of the build, and an admit
 
 **Cause**
 
-Build pods run Kaniko and Trivy, and Trivy reads a vulnerability database and a Java database. The build namespace has no internet access, so all four come from copies in the internal registry:
+Build pods run BuildKit and Trivy, and Trivy reads a vulnerability database and a Java database. The build namespace has no internet access, so all of them come from copies in the internal registry:
 
-| Tool | Copy in the registry |
-| --- | --- |
-| Kaniko | `mirror/kaniko-executor:v1.24.0` |
-| Trivy | `mirror/trivy:0.77.0` |
-| Vulnerability database | `mirror/trivy-db:2` |
-| Java database | `mirror/trivy-java-db:1` |
+| Tool | Copy in the registry | Upstream |
+| --- | --- | --- |
+| BuildKit (in a user namespace) | `mirror/buildkit:v0.35.2` | `docker.io/moby/buildkit:v0.35.2` |
+| BuildKit (rootless) | `mirror/buildkit:v0.35.2-rootless` | `docker.io/moby/buildkit:v0.35.2-rootless` |
+| Trivy | `mirror/trivy:0.77.0` | `ghcr.io/aquasecurity/trivy:0.77.0` |
+| Vulnerability database | `mirror/trivy-db:2` | `mirror.gcr.io/aquasec/trivy-db:2` |
+| Java database | `mirror/trivy-java-db:1` | `mirror.gcr.io/aquasec/trivy-java-db:1` |
 
-The CronJob `felis-build-tools` makes these copies: once when the install command finishes, then daily at 03:45 (the Helm value `cronjobs.buildTools.schedule`). Copying needs access to gcr.io, ghcr.io, mirror.gcr.io and Docker Hub.
+The CronJob `felis-build-tools` makes these copies: once when the install command finishes, then daily at 03:45 (the Helm value `cronjobs.buildTools.schedule`). Copying needs access to ghcr.io, mirror.gcr.io and Docker Hub.
+
+On a node that supports user namespaces, the build pod runs in a user namespace of its own. Other nodes use rootless BuildKit, which requires that the node lets ordinary users create user namespaces.
 
 | Symptom | Cause |
 | --- | --- |
 | The build stays **Queued** | `[registry] max_concurrent_builds` builds (default 2, at most 6) are already running. Queued builds start oldest first. |
-| `ImagePullBackOff` on `mirror/kaniko-executor` or `mirror/trivy` | The first copy has not finished, or the node had no internet access during the install. |
+| `ImagePullBackOff` on `mirror/buildkit` or `mirror/trivy` | The copy has not finished, or the node had no internet access during the install or upgrade. |
+| The `build` step fails with a `rootlesskit` error such as `operation not permitted` | The build uses rootless BuildKit, and the node forbids ordinary users to create user namespaces. |
 | The scan fails with `failed to download vulnerability DB` | `mirror/trivy-db:2` is missing. |
 | Watchdog: `the vulnerability DB was last refreshed … ago` | The scheduled task's runs fail (network, registry down, full disk). The watchdog warns after three days without a clean run; scans keep gating, against old advisories. |
 | No build starts after setting `build_user_namespaces = "on"` | The node cannot run a pod with `hostUsers: false`. User namespaces need Kubernetes 1.33 or later, containerd 2.x and a kernel with idmapped mounts (5.19 or later; the RHEL and CentOS Stream 9 kernels carry the backport). |
@@ -1198,10 +1202,11 @@ The CronJob `felis-build-tools` makes these copies: once when the install comman
 sudo k3s kubectl -n felis-build get pods
 sudo k3s kubectl -n felis get cronjob felis-build-tools
 sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50
-sudo k3s kubectl -n felis logs deploy/felis-api | grep 'build pods run'
+sudo k3s kubectl -n felis logs deploy/felis-api | grep -E 'build pods run|rootless BuildKit'
+sysctl user.max_user_namespaces kernel.apparmor_restrict_unprivileged_userns
 ```
 
-The felis-api log states at startup whether build pods use a user namespace: `build pods run in a user namespace (hostUsers: false)` or `build pods run without a user namespace: …`.
+With the setting at `auto`, the felis-api log states after startup how builds run: `build pods run in a user namespace (hostUsers: false)` or `builds use rootless BuildKit: …`.
 
 **Resolution**
 
@@ -1213,7 +1218,7 @@ The felis-api log states at startup whether build pods use a user namespace: `bu
 
    The command creates a Job from the CronJob `felis-build-tools`, which copies every build tool and runtime.
 
-2. On an air-gapped installation, fetch the four images on a machine with internet access and push them into the registry under the names above, as the `platform` user, through a port-forward:
+2. On an air-gapped installation, fetch the images in the table above on a machine with internet access and push them into the registry under the listed names, as the `platform` user, through a port-forward:
 
    ```bash
    sudo k3s kubectl -n felis port-forward svc/registry 5000:5000
@@ -1223,10 +1228,14 @@ The felis-api log states at startup whether build pods use a user namespace: `bu
 
    Push to `localhost:5000/mirror/<name>:<tag>`. Repeat this for the two databases as often as current advisories matter to you. The watchdog warning stays until the scheduled task can reach upstream.
 3. If builds stopped starting after setting `build_user_namespaces = "on"`, set it back to `"auto"` (the default, which turns user namespaces on only when the node supports them) or `"off"`, as described in [An image build fails](#build-failures).
+4. If rootless BuildKit cannot start, allow ordinary users to create user namespaces on the node: `user.max_user_namespaces` must be above 0, and where `kernel.apparmor_restrict_unprivileged_userns` exists (Ubuntu 23.10 and later), set it to `0`:
 
-::: info
-Kaniko v1.24.0 is the final upstream release and receives no security fixes. To run a maintained fork, copy its image under `mirror/` and set `[registry] kaniko_image` to it.
-:::
+   ```bash
+   echo 'kernel.apparmor_restrict_unprivileged_userns = 0' | sudo tee /etc/sysctl.d/60-felis-build.conf
+   sudo sysctl --system
+   ```
+
+   The setting applies to every program on the node. Ubuntu 24.04 and later can run build pods in a user namespace, so with `build_user_namespaces = "auto"` no change is needed there.
 
 ### Pushing to or pulling from the registry fails {#registry-errors}
 
@@ -1924,7 +1933,7 @@ Act on the detail in the table. Timing rules that explain unexpected run times:
 | Game proxy or plugins get 401 from the internal API | [Internal API errors](#internal-api-errors) |
 | Account linking or claim errors | [Account linking errors](#account-link-errors) |
 | Build failed; scan blocked; `context_changed`; `uploads_full` | [An image build fails](#build-failures) |
-| Build stays **Queued**; `ImagePullBackOff` on `mirror/kaniko-executor`; `failed to download vulnerability DB` | [Build pods do not start](#build-pods-not-starting) |
+| Build stays **Queued**; `ImagePullBackOff` on `mirror/buildkit`; a `rootlesskit` error; `failed to download vulnerability DB` | [Build pods do not start](#build-pods-not-starting) |
 | Registry push or pull fails; the hostname cannot be resolved when pulling `registry.felis.svc:5000/…` | [Pushing to or pulling from the registry fails](#registry-errors) |
 | `image_not_in_registry`, `registry_unavailable`, `image_change_unconfirmed`; moving a world to a newer Minecraft | [Creating a server or changing its image is refused](#game-images) |
 | A server running server software fails to start; errors in the `install-server` log | [Server software installation fails](#software-install) |

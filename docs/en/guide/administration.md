@@ -140,7 +140,7 @@ A whitelist entry can be a specific tag, a `:*` wildcard or an image digest. Aft
 
 ## Build pipeline {#build-pipeline}
 
-**Admin → Images & builds → Build pipeline** lists the history of image builds and can start a build by hand. Builds run with Kaniko in the isolated `felis-build` namespace and are then scanned by Trivy; an image that passes the scan is pushed to the in-cluster registry and added to the whitelist.
+**Admin → Images & builds → Build pipeline** lists the history of image builds and can start a build by hand. Builds run with BuildKit in the isolated `felis-build` namespace and are then scanned by Trivy; an image that passes the scan is pushed to the in-cluster registry and added to the whitelist.
 
 To start a build by hand:
 
@@ -170,7 +170,7 @@ The submission list shows the review status (Pending Review, Approved, Rejected)
 
 1. Open **Admin → Images & builds → Submissions** and select a pending submission.
 2. Select **Download context** to download the build context; its `Dockerfile` is what will actually run. When reviewing offline, compare the **Context SHA-256** on the page with `sha256sum`.
-3. When satisfied, select **Approve**. Approval pins the digest of the current context and starts a Kaniko build and Trivy scan automatically.
+3. When satisfied, select **Approve**. Approval pins the digest of the current context and starts the image build and the Trivy scan automatically.
 4. To reject, select **Reject** and enter a **Rejection Reason** (up to 1000 characters), which is shown to the submitter.
 
 The **Approve** dialog fills in the **Context SHA-256** shown on the page, and the platform accepts the approval only while that digest matches the current context. If the submitter uploaded the context again after the page loaded, approval is refused; refresh and review the new version. The dialog also shows whether the current Admin has downloaded this version; downloading is an optional part of the review. A submission without an uploaded context cannot be approved. Select **Delete submission** to remove a submission that is no longer needed.
@@ -197,7 +197,7 @@ Under **General → Runtime mode and optional components**, set the platform's r
 | --- | --- |
 | Runtime mode | **Team operations** suits a staff team running shared servers: there are no quotas or claiming, and regular users can enter the panel only once added as collaborators. **Community hosting** lets players sign in to the panel, create servers within their quota, claim servers and submit images for review. When switching, in-game mandatory account linking and member image submissions can be changed along with the mode. |
 | Dedicated lobby server | When on, a dedicated lobby hosts the player lobby and startup waits; when off, only the lightweight login space is used. It cannot be turned on when the lobby component was not deployed at installation. |
-| Custom container images | When on, whitelisted images, the [build pipeline](#build-pipeline) and [submission review](#submissions) are available. Turning it on copies kaniko and Trivy into the in-cluster registry at once, and builds started meanwhile begin once the images are ready. When off, servers already on custom images keep running, and their settings other than the image remain editable. |
+| Custom container images | When on, whitelisted images, the [build pipeline](#build-pipeline) and [submission review](#submissions) are available. Turning it on copies BuildKit and Trivy into the in-cluster registry at once, and builds started meanwhile begin once the images are ready. When off, servers already on custom images keep running, and their settings other than the image remain editable. |
 | Allow member submissions | When on, signed-in members can upload modpack build contexts, which are built after an administrator approves them. |
 
 ### Startup and wake policy {#wake-policy}

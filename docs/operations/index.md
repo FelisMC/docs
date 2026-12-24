@@ -45,7 +45,7 @@ description: Felis 集群中运行的组件、定时任务、日常运维任务�
 | `felis-watchdog` | `felis` | 每 5 分钟 | 健康检查、告警邮件和外部心跳，见[看门狗](/operations/monitoring#watchdog) |
 | `felis-db-backup` | `felis` | 每天 03:00 | 创建数据库备份包，见[数据库备份](/operations/backup#database-backups) |
 | `felis-update-check` | `felis` | 每天 04:15 | 记录组件版本检查结果，见[组件版本](/operations/upgrade#component-versions) |
-| `felis-build-tools` | `felis` | 每天 03:45 | 将服务器所需的 Java 运行时复制到集群内镜像仓库；启用[自定义容器镜像](/guide/administration#runtime-mode)时还复制 kaniko、Trivy 及其漏洞库，开启该功能时立即复制一次 |
+| `felis-build-tools` | `felis` | 每天 03:45 | 将服务器所需的 Java 运行时复制到集群内镜像仓库；启用[自定义容器镜像](/guide/administration#runtime-mode)时还复制 BuildKit、Trivy 及其漏洞库，开启该功能时立即复制一次 |
 | `felis-reaper` | `minecraft` | 每 15 分钟 | 删除过期的世界备份，归档并删除闲置的世界，见[世界清理](/operations/backup#world-cleanup) |
 
 安装器在安装结束前立即运行一次 `felis-build-tools`、`felis-db-backup` 与 `felis-update-check`。升级前，chart 另外运行一次数据库备份（标签为 `pre-migrate`），备份失败时升级停止。

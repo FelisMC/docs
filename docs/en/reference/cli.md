@@ -171,7 +171,7 @@ sudo felis db audit-export [-since date] [-until date] > audit.jsonl
 
 ### felis mirror-build-tools {#mirror-build-tools}
 
-Creates a Job from the CronJob `felis-build-tools` right away, which copies the Java runtimes servers need, kaniko, Trivy and its vulnerability database into the in-cluster registry.
+Creates a Job from the CronJob `felis-build-tools` right away, which copies the Java runtimes servers need, BuildKit, Trivy and its vulnerability database into the in-cluster registry.
 
 ```bash
 sudo felis mirror-build-tools

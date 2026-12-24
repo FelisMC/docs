@@ -15,7 +15,7 @@ This page explains how to take part in Felis development: the repository layout,
 | `charts/felis/` | The Helm chart that deploys Felis |
 | `internal/` | The backend packages; see the table below |
 | `api/openapi.yaml` | The OpenAPI definition of the HTTP API, published at [/openapi.yaml](/openapi.yaml) |
-| `panel/` | The React and Vite web panel; `panel/dev/` is the local mock API, `panel/e2e/` holds the browser tests |
+| `panel/` | The React and Vite web panel; `panel/dev/` is the local mock API |
 | `plugins/` | The Velocity, Limbo and Paper plugins and the loader mods; see [Server plugins](/en/reference/plugins) |
 | `deploy/` | The installer `install.sh`, the uninstall script `uninstall.sh`, the system server image Dockerfiles (`limbo/`, `lobby/`, `paper/`, `velocity/`), the Felis-nano Compose deployment `nano/`, the game component lock `game-stack.lock`, the alert rules `alerts/`, the CRD definitions `crd/`, the release asset script and the end-to-end test scripts |
 | `assets/` | Brand icons; see [Brand icons](#brand-icons) |
@@ -131,14 +131,14 @@ Continuous integration (`.github/workflows/ci.yml`) runs these checks on pull re
 | Go formatting | `gofmt -l .` must list no files |
 | Go static analysis | `go vet ./...`; staticcheck (version pinned in `ci.yml`) |
 | Go tests | `go test -race ./...` |
-| Go vulnerability check | `go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...` |
+| Go vulnerability check | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` |
 | PostgreSQL integration tests | `go test -race -tags pgint -count=1 ./internal/pgint/`, against PostgreSQL 13 and 18 |
-| Shell scripts | Syntax check with the interpreter each script's shebang names; shellcheck 0.11.0 (`-S warning`) |
+| Shell scripts | Syntax check with the interpreter each script's shebang names; shellcheck 0.12.0 (`-S warning`) |
 | Alert rules | `promtool check rules` |
 | Panel | `npm test`, `npm run typecheck`, `npm run lint` |
 | API types | After `npm run gen:api`, `panel/src/lib/openapi.gen.ts` must show no difference |
 | Plugins | `bash plugins/test.sh` (JDK 25) |
-| Loader mods | `bash plugins/test-mods.sh` (JDK 17) |
+| Loader mods | `bash plugins/test-mods.sh` (JDK 25) |
 
 New tests cover only the following:
 

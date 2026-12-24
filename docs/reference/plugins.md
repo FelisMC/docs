@@ -11,12 +11,12 @@ description: Felis 的 Velocity、Limbo、Paper 插件与加载器模组：功�
 
 | 模块 | 平台 | 编译依赖 | Jar | 打包进发布镜像 |
 | --- | --- | --- | --- | --- |
-| `velocity/` | Velocity 代理插件 | velocity-api 3.5.1（Java 21 字节码） | `felis-velocity-0.1.0.jar` | 是 |
+| `velocity/` | Velocity 代理插件 | velocity-api 4.4.1（Java 21 字节码） | `felis-velocity-0.1.0.jar` | 是 |
 | `limbo/` | LOOHP/Limbo 插件（登录空间） | Limbo API 2026.0.3-ALPHA（Java 17 字节码） | `felis-limbo-0.1.0.jar` | 是 |
-| `paper/` | Paper 插件（正式大厅） | paper-api 26.3.build.40-alpha | `felis-paper-0.1.0.jar` | 是 |
-| `fabric/` | Fabric 服务器模组 | MC 1.20.1 / fabric-loader 0.16.5 / fabric-api 0.92.2+1.20.1 | `felis-fabric-0.1.0.jar` | 否 |
-| `forge/` | Forge 服务器模组 | MC 1.20.1 / Forge 47.3.0 | `felis-forge-0.1.0.jar` | 否 |
-| `neoforge/` | NeoForge 服务器模组 | MC 1.20.4 / NeoForge 20.4.251 | `felis-neoforge-0.1.0.jar` | 否 |
+| `paper/` | Paper 插件（正式大厅） | paper-api 26.3.build.278-stable | `felis-paper-0.1.0.jar` | 是 |
+| `fabric/` | Fabric 服务器模组 | MC 1.20.1 / fabric-loader 0.20.1 / fabric-api 0.92.13+1.20.1 | `felis-fabric-0.1.0.jar` | 否 |
+| `forge/` | Forge 服务器模组 | MC 1.20.1 / Forge 47.4.32 | `felis-forge-0.1.0.jar` | 否 |
+| `neoforge/` | NeoForge 服务器模组 | MC 1.20.4 / NeoForge 20.4.253 | `felis-neoforge-0.1.0.jar` | 否 |
 | `shared/` | 不单独构建 | — | 源码编入各模块 | 仅源码 |
 
 各模块的作用：
@@ -42,7 +42,7 @@ description: Felis 的 Velocity、Limbo、Paper 插件与加载器模组：功�
 
 | 模块 | 运行位置 | Minecraft |
 | --- | --- | --- |
-| `velocity` | Felis 游戏代理（Velocity 3.5.1） | 代理接受的客户端版本：原生支持 26.3，较早的客户端通过代理镜像中的 ViaVersion 组件接入 |
+| `velocity` | Felis 游戏代理（Velocity 4.4.1） | 代理接受的客户端版本：原生支持 26.3，较早的客户端通过代理镜像中的 ViaVersion 组件接入 |
 | `limbo` | Felis 登录空间（Limbo） | 仅 26.3；Limbo 只支持锁文件 `MC_VERSION` 指定的单一协议 |
 | `paper` | Felis 正式大厅（Paper 26.3） | 26.3，即锁文件的 `MC_VERSION` |
 | `fabric` | 独立 Fabric 服务器 | 1.20.1（`fabric.mod.json` 声明 `~1.20.1`） |
@@ -65,7 +65,7 @@ Felis 网络本身运行 Minecraft 26.3。加载器模组面向 1.20.x 模组生
 
 ## 架构 {#architecture}
 
-每个平台都是独立的 Gradle 构建，分别有自己的 `settings.gradle`；各加载器的 Gradle 插件对 Gradle 版本的要求互相冲突，因此没有统一的根项目。平台无关的核心代码位于 `shared/src/main/java`，各模块通过以下配置把它编入自身：
+每个平台都是独立的 Gradle 构建，分别有自己的 `settings.gradle`，没有统一的根项目。平台无关的核心代码位于 `shared/src/main/java`，各模块通过以下配置把它编入自身：
 
 ```groovy
 sourceSets { main { java { srcDir '../shared/src/main/java' } } }
@@ -153,18 +153,18 @@ Felis: last 10 min: felis-api calls=… (no answer=…, 4xx=…, 5xx=…, retrie
 
 ## 构建 {#building}
 
-每个模块通过自带的 Gradle wrapper 构建。所有 wrapper 都固定发行包的 SHA-256（`distributionSha256Sum`），Gradle 下载被篡改或替换时会在运行前失败。各平台需要不同的 Gradle 版本：
+每个模块通过自带的 Gradle wrapper 构建。所有 wrapper 都固定发行包的 SHA-256（`distributionSha256Sum`），Gradle 下载被篡改或替换时会在运行前失败。所有模块使用 Gradle 9.9.4 和 JDK 25 构建，生成的字节码版本由目标平台决定：
 
-| 模块 | Gradle | JDK | 原因 |
+| 模块 | Gradle 插件 | 字节码 | 说明 |
 | --- | --- | --- | --- |
-| `velocity` | 9.9.3 | 运行需要 21 或更高，生成 Java 21 字节码 | velocity-api 3.5.1 声明 `jvm.version = 21` |
-| `paper` | 9.9.3 | Java 25 工具链 | paper-api 26.3 以 Java 25 产物发布，模块声明 `JavaLanguageVersion.of(25)` 工具链 |
-| `limbo` | 9.9.3 | 运行需要 21 或更高，生成 Java 17 字节码 | 当前 LOOHP/Limbo 发布版的 class 文件版本为 65，编译用 JDK 必须为 21 或更高才能读取；`release 17` 字节码可在 Java 17 及以上的 Limbo 上运行 |
-| `fabric` | 8.8 | 17 | loom 1.7.4 使用的 Gradle API 在 Gradle 9 中已移除 |
-| `forge` | 8.8 | 17 | ForgeGradle 6 只支持 Gradle 8 |
-| `neoforge` | 8.14 | 17 | NeoGradle 7.1.38 要求 Gradle API 8.14 或更高 |
+| `velocity` | — | Java 21 | velocity-api 4 以 Java 25 产物发布，构建必须使用 JDK 25 |
+| `paper` | — | Java 25 | paper-api 26.3 以 Java 25 产物发布，模块声明 `JavaLanguageVersion.of(25)` 工具链 |
+| `limbo` | — | Java 17 | 当前 LOOHP/Limbo 发布版的 class 文件版本为 65，编译用 JDK 必须为 21 或更高；生成的字节码可在 Java 17 及以上的 Limbo 上运行 |
+| `fabric` | Fabric Loom 1.20.2 | Java 17 | Minecraft 1.20.1 服务器运行于 Java 17 |
+| `forge` | ModDevGradle 2.0.151（legacyforge） | Java 17 | Minecraft 相关工具在 JDK 21 上运行，Gradle 自动下载该 JDK |
+| `neoforge` | ModDevGradle 2.0.151 | Java 17 | 同 `forge` |
 
-打包进发布镜像的三个插件在所有构建路径中都使用 Gradle 9.9.3：本地与 CI 使用 wrapper，游戏代理、登录空间与大厅的 Dockerfile 使用按摘要固定的 `gradle:9.9.3-jdk25` 镜像。
+打包进发布镜像的三个插件在本地与 CI 中使用 wrapper 构建，在游戏代理、登录空间与大厅的 Dockerfile 中使用按摘要固定的 `gradle:9.9.4-jdk25` 镜像构建，两者的 Gradle 版本相同。
 
 在仓库根目录执行：
 
@@ -186,7 +186,7 @@ plugins/neoforge/gradlew -p plugins/neoforge build
 
 ## 依赖校验 {#dependency-verification}
 
-所有依赖都使用精确版本：paper-api 对应 `deploy/game-stack.lock` 安装的 Paper 构建（`paper-26.3-40.jar` 对应 `26.3.build.40-alpha`），Limbo 编译依赖锁文件的 `LIMBO_VERSION`，velocity-api 对应 `VELOCITY_VERSION`，ForgeGradle 固定为 `6.0.54`。打包进发布镜像的三个模块还包含 `gradle/verification-metadata.xml`，记录构建解析的每个产物的 SHA-256，字节不一致时 Gradle 拒绝使用。其中 Limbo API 的条目就是登录空间实际运行的 jar，其 SHA-256 与锁文件的 `LIMBO_JAR_SHA256` 一致。
+所有依赖都使用精确版本：paper-api 对应 `deploy/game-stack.lock` 安装的 Paper 构建（`paper-26.3-278.jar` 对应 `26.3.build.278-stable`），Limbo 编译依赖锁文件的 `LIMBO_VERSION`，velocity-api 对应 `VELOCITY_VERSION`。打包进发布镜像的三个模块还包含 `gradle/verification-metadata.xml`，记录构建解析的每个产物的 SHA-256，字节不一致时 Gradle 拒绝使用。其中 Limbo API 的条目就是登录空间实际运行的 jar，其 SHA-256 与锁文件的 `LIMBO_JAR_SHA256` 一致。
 
 使用 `deploy/update-game-stack-lock.sh` 更新 Paper、Limbo 或 Velocity 后，同步更新固定版本，重新生成校验文件，并检查差异：
 
@@ -205,7 +205,7 @@ plugins/neoforge/gradlew -p plugins/neoforge build
 
 3. 执行 `bash plugins/test.sh`。校验文件与实际下载的依赖不一致时，Gradle 的依赖校验会使构建失败。
 
-加载器模组同样固定插件版本、依赖版本和 wrapper 的 SHA-256，但不包含校验文件：loom、ForgeGradle 和 NeoGradle 通过各自的下载器获取并映射 Minecraft，并对照 Mojang 清单中的哈希检查。
+加载器模组同样固定插件版本、依赖版本和 wrapper 的 SHA-256，但不包含校验文件：Fabric Loom 和 ModDevGradle 通过各自的下载器获取并映射 Minecraft，并对照 Mojang 清单中的哈希检查。
 
 ## 部署 {#deploying}
 

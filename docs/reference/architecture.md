@@ -23,7 +23,7 @@ Felis 运行在 k3s 上，由 Helm chart `felis` 部署。控制面镜像中的 
 | 登录空间 | `minecraft` 命名空间中的系统服 `login`（Limbo + Felis 登录插件） | 为尚未绑定面板账户的玩家完成游戏内登录。见[登录空间镜像](/reference/limbo) |
 | 正式大厅 | 系统服 `lobby`（Paper + Felis 大厅插件 + LuckPerms） | 玩家认证后的中转区，提供服务器菜单。见[大厅镜像](/reference/lobby) |
 | 游戏服务器 | `minecraft` 命名空间中的 Pod 与世界卷，每台服务器一个 `MinecraftServer` 资源 | 运行用户的 Minecraft 服务器：使用白名单镜像，或在 Java 运行时镜像上运行安装到世界卷中的服务端软件 |
-| 镜像构建 | `felis-build` 命名空间中的 Job | 使用 Kaniko 构建投稿的整合包镜像，使用 Trivy 扫描 |
+| 镜像构建 | `felis-build` 命名空间中的 Job | 使用 BuildKit 构建投稿的整合包镜像，使用 Trivy 扫描 |
 | Cloudflare 连接器 | Deployment `felis-cloudflared`，仅在访问方式为 Cloudflare Tunnel 时存在 | 将面板经 Cloudflare Tunnel 暴露到公网 |
 | 定时任务 | CronJob `felis-watchdog`、`felis-db-backup`、`felis-update-check`、`felis-build-tools`、`felis-reaper` | 健康检查与告警、数据库备份、版本检查、构建工具镜像同步、世界清理。见[定时任务](/operations/#scheduled-tasks) |
 
@@ -119,7 +119,7 @@ chart 默认启用网络策略（Helm 参数 `networkPolicies.enabled`），各�
 
 1. 玩家在「我的提交」上传整合包，内容保存在上传存储中（上传卷或 S3 兼容存储）。
 2. 管理员在「投稿审核」中批准投稿。
-3. felis-api 在 `felis-build` 命名空间创建构建任务。任务的初始化容器使用 `build` 服务令牌从内部接口读取构建上下文，Kaniko 构建镜像，Trivy 执行安全扫描。Kaniko 和 Trivy 镜像来自镜像仓库中的副本，由 CronJob `felis-build-tools` 保持更新。
+3. felis-api 在 `felis-build` 命名空间创建构建任务。任务的初始化容器使用 `build` 服务令牌从内部接口读取构建上下文，BuildKit 构建镜像，Trivy 执行安全扫描。BuildKit 和 Trivy 镜像来自镜像仓库中的副本，由 CronJob `felis-build-tools` 保持更新。节点支持用户命名空间时，构建 Pod 在独立的用户命名空间中运行，其中的 root 在主机上没有特权；其他节点以普通用户身份运行免 root 的 BuildKit。
 4. 构建产出的镜像推送到集群内镜像仓库，并加入镜像白名单，之后可在创建服务器时选用。
 
 审核流程见[平台管理](/guide/administration#submissions)。

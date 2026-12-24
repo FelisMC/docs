@@ -23,7 +23,7 @@ Felis runs on k3s and is deployed by the Helm chart `felis`. The `felis` binary 
 | Login space | The system server `login` in the `minecraft` namespace (Limbo with the Felis login plugin) | Completes the in-game sign-in for players who have not linked a panel account. See [Login space image](/en/reference/limbo) |
 | Lobby | The system server `lobby` (Paper with the Felis lobby plugin and LuckPerms) | The post-authentication hub, with the server menu. See [Lobby image](/en/reference/lobby) |
 | Game servers | A Pod and a world volume in the `minecraft` namespace, one `MinecraftServer` resource per server | Run the users' Minecraft servers: from a whitelisted image, or as server software installed on the world volume and run on a Java runtime image |
-| Image builds | Jobs in the `felis-build` namespace | Build submitted modpack images with Kaniko and scan them with Trivy |
+| Image builds | Jobs in the `felis-build` namespace | Build submitted modpack images with BuildKit and scan them with Trivy |
 | Cloudflare connector | The Deployment `felis-cloudflared`, present only with the Cloudflare Tunnel access method | Exposes the panel to the internet through Cloudflare Tunnel |
 | Scheduled tasks | The CronJobs `felis-watchdog`, `felis-db-backup`, `felis-update-check`, `felis-build-tools` and `felis-reaper` | Health checks and alerts, database backups, version checks, the build tool image sync and world cleanup. See [Scheduled tasks](/en/operations/#scheduled-tasks) |
 
@@ -119,7 +119,7 @@ The full list of operations is under [Operations run from the panel](/en/operati
 
 1. A player uploads a modpack under **My Submissions**; the contents are kept in upload storage (the upload volume or S3-compatible storage).
 2. An Admin approves the submission under **Submissions**.
-3. felis-api creates a build job in the `felis-build` namespace. The job's init container reads the build context from the internal face with the `build` service token, Kaniko builds the image, and Trivy scans it. The Kaniko and Trivy images come from copies in the image registry, which the CronJob `felis-build-tools` keeps current.
+3. felis-api creates a build job in the `felis-build` namespace. The job's init container reads the build context from the internal face with the `build` service token, BuildKit builds the image, and Trivy scans it. The BuildKit and Trivy images come from copies in the image registry, which the CronJob `felis-build-tools` keeps current. On a node that supports user namespaces, the build Pod runs in a user namespace of its own, where root holds no privileges on the host; on other nodes, rootless BuildKit runs as an ordinary user.
 4. The resulting image is pushed to the in-cluster registry and added to the image whitelist, from where it can be selected when creating a server.
 
 See [Platform administration](/en/guide/administration#submissions) for the review process.

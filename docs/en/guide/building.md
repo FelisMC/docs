@@ -11,10 +11,9 @@ This page describes the toolchain needed to build Felis from source, and how to 
 
 | Tool | Version | Used for |
 | --- | --- | --- |
-| Go | 1.27.4 (the `go` directive in `go.mod`) | Building the `felis` binary and running the Go tests |
-| Node.js and npm | Node.js 22 (matching `node:22` in the `Dockerfile`) | Building and testing the panel (`panel/`, with dependencies locked in `panel/package-lock.json`) |
-| JDK | 25 | Building and testing the Velocity, Paper and Limbo plugins; Paper needs a Java 25 toolchain |
-| JDK | 17 | Building the Fabric, Forge and NeoForge mods |
+| Go | 1.27.5 (the `go` directive in `go.mod`) | Building the `felis` binary and running the Go tests |
+| Node.js and npm | Node.js 26 (matching `node:26` in the `Dockerfile`) | Building and testing the panel (`panel/`, with dependencies locked in `panel/package-lock.json`) |
+| JDK | 25 | Building and testing every plugin and loader mod; Gradle downloads the JDK 21 that the Forge and NeoForge mods' Minecraft tooling needs |
 | Docker | With BuildKit; buildx and QEMU (binfmt) for multi-architecture release assets | Building container images and release assets |
 | Gradle | No separate installation | Each plugin module carries a Gradle wrapper with a pinned version and checksum |
 
@@ -132,7 +131,7 @@ FELIS_TEST_PG_EXEC='docker exec -i <container>' FELIS_TEST_PG_URL='…' \
   go test -tags pgint ./internal/pgint/
 ```
 
-**Shell scripts**: check the syntax, and check for warnings with shellcheck 0.11.0:
+**Shell scripts**: check the syntax, and check for warnings with shellcheck 0.12.0:
 
 ```bash
 for f in $(git ls-files '*.sh'); do bash -n "$f"; done
@@ -159,7 +158,7 @@ npm run lint            # ESLint, no warnings allowed
 
 ```bash
 bash plugins/test.sh        # JDK 25: build and test the Velocity, Paper and Limbo plugins
-bash plugins/test-mods.sh   # JDK 17: build the Fabric, Forge and NeoForge mods
+bash plugins/test-mods.sh   # JDK 25: build the Fabric, Forge and NeoForge mods
 ```
 
 A single group of plugin tests can also run on its own:

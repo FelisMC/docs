@@ -170,12 +170,13 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `build_cpu_limit` | `2` | 每个构建容器的 CPU 上限。 |
 | `build_mem_limit` | `4Gi` | 每个构建容器的内存上限。 |
 | `build_disk_limit` | `12Gi` | 构建 Pod 的临时存储上限。 |
-| `build_user_namespaces` | `auto` | 是否在用户命名空间中运行构建 Pod：`auto` 在 felis-api 启动时确认节点支持后启用，`on` 始终启用，`off` 始终不启用。 |
-| `build_runtime_class` | — | 构建 Pod 使用的 RuntimeClass，例如 gVisor 或 Kata。留空时使用节点的默认运行时。 |
+| `build_user_namespaces` | `auto` | 是否在用户命名空间中运行构建 Pod：`auto` 在 felis-api 启动时确认节点支持后启用，`on` 始终启用，`off` 始终不启用。不使用用户命名空间的构建由免 root 的 BuildKit 执行。 |
+| `build_runtime_class` | — | 构建 Pod 使用的 RuntimeClass。所选运行时须支持在容器内运行 BuildKit，例如 Kata。留空时使用节点的默认运行时。 |
 | `scan_fail_on` | `["CRITICAL"]` | 阻止镜像通过的漏洞级别：`CRITICAL`、`HIGH`、`MEDIUM`、`LOW`、`UNKNOWN`。 |
 | `scan_fail_unfixed` | `false` | 同时阻止尚无修复版本的漏洞。 |
 | `scan_accept` | — | 作为已知风险接受的漏洞 ID 和密钥规则 ID。它们仍列在扫描结果中，但不会阻止镜像。 |
-| `kaniko_image`、`trivy_image` | 集群内镜像仓库中的副本 | 构建和扫描工具的镜像。仅在需要使用其他工具构建时设置。 |
+| `buildkit_image`、`buildkit_rootless_image` | 集群内镜像仓库中的副本 | BuildKit 镜像，分别用于在用户命名空间中运行的构建和免 root 构建。仅在需要使用其他版本时设置。 |
+| `trivy_image` | 集群内镜像仓库中的副本 | 扫描工具的镜像。仅在需要使用其他版本时设置。 |
 | `trivy_db_repository` | `<registry>/mirror/trivy-db:2` | 漏洞数据库所在的仓库。 |
 | `trivy_java_db_repository` | `<registry>/mirror/trivy-java-db:1` | Java 数据库所在的仓库。 |
 

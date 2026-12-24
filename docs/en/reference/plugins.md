@@ -11,12 +11,12 @@ This page describes the Java plugins and mods in the repository's `plugins/` dir
 
 | Module | Platform | Compiles against | Jar | In the published images |
 | --- | --- | --- | --- | --- |
-| `velocity/` | Velocity proxy plugin | velocity-api 3.5.1 (Java 21 bytecode) | `felis-velocity-0.1.0.jar` | Yes |
+| `velocity/` | Velocity proxy plugin | velocity-api 4.4.1 (Java 21 bytecode) | `felis-velocity-0.1.0.jar` | Yes |
 | `limbo/` | LOOHP/Limbo plugin (login space) | Limbo API 2026.0.3-ALPHA (Java 17 bytecode) | `felis-limbo-0.1.0.jar` | Yes |
-| `paper/` | Paper plugin (lobby) | paper-api 26.3.build.40-alpha | `felis-paper-0.1.0.jar` | Yes |
-| `fabric/` | Fabric server mod | MC 1.20.1 / fabric-loader 0.16.5 / fabric-api 0.92.2+1.20.1 | `felis-fabric-0.1.0.jar` | No |
-| `forge/` | Forge server mod | MC 1.20.1 / Forge 47.3.0 | `felis-forge-0.1.0.jar` | No |
-| `neoforge/` | NeoForge server mod | MC 1.20.4 / NeoForge 20.4.251 | `felis-neoforge-0.1.0.jar` | No |
+| `paper/` | Paper plugin (lobby) | paper-api 26.3.build.278-stable | `felis-paper-0.1.0.jar` | Yes |
+| `fabric/` | Fabric server mod | MC 1.20.1 / fabric-loader 0.20.1 / fabric-api 0.92.13+1.20.1 | `felis-fabric-0.1.0.jar` | No |
+| `forge/` | Forge server mod | MC 1.20.1 / Forge 47.4.32 | `felis-forge-0.1.0.jar` | No |
+| `neoforge/` | NeoForge server mod | MC 1.20.4 / NeoForge 20.4.253 | `felis-neoforge-0.1.0.jar` | No |
 | `shared/` | Not built on its own | — | Source compiled into each module | Source only |
 
 What each module does:
@@ -42,7 +42,7 @@ A mod's token can mint a binding code for any UUID. Anyone who can read that ser
 
 | Module | Runs on | Minecraft |
 | --- | --- | --- |
-| `velocity` | The Felis game proxy (Velocity 3.5.1) | The client versions the proxy accepts: 26.3 natively, older clients through the ViaVersion components in the proxy image |
+| `velocity` | The Felis game proxy (Velocity 4.4.1) | The client versions the proxy accepts: 26.3 natively, older clients through the ViaVersion components in the proxy image |
 | `limbo` | The Felis login space (Limbo) | 26.3 only; Limbo speaks exactly one protocol, the lock's `MC_VERSION` |
 | `paper` | The Felis lobby (Paper 26.3) | 26.3, the lock's `MC_VERSION` |
 | `fabric` | A standalone Fabric server | 1.20.1 (`fabric.mod.json` declares `~1.20.1`) |
@@ -65,7 +65,7 @@ The loader mods are outside this protection. A mod trusts the UUID its server re
 
 ## Architecture {#architecture}
 
-Each platform is an independent Gradle build with its own `settings.gradle`; the loader Gradle plugins have conflicting Gradle version requirements, so there is no shared root project. The platform-neutral core lives in `shared/src/main/java`, and each module compiles it in with:
+Each platform is an independent Gradle build with its own `settings.gradle`, and there is no shared root project. The platform-neutral core lives in `shared/src/main/java`, and each module compiles it in with:
 
 ```groovy
 sourceSets { main { java { srcDir '../shared/src/main/java' } } }
@@ -153,18 +153,18 @@ The player's own servers are marked ★ and "Your server". The status line shows
 
 ## Building {#building}
 
-Each module builds through its own Gradle wrapper. Every wrapper pins the SHA-256 of its distribution (`distributionSha256Sum`), so a tampered or swapped Gradle download fails before it runs. The platforms need different Gradle versions:
+Each module builds through its own Gradle wrapper. Every wrapper pins the SHA-256 of its distribution (`distributionSha256Sum`), so a tampered or swapped Gradle download fails before it runs. Every module builds with Gradle 9.9.4 and JDK 25; the target platform decides the bytecode version:
 
-| Module | Gradle | JDK | Reason |
+| Module | Gradle plugin | Bytecode | Notes |
 | --- | --- | --- | --- |
-| `velocity` | 9.9.3 | 21 or newer runs it; emits Java 21 bytecode | velocity-api 3.5.1 declares `jvm.version = 21` |
-| `paper` | 9.9.3 | Java 25 toolchain | paper-api 26.3 is published as a Java 25 artifact, so the module declares a `JavaLanguageVersion.of(25)` toolchain |
-| `limbo` | 9.9.3 | 21 or newer runs it; emits Java 17 bytecode | Current LOOHP/Limbo releases ship class-file version 65, so the compiling JDK must be 21 or newer to read them; `release 17` bytecode loads on any Limbo running Java 17 or newer |
-| `fabric` | 8.8 | 17 | loom 1.7.4 uses a Gradle API that Gradle 9 removed |
-| `forge` | 8.8 | 17 | ForgeGradle 6 supports Gradle 8 only |
-| `neoforge` | 8.14 | 17 | NeoGradle 7.1.38 requires Gradle API 8.14 or newer |
+| `velocity` | — | Java 21 | velocity-api 4 is published as a Java 25 artifact, so the build requires JDK 25 |
+| `paper` | — | Java 25 | paper-api 26.3 is published as a Java 25 artifact, and the module declares a `JavaLanguageVersion.of(25)` toolchain |
+| `limbo` | — | Java 17 | Current LOOHP/Limbo releases ship class-file version 65, so the compiling JDK must be 21 or newer; the emitted bytecode loads on any Limbo running Java 17 or newer |
+| `fabric` | Fabric Loom 1.20.2 | Java 17 | Minecraft 1.20.1 servers run on Java 17 |
+| `forge` | ModDevGradle 2.0.151 (legacyforge) | Java 17 | The Minecraft tooling runs on JDK 21, which Gradle downloads automatically |
+| `neoforge` | ModDevGradle 2.0.151 | Java 17 | Same as `forge` |
 
-The three plugins packaged into the published images are built with Gradle 9.9.3 on every path: through the wrapper locally and in CI, and in the digest-pinned `gradle:9.9.3-jdk25` image in the game proxy, login space and lobby Dockerfiles.
+The three plugins packaged into the published images are built through the wrapper locally and in CI, and in the digest-pinned `gradle:9.9.4-jdk25` image in the game proxy, login space and lobby Dockerfiles; both use the same Gradle version.
 
 Run from the repository root:
 
@@ -186,7 +186,7 @@ The jars are written to each module's `build/libs`. The first build of each mod 
 
 ## Dependency verification {#dependency-verification}
 
-Every dependency version is exact: paper-api is the API of the Paper build `deploy/game-stack.lock` installs (`paper-26.3-40.jar` corresponds to `26.3.build.40-alpha`), Limbo compiles against the lock's `LIMBO_VERSION`, velocity-api is the lock's `VELOCITY_VERSION`, and ForgeGradle is pinned to `6.0.54`. The three modules packaged into the published images also carry `gradle/verification-metadata.xml`, the SHA-256 of every artifact their build resolves, and Gradle refuses any artifact whose bytes differ. The Limbo API entry is the jar the login space actually runs; its SHA-256 equals the lock's `LIMBO_JAR_SHA256`.
+Every dependency version is exact: paper-api is the API of the Paper build `deploy/game-stack.lock` installs (`paper-26.3-278.jar` corresponds to `26.3.build.278-stable`), Limbo compiles against the lock's `LIMBO_VERSION`, and velocity-api is the lock's `VELOCITY_VERSION`. The three modules packaged into the published images also carry `gradle/verification-metadata.xml`, the SHA-256 of every artifact their build resolves, and Gradle refuses any artifact whose bytes differ. The Limbo API entry is the jar the login space actually runs; its SHA-256 equals the lock's `LIMBO_JAR_SHA256`.
 
 After `deploy/update-game-stack-lock.sh` moves Paper, Limbo or Velocity, update the pins, regenerate the verification files and review the diff:
 
@@ -205,7 +205,7 @@ After `deploy/update-game-stack-lock.sh` moves Paper, Limbo or Velocity, update 
 
 3. Run `bash plugins/test.sh`. Gradle's dependency verification fails the build when the verification files disagree with the downloaded dependencies.
 
-The loader mods also pin exact plugin and dependency versions and their wrappers' SHA-256, but carry no verification file: loom, ForgeGradle and NeoGradle fetch and remap Minecraft through their own downloaders, checked against the hashes in Mojang's manifest.
+The loader mods also pin exact plugin and dependency versions and their wrappers' SHA-256, but carry no verification file: Fabric Loom and ModDevGradle fetch and remap Minecraft through their own downloaders, checked against the hashes in Mojang's manifest.
 
 ## Deploying {#deploying}
 

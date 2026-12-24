@@ -170,12 +170,13 @@ The **Backup and audit retention** card in the panel overrides it. See [Audit lo
 | `build_cpu_limit` | `2` | CPU limit of each build container. |
 | `build_mem_limit` | `4Gi` | Memory limit of each build container. |
 | `build_disk_limit` | `12Gi` | Ephemeral storage of a build Pod. |
-| `build_user_namespaces` | `auto` | Run build Pods in a user namespace: `auto` turns it on when felis-api finds at startup that the node supports it, `on` always, `off` never. |
-| `build_runtime_class` | — | RuntimeClass for build Pods, such as gVisor or Kata. Empty uses the node's default runtime. |
+| `build_user_namespaces` | `auto` | Run build Pods in a user namespace: `auto` turns it on when felis-api finds at startup that the node supports it, `on` always, `off` never. Builds without a user namespace run rootless BuildKit. |
+| `build_runtime_class` | — | RuntimeClass for build Pods. The runtime must be able to run BuildKit inside a container, as Kata can. Empty uses the node's default runtime. |
 | `scan_fail_on` | `["CRITICAL"]` | Severities that block a built image: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `UNKNOWN`. |
 | `scan_fail_unfixed` | `false` | Also block on vulnerabilities that have no fixed release. |
 | `scan_accept` | — | Vulnerability IDs and secret rule IDs accepted as known risks. They are still listed in the scan and never block. |
-| `kaniko_image`, `trivy_image` | The copies in the in-cluster registry | Build and scan tool images. Set them only to build with other tools. |
+| `buildkit_image`, `buildkit_rootless_image` | The copies in the in-cluster registry | BuildKit images, for builds in a user namespace and for rootless builds respectively. Set them only to use another version. |
+| `trivy_image` | The copy in the in-cluster registry | Scan tool image. Set it only to use another version. |
 | `trivy_db_repository` | `<registry>/mirror/trivy-db:2` | Repository of the vulnerability database. |
 | `trivy_java_db_repository` | `<registry>/mirror/trivy-java-db:1` | Repository of the Java database. |
 
