@@ -41,7 +41,7 @@ Felis is in early development. It is for testing only and should not be used in 
 Multi-node deployment, failover and controller high availability are experimental and should be used only on test hosts:
 
 - **When a single controller stops, the platform stops with it.** Worlds on the controller cannot be failed over to another node. [Controller high availability](/en/guide/distributed#controller-ha) can only be enabled in a new installation; an existing platform must be rebuilt from an [off-site copy](/en/operations/offsite#rebuild).
-- **Controller high availability needs a lot of disk space.** Each controller stores a full copy of the platform data, about 90 GiB in total by default.
+- **Controller high availability needs a lot of disk space.** Each controller stores a full copy of the platform data, about 88 GiB in total by default, and needs a disk of at least 126 GiB.
 - **After a failover, the original worlds stay on the lost node** and must be removed manually.
 - **Worker nodes are not upgraded together with the controller.** After upgrading the controller, run the command printed by the installer on every worker node; see [Upgrading k3s](/en/operations/upgrade#k3s).
 

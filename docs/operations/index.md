@@ -38,10 +38,11 @@ Felis 的组件全部运行在主机上的 k3s 中，日常维护通过两个入
 | PostgreSQL | Deployment `felis-postgres` | 平台数据库 |
 | 镜像仓库 | Deployment `registry` | 保存平台镜像、Java 运行时与构建的镜像 |
 | 下载缓存 | Deployment `felis-artifacts` | 缓存各服务器下载的服务端软件 |
-| 游戏代理（Velocity） | Deployment `felis-velocity` | 接收玩家连接并转发到各服务器 |
+| 游戏代理（Velocity） | Deployment `felis-velocity`；使用主控高可用时为 DaemonSet | 接收玩家连接并转发到各服务器 |
 | 登录空间与大厅 | `minecraft` 命名空间中的服务器 `login` 与 `lobby` | 玩家登录与等待的场所 |
 | 归档服务 | `minecraft` 命名空间中的 Deployment `felis-archive` | 保存世界备份与归档 |
 | 节点磁盘采样 | DaemonSet `felis-node-io` | 提供面板中的磁盘读写延迟 |
+| 主控监视 | DaemonSet `felis-controller-watch`，仅在使用主控高可用时存在 | 释放失联主控占用的存储卷 |
 | 游戏服务器 | `minecraft` 命名空间 | 用户创建的服务器 |
 | 构建任务 | `felis-build` 命名空间 | 构建服务器镜像 |
 | Cloudflare 连接器 | Deployment `felis-cloudflared` | 仅在使用 Cloudflare Tunnel 时存在 |
@@ -85,6 +86,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=5
 - 运行中的服务器与已进入服务器的玩家不受影响。
 - 最近 10 分钟内验证过账号的玩家可以继续进入；其他玩家看到「登录验证暂时不可用，请稍后重试。」
 - 正在登录空间中登录的玩家自动重试，最长 60 秒。
+- 正在等待服务器启动的玩家保留在队列中，面板恢复且服务器就绪后自动进入。
 - 启动、停止服务器与 `/link` 须等待面板恢复。
 
 面板持续 5 分钟不可用时，看门狗发送告警，处理方法见[平台服务未运行](/operations/troubleshooting#services-down)。
@@ -137,4 +139,4 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=5
 - 生成设置链接：`felis setup-link`，见[打开设置链接](/guide/deployment#setup-link)
 - 所有者无法登录时恢复访问：`felis break-glass`，见[恢复所有者登录](/operations/owner-recovery#break-glass)
 - 接入工作节点：`felis node token` 与 `felis node join`，见[接入工作节点](/guide/distributed#add-workers)
-- 修改存储容量、定时任务与网络策略，见 [Helm 参数](/reference/configuration#helm-values)
+- 修改定时任务与网络策略，见 [Helm 参数](/reference/configuration#helm-values)

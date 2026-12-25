@@ -60,8 +60,8 @@ sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*' | sort -h | tail
 | 剩余空间 | 影响 |
 | --- | --- |
 | 低于 15% | 看门狗在 15 分钟后发送警告邮件；k3s 开始清理未使用的镜像 |
-| 低于 10% | 世界无法备份，整合包无法上传 |
-| 低于 5% | 看门狗在 5 分钟后发送严重告警邮件；系统可能停止面板与服务器以保护主机 |
+| 低于 10% | 世界无法备份，整合包无法上传，占用更多空间的恢复被拒绝 |
+| 低于 5% | 看门狗在 5 分钟后发送严重告警邮件；系统可能停止运行中的程序以保护主机，游戏服务器最先停止，平台组件最后停止 |
 
 已有的世界与备份不会因磁盘写满而被删除。
 
@@ -237,7 +237,7 @@ sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*' | sort -h | tail
 3. 填写「服务地址」「存储桶」「区域」（服务商要求时）、「访问密钥 ID」与「访问密钥」。
 4. 选择「应用存储设置」并确认。
 
-Felis 先检查存储桶，检查未通过时保持原有设置。
+Felis 先在存储桶中写入并删除一个测试对象，检查未通过时保持原有设置。访问密钥须具有该存储桶的读取、写入与删除权限。
 
 ### 存储桶凭据 {#upload-credentials}
 
@@ -265,7 +265,7 @@ Felis 先检查存储桶，检查未通过时保持原有设置。
 | 数据库 | `*_felis_felis-postgres-data` | 数十 MB |
 | 数据库备份 | `*_felis_felis-backups` | 每份数 MB |
 | 镜像仓库 | `*_felis_felis-registry-data` | 随服务器使用的 Java 版本与自定义镜像增长 |
-| 服务端下载缓存 | `*_felis_felis-artifacts` | 最多约 9 GB，自动删除最久未使用的文件 |
+| 服务端下载缓存 | `*_felis_felis-artifacts` | 默认最多约 9 GB，自动删除最久未使用的文件，上限见[卷容量](#volume-sizes) |
 | 上传内容 | `*_felis_felis-uploads` | 不超过[上传限制](#upload-limits) |
 | 容器镜像 | `/var/lib/rancher/k3s/agent/containerd` | 数 GB |
 
@@ -283,6 +283,10 @@ Helm 参数中的卷容量仅作为申请值，在默认存储上不会强制限
 | `felis-artifacts` | `artifacts.storageGi` | 10（只填写数字，单位为 GiB） |
 | 两个 `felis-backups` | `backups.storageSize` | 各 20Gi |
 | `felis-watchdog` | 固定 | 64Mi |
+
+卷容量在首次安装时生效。使用默认存储时，之后更改容量会使升级失败；数据与运行中的平台不受影响，恢复原值后重新升级即可。使用[主控高可用](/guide/distributed#controller-ha)时，可以增大容量。
+
+下载缓存可以使用的空间由 `artifacts.cacheGi` 设置（只填写数字，单位为 GiB），默认与 `artifacts.storageGi` 相同，可以随时更改。占用达到该值的 90% 时，自动删除最久未使用的文件。
 
 ### 自动清理 {#disk-monitoring}
 

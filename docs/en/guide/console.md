@@ -24,7 +24,9 @@ Common commands:
 | `time set day` | Sets the time to day |
 | `save-all` | Saves the world immediately |
 
-For more commands, see [Game commands](/en/guide/game-settings#commands). Collaborators at the **Operator** level cannot run `op`, `deop`, `lp` and other permission commands.
+For more commands, see [Game commands](/en/guide/game-settings#commands). Collaborators at the **Operator** level cannot run `op`, `deop`, `lp` and other permission commands, including through `execute`.
+
+`stop` and `restart` have the same effect as the **Stop** and **Restart** buttons; see [Starting, stopping and hibernation](/en/guide/server-power#stop). While a backup is copying the world, commands other than `stop` are refused; send them again once the copy is complete.
 
 If the connection is lost after a command is sent, the panel keeps the text and reports that the result is unknown. Check the log to see whether the command ran before sending it again.
 

@@ -15,7 +15,7 @@ Once a new version has changed the structure of the database, older versions can
 
 ## Upgrade steps {#update}
 
-1. **Choose a time.** An upgrade disconnects all online players, and the panel is unavailable for a few minutes. Running servers are not stopped, and players can join again afterwards.
+1. **Choose a time.** An upgrade disconnects all online players, and the panel is unavailable for a few minutes. Running servers are not stopped, and players can join again afterwards. If a [maintenance window](#update-window) is set, the install command does not upgrade before the window starts.
 2. **Back up all worlds.** Open **Maintenance & Backups → Backups → Back up worlds now**, select **All user servers**, and select **Start backup**. The platform database is backed up automatically during the upgrade.
 3. **Note the current version.** Run this on the host:
 
@@ -51,12 +51,28 @@ Once a new version has changed the structure of the database, older versions can
 
 6. **Upgrade the worker nodes** (multi-node deployments only). The installer lists the worker nodes to upgrade and the command for them. Run that command on each worker node; see [Upgrading k3s](#k3s).
 
+### Maintenance window {#update-window}
+
+The Owner can set a start and an end time under **Maintenance & Backups → Updates → Maintenance window (optional)**:
+
+- Before the window starts, the install command stops on a controller and changes nothing.
+- From the start of the window on, there is no restriction. Upgrades are also possible after the window has ended.
+- The window is not checked if the backend of the panel is down, or when the install command [adds a new controller](/en/guide/distributed#controller-ha-install).
+
+To upgrade before the window starts, add `FELIS_IGNORE_MAINTENANCE_WINDOW=1` after `sudo` in the install command. For development snapshots:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo FELIS_IGNORE_MAINTENANCE_WINDOW=1 bash -s -- --dev
+```
+
 ## If the upgrade fails {#failed-update}
 
 Running the same install command again is safe, and the installer continues where it stopped. If it still fails, use the message:
 
 | Symptom | Cause | Solution |
 | --- | --- | --- |
+| `the maintenance window … has not opened yet` | The maintenance window set in the panel has not started. Nothing on the host has been changed. The times in the message are in UTC; the panel shows them in the time zone of the browser | Wait for the window to start, or upgrade with the command under [Maintenance window](#update-window) |
+| `an older version cannot use the database of a newer one` | The release that the command installs is older than the installed version, for example because the command for a release was run on a development snapshot. Felis has not been changed | Run the install command for the same channel as before |
 | `pre-upgrade hooks failed` | The database backup before the upgrade failed. The database and the platform components are still on the old version and keep running; k3s may already have been upgraded | See [The database backup is overdue](/en/operations/troubleshooting#database-backup-overdue) |
 | `felis-api did not become Ready in time` | The panel did not start within 5 minutes | Run `sudo felis status` and `sudo felis logs` to find the reason; see [A platform service is down](/en/operations/troubleshooting#services-down) |
 | `felis-api` stays in the state `Init:` | The structure of the database could not be updated | Run `sudo k3s kubectl -n felis logs deploy/felis-api -c migrate`; see [The database is unavailable](/en/operations/troubleshooting#database-unavailable) |
@@ -88,7 +104,7 @@ If the log shows `database schema is newer than this felis build`, the structure
 
 Restoring the database backup from before the upgrade does not bring back the old version either: the new version updates the structure of the database again when it starts.
 
-Rolling back does not affect worlds or settings saved in the panel. After returning to an early revision, [rotate the credentials](/en/reference/configuration#rotate-credentials) under **Platform settings → Access and security**.
+Rolling back does not affect worlds or settings saved in the panel, except for the [daily backup schedule](/en/operations/backup#daily-schedule): its time and the number of backups kept return to those of the revision, and must be saved again in the panel. After returning to an early revision, [rotate the credentials](/en/reference/configuration#rotate-credentials) under **Platform settings → Access and security**.
 
 ## Checking for new versions {#component-versions}
 
@@ -114,7 +130,7 @@ k3s on worker nodes must be upgraded separately. After the controller has been u
 curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker
 ```
 
-Servers that run on the node are not stopped. To see the version of each node:
+Servers that run on the node are not stopped. If k3s on the node is missing or damaged, the command installs the version Felis requires again; if the controller runs an older k3s, upgrade the controller afterwards. To see the version of each node:
 
 ```bash
 sudo k3s kubectl get nodes -o wide
@@ -169,7 +185,7 @@ If the platform uses a development snapshot and the install command is run witho
 
 1. Upgrades k3s if needed.
 2. Downloads the target version and verifies its integrity.
-3. Backs up the platform database (label `pre-migrate`; the latest 10 are kept). If this fails, the upgrade stops.
+3. Backs up the platform database (label `pre-migrate`; the latest 10 are kept). If this fails, the upgrade stops. If the daily database backup has been turned off with a Helm value, and in the upgrade that turns it on, this backup is not created; take a snapshot of the host before upgrading.
 4. Updates the components. Settings from the panel and Helm values set earlier are kept.
 5. Updates the structure of the database, starts the panel, and waits up to about 5 minutes for it.
 6. Copies the Java runtimes needed by servers to the image registry, and creates a database backup.

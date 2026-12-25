@@ -17,15 +17,17 @@ Felis runs on k3s and is deployed by the Helm chart `felis`. The `felis` binary 
 | felis-operator | The Deployment `felis-operator` | Reconciles each server's `MinecraftServer` custom resource, creates and maintains its Pod, Service and world volume, and decides when the server is ready (usually through RCON) |
 | PostgreSQL | The Deployment `felis-postgres`, with its data on the volume `felis-postgres-data` | Stores accounts, server ownership, quotas, the audit log and the backup index |
 | Image registry | The Deployment `registry`, with the access-control sidecar `gate` | Holds the images builds produce, and copies of the build tool images and the Java runtimes |
+| Download cache | The Deployment `felis-artifacts`, with its data on the volume `felis-artifacts` | Caches the server software that servers download |
 | Archive service | The Deployment `felis-archive` in the `minecraft` namespace, with its data on the volume `felis-backups` | Keeps world backups and reclaim archives |
 | Node disk sampler | The DaemonSet `felis-node-io`, one pod per node, holding no credentials | Reads its node's `/proc/diskstats` and serves the disk read and write counters to felis-api, from which the panel computes disk latency |
-| Game proxy | The Deployment `felis-velocity` (Velocity with the Felis proxy plugin), listening on the game port of the controller node through a hostPort | Accepts player connections, verifies identities, routes by hostname and player entry policy, wakes sleeping servers |
+| Controller watch | The DaemonSet `felis-controller-watch`, one pod per controller, which exists only with [controller high availability](/en/guide/distributed#controller-ha) | Releases the volumes held by a controller that lost power, so that the database and other components can start on another controller |
+| Game proxy | The Deployment `felis-velocity` (Velocity with the Felis proxy plugin), listening on the game port of the controller node through a hostPort; with [controller high availability](/en/guide/distributed#controller-ha) it is a DaemonSet with one proxy on each controller | Accepts player connections, verifies identities, routes by hostname and player entry policy, wakes sleeping servers |
 | Login space | The system server `login` in the `minecraft` namespace (Limbo with the Felis login plugin) | Completes the in-game sign-in for players who have not linked a panel account. See [Login space image](/en/reference/limbo) |
 | Lobby | The system server `lobby` (Paper with the Felis lobby plugin and LuckPerms) | The post-authentication hub, with the server menu. See [Lobby image](/en/reference/lobby) |
 | Game servers | A Pod and a world volume in the `minecraft` namespace, one `MinecraftServer` resource per server | Run the users' Minecraft servers: from a whitelisted image, or as server software installed on the world volume and run on a Java runtime image |
 | Image builds | Jobs in the `felis-build` namespace | Build submitted modpack images with BuildKit and scan them with Trivy |
 | Cloudflare connector | The Deployment `felis-cloudflared`, present only with the Cloudflare Tunnel access method | Exposes the panel to the internet through Cloudflare Tunnel |
-| Scheduled tasks | The CronJobs `felis-watchdog`, `felis-db-backup`, `felis-update-check`, `felis-build-tools` and `felis-reaper` | Health checks and alerts, database backups, version checks, the build tool image sync and world cleanup. See [Scheduled tasks](/en/operations/#scheduled-tasks) |
+| Scheduled tasks | The CronJobs `felis-watchdog`, `felis-db-backup`, `felis-offsite`, `felis-update-check`, `felis-build-tools` and `felis-reaper` | Health checks and alerts, database backups, the off-site copy, version checks, the build tool image sync and world cleanup. See [Scheduled tasks](/en/operations/#scheduled-tasks) |
 
 ## Single-node deployment {#single-node}
 
@@ -66,18 +68,18 @@ The chart enables network policies by default (Helm value `networkPolicies.enabl
 The `minecraft` namespace:
 
 - **Inbound**: every inbound connection is denied by default. A game server's game port 25565 accepts connections only from the game proxy, and the RCON port 25575 only from felis-api and felis-operator.
-- **Game server outbound** (`felis-server-egress`): only the cluster DNS and the internet are reachable. Private, loopback, link-local, multicast and reserved ranges are always excluded; the installer also writes every address of the host and of each node into `networkPolicies.serverEgressDenyCIDRs`, so their public addresses are excluded as well. After adding a node, run the install command again on the controller node to update that list; ranges added by hand are kept.
+- **Game server outbound** (`felis-server-egress`): only the cluster DNS, port 8090 of the download cache and the internet are reachable. The internet rule always excludes private, loopback, link-local, multicast and reserved ranges; the installer also writes every address of the host and of each node into `networkPolicies.serverEgressDenyCIDRs`, so their public addresses are excluded as well. After adding a node, run the install command again on the controller node to update that list; ranges added by hand are kept.
 - **Login space** (`felis-login-to-internal-api`): among the game servers, only the login space can reach the felis-api internal face on 8081.
 
 The `felis` namespace:
 
-- **PostgreSQL**: accepts connections only from felis-api, the database backup, version check, watchdog, build tool sync and world cleanup jobs, and the world backup jobs.
-- **Image registry**: accepts connections only from the `felis-build` namespace, felis-api and the build tool sync job; in a multi-node deployment, the worker addresses are allowed through `networkPolicies.registryNodeCIDRs`.
+- **PostgreSQL**: accepts connections only from felis-api, the database backup, off-site copy, version check, watchdog, build tool sync and world cleanup jobs, and the world backup jobs.
+- **Image registry**: accepts connections only from the `felis-build` namespace, felis-api, the build tool sync job and the off-site copy job; in a multi-node deployment, the worker addresses are allowed through `networkPolicies.registryNodeCIDRs`.
 - **felis-api**: the external face is open to every source; the internal face on 8081 accepts connections only from the control-plane components, the game proxy, build jobs, the login space and the world maintenance jobs. With the Cloudflare Tunnel access method, the external face accepts connections only from the Cloudflare connector, and the Service `felis-api` becomes a ClusterIP with no NodePort.
 
 The `felis-build` namespace: build jobs accept no inbound connections, and may reach only the cluster DNS, the image registry and the felis-api internal face; to download dependencies from external package sources, allow their addresses with `networkPolicies.packageSourceCIDRs`.
 
-The following Helm values add exceptions; see [Helm values](/en/reference/configuration#helm-values) for how to set them. The panel does not offer these settings, and running the install command again returns them to their defaults.
+The following Helm values add exceptions; see [Helm values](/en/reference/configuration#helm-values) for how to set them. The panel does not offer these settings. Changed values stay in effect when the install command is run again and after upgrades.
 
 | Value | Effect |
 | --- | --- |
@@ -100,17 +102,17 @@ The following Helm values add exceptions; see [Helm values](/en/reference/config
 1. The player connects to `<server>.<root_domain>` or the root domain. The game proxy runs in online mode and confirms the player's identity with Mojang and the configured authentication sources through the internal face's session verification.
 2. The game proxy follows the [player entry policy](/en/guide/player-entry#entry-policy). When a panel account link is required, a new connection enters the login space first; a player who has not linked an account gets a binding code there and completes the link in the panel.
 3. Once the link is complete, the login space asks for the player's release; the game proxy confirms the link again and sends the player to the lobby or to the target server it remembered.
-4. When the target server is asleep, the game proxy wakes it through the internal face and the player waits in the lobby; once the server is ready, the proxy transfers the player and reports the join.
+4. When the target server is asleep, the game proxy wakes it through the internal face and the player waits in the lobby or the login space; once the server is ready, the proxy transfers the player and reports the join.
 
 The [Sequence diagrams](/en/reference/sequence-diagrams) show the message order of each step, and [Server plugins](/en/reference/plugins#velocity-routing) describes the plugin's behaviour.
 
 ### Platform tasks {#platform-tasks}
 
-The platform tasks the Owner runs from the panel (the access method, the root domain, upload storage, system server completion, and approving and fencing worker nodes) run as follows:
+The platform tasks the Owner runs from the panel (such as the access method, the root domain, credential rotation, database backups, the off-site copy, the health check, and approving and fencing worker nodes) run as follows:
 
 1. The panel calls an `owner`-tier platform task endpoint with the Owner's signed-in session.
-2. felis-api accepts only a fixed list of operations, validates the parameters, and runs the task in its own process, changing the Secret `felis-config`, Services, Deployments and nodes through the Kubernetes permissions granted to its ServiceAccount.
-3. One task runs at a time. Tasks that change the access method, the root domain or upload storage restart felis-api when they finish, so the new configuration takes effect.
+2. felis-api accepts only a fixed list of operations, validates the parameters, and changes the Secret `felis-config`, Services, Deployments and nodes through the Kubernetes permissions granted to its ServiceAccount. Backing up, verifying, deleting and restoring the database, and syncing, reading, taking over and rebuilding from the off-site copy, run in Jobs that felis-api creates; every other task runs in the felis-api process itself.
+3. One task runs at a time. Tasks that change the access method, the root domain or upload storage, or that rotate a credential other than the forwarding secret, restart felis-api when they finish, so the new configuration takes effect; further tasks are refused until the restart is complete. When the database is restored or the platform is rebuilt from the off-site copy, felis-api and felis-operator are stopped while the database is restored, and the panel is unavailable during that time; felis-api resumes tracking the task after it starts again.
 4. The state and log of finished tasks are kept in a ConfigMap in the `felis` namespace and remain visible after a restart; each task is recorded in the audit log.
 
 The full list of operations is under [Operations run from the panel](/en/operations/#panel-host-operations), and the endpoints under [Platform task endpoints](/en/reference/api#platform-tasks).

@@ -7,7 +7,7 @@ description: Settings of the player entry policy, default server, web sign-in, t
 
 When a player connects to the platform, the game proxy first verifies the game account through an **authentication source** and then uses the **player entry policy** to decide where the player goes. Both settings apply to all servers, and only the platform Owner can change them:
 
-- The player entry policy is under **Platform → Platform settings → Player entry**. After it is saved, the proxy reads it within 15 seconds and applies it to new connections. Online players are not affected.
+- The player entry policy is under **Platform → Platform settings → Player entry**. After it is saved, the proxy reads it within 15 seconds and applies it to new connections. Players who have already entered a server are not affected. Players who are still in the login space may have to reconnect.
 - The authentication sources are under **Platform → Authentication sources**.
 
 ## Route by hostname {#by-domain}
@@ -83,7 +83,11 @@ With LittleSkin as an example:
 
 The saved configuration is used from the next login on. No restart is needed, and online players are not disconnected. Up to 32 authentication sources can be configured. For the client side, see [Accounts from third-party authentication sites](/en/guide/players#no-premium-account).
 
-If a third-party player has the same name as a player with a Minecraft account, the name in the game becomes `<prefix>_<name>`, for example `LS_Steve`. To add a third-party player to a whitelist, let the player connect once, then add them from **Players who joined this server**; see [Whitelist](/en/guide/server-players#whitelist-add).
+If a third-party player has the same name as a player with a Minecraft account, or as a profile on a third-party site listed earlier, the name in the game becomes `<prefix>_<name>`, for example `LS_Steve`. If Mojang or an earlier site cannot be queried at login, the name decided last time is kept; without an earlier record, or after the authentication sources were changed, the name is treated as taken.
+
+If a site uses a custom authentication path and has no **Profile lookup API root**, its profiles cannot be queried, and all players of the third-party sites listed after it get the prefix.
+
+To add a third-party player to a whitelist, let the player connect once, then add them from **Players who joined this server**; see [Whitelist](/en/guide/server-players#whitelist-add).
 
 ### Disabling, deleting and player identities {#auth-identities}
 
@@ -110,7 +114,7 @@ Without a default destination, connections whose address belongs to no server ar
 
 | Option | Behaviour |
 | --- | --- |
-| Start automatically and wait | Starts the server. Players wait in the **Startup waiting space** and are moved to the server when it is ready. Whether it may start still depends on its [autostart policy](/en/guide/server-power#autostart), on maintenance and on the [running server limit](/en/guide/platform-settings#wake-policy). |
+| Start automatically and wait | Starts the server. Players wait in the **Startup waiting space** and are moved to the server when it is ready. Whether it may start still depends on its [autostart policy](/en/guide/server-power#autostart), on maintenance and on the [running server limit](/en/guide/platform-settings#wake-policy). During the [wake cooldown](/en/guide/platform-settings#wake-policy) of the server, players keep waiting, and the server starts automatically once the cooldown ends. |
 | Enter a fallback server | Sends players to the **Fallback server**. It must already be running, as the proxy does not start it. If both servers are unavailable, the connection is refused. |
 | Reject with an explanation | Disconnects players and shows the reason. |
 
@@ -121,7 +125,7 @@ The **Startup waiting space** can be the login space (Limbo) or the lobby. If we
 If a server becomes unavailable while players are on it, the proxy follows the same policy:
 
 - While the server is recovering, **Start automatically and wait** sends players to the waiting space and back to the server when it is ready. **Enter a fallback server** sends them to the fallback server.
-- If the server disconnected the player itself, has stopped or has given up starting, a platform with the lobby enabled sends players back to the lobby. Other platforms disconnect them and show the reason.
+- With **Reject with an explanation**, or if the server disconnected the player itself, has stopped or is no longer started automatically, a platform with the lobby enabled sends players back to the lobby. Other platforms disconnect them and show the reason.
 
 ## Lobby {#lobby}
 
@@ -145,9 +149,8 @@ The login space is used for web sign-in and for waiting until a server has start
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| Open the login book automatically | On | Opens the login book when a player enters the login space. |
 | Login timeout | 600 seconds | 30–3600 seconds. Players are disconnected after this time. |
-| Login book title, Login book author, Login page heading, Login link text, Login instructions | Built-in texts | The texts in the login book, up to 512 characters each. |
+| Login notice heading, Login link text, Login instructions | Built-in texts | The texts shown in chat when a player enters the login space, up to 512 characters each. |
 
 The binding code and the sign-in link are generated by the system and cannot be changed.
 

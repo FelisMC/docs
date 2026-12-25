@@ -244,13 +244,15 @@ sudo dnf install -y kernel-modules-extra
 sudo reboot
 ```
 
+正在运行的内核缺少这些模块时，安装器在改动主机之前停止，并给出以上命令。工作节点同样适用。
+
 ### Raspberry Pi {#raspberry-pi}
 
 在 Ubuntu 或 Raspberry Pi OS（基于 Debian 12 及更高版本）中，编辑 `/boot/firmware/cmdline.txt`，在唯一一行的末尾添加 `cgroup_memory=1 cgroup_enable=memory`，然后重启。
 
 ## 调整游戏代理内存 {#proxy-heap}
 
-游戏代理（Velocity）的堆内存上限默认为 512M。玩家较多，或代理日志（`sudo k3s kubectl -n felis logs deploy/felis-velocity`）出现 `OutOfMemoryError` 时调高：
+游戏代理（Velocity）的堆内存上限默认为 512M。玩家较多，或代理日志（`sudo felis logs velocity`）出现 `OutOfMemoryError` 时调高：
 
 1. 打开「平台设置 → 访问与安全」，找到「游戏代理」。
 2. 填写「内存上限」，格式为 `<n>M` 或 `<n>G`，范围为 256M 至 4G，选择「应用」。

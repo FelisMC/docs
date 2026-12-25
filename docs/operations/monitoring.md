@@ -22,18 +22,18 @@ sudo felis status    # 各组件是否运行
 sudo felis doctor    # 执行全部检查，并给出排查方向
 ```
 
-两条命令只读取状态，不修改任何内容，也不发送邮件。`felis doctor` 的输出中，`✓` 表示正常，`!` 表示警告，`✗` 表示严重，`-` 表示未检查；发现问题时退出码为 1，可用于脚本。面板服务未运行时，`felis doctor` 无法执行，使用 `felis status` 与 `felis logs`。
+两条命令只读取状态，不修改任何内容，也不发送邮件。`felis doctor` 的输出中，`✓` 表示正常，`!` 表示警告，`✗` 表示严重，`-` 表示未检查；发现问题时退出码为 1，可用于脚本。没有配置邮件服务时，告警一项显示为未检查，不影响退出码。面板服务未运行时，`felis doctor` 无法执行，使用 `felis status` 与 `felis logs`。
 
 ## 接收告警邮件 {#alerts}
 
 ::: warning 安装后默认不发送告警
-完成以下两步之前，告警只写入日志，不会通知任何人。
+完成以下两步之前，告警只写入日志并显示在面板中，不会发送邮件。
 :::
 
 1. [配置邮件服务](/guide/platform-settings#mail-relay)。
 2. 所有者在「账户 → 邮箱验证」中验证自己的邮箱。
 
-完成后，在「平台设置 → 通知与保留 → 邮件服务」中选择「发送测试邮件」，确认可以收到。
+完成后，在「平台设置 → 通知与保留 → 邮件服务」中选择「发送测试邮件」，确认可以收到。尚未解决的问题在下一次检查时发送；此前已经恢复的问题与记录已清除的失败任务不会补发。
 
 告警只发送给已验证邮箱的所有者，管理员不会收到。每次检查最多发送一封邮件，汇总新出现的问题、未解决问题的每日提醒，以及已解决的问题。在下文[等待时长](#watchdog)内自行恢复的问题不会发送。
 
@@ -43,7 +43,7 @@ sudo felis doctor    # 执行全部检查，并给出排查方向
 
 打开「维护与备份 → 状态 → 看门狗告警」：
 
-- **计划维护**：暂停告警邮件 1、4 或 24 小时。检查照常进行，告警仍显示在面板中。选择「恢复告警邮件」可提前结束。
+- **计划维护**：暂停告警邮件 1、4 或 24 小时。检查照常进行，告警仍显示在面板中。选择「恢复告警邮件」可提前结束。暂停结束后，尚未解决的问题与暂停期间失败的任务通过邮件发送。
 - **已知问题**：选择「忽略」后，该项告警不再发送邮件。选择「恢复提醒」可取消忽略。
 
 ## 外部心跳 {#heartbeat}
@@ -107,15 +107,15 @@ chmod 600 audit-2025.jsonl
 | --- | --- | --- |
 | 数据库不可用 | 3 分钟 | 严重 |
 | 面板、数据库、operator 或镜像仓库没有运行 | 5 分钟 | 严重 |
-| 游戏代理没有运行 | 5 分钟 | 严重 |
+| 游戏代理没有运行（[主控高可用](/guide/distributed#controller-ha)下仅部分主控没有运行） | 5 分钟 | 严重（警告） |
 | Kubernetes API 不可用 | 5 分钟 | 严重 |
 | 登录空间没有运行 | 10 分钟 | 严重 |
 | 大厅没有运行 | 10 分钟 | 警告 |
 | 用户的服务器启动失败 | 5 分钟 | 警告 |
-| 服务器的磁盘用量无法检测，[磁盘配额](/guide/server-resources#disk-quota)暂不生效 | 15 分钟 | 警告 |
-| 备份、恢复或世界清理任务失败 | 立即 | 警告 |
+| 运行中的服务器的磁盘用量未能完整统计，无法核对[磁盘配额](/guide/server-resources#disk-quota) | 15 分钟 | 警告 |
+| 备份、恢复或世界清理任务失败，包括运行中服务器的定时备份或[故障切换副本](/guide/distributed#world-replicas)因复制世界超过 5 分钟而放弃。同一定时任务之后执行成功时，告警解除 | 立即 | 警告 |
 | 世界清理超过 26 小时没有成功 | 立即 | 警告 |
-| 每日数据库备份超过 26 小时没有成功 | 10 分钟 | 严重 |
+| 每日数据库备份超过 26 小时没有成功（平台安装满 26 小时后开始检查） | 10 分钟 | 严重 |
 | [异地副本](/operations/offsite#offsite-status)超过 12 小时没有成功同步 | 10 分钟 | 警告 |
 | 剩余磁盘空间低于 15%（低于 5%） | 15 分钟（5 分钟） | 警告（严重） |
 | 可用内存低于 10% | 15 分钟 | 警告 |
@@ -135,13 +135,13 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=watchdog --tail=40
 sudo k3s kubectl -n felis create job felis-watchdog-$(date +%s) --from=cronjob/felis-watchdog
 ```
 
-运行间隔由 Helm 参数 `cronjobs.watchdog.schedule` 决定。
+运行间隔由 Helm 参数 `cronjobs.watchdog.schedule` 决定。面板显示的主机内存与磁盘数据来自看门狗最近一次运行；该次运行距今超过 2 小时时不再显示。
 
 ### 看门狗自身故障 {#watchdog-failures}
 
 看门狗无法运行时不能发送邮件。设置[外部心跳](#heartbeat)后，心跳停止，由监控服务通知。`sudo felis doctor` 会报告看门狗被暂停、从未运行或最近一次运行失败。
 
-数据库不可用时，看门狗使用上一次成功运行时保存的邮件设置与收件人，仍可发送告警。
+数据库不可用时，看门狗使用上一次成功运行时保存的邮件设置与收件人，仍可发送告警。使用[主控高可用](/guide/distributed#controller-ha)时，任意一台主控失联后，看门狗在其他主控上继续运行。
 
 ## 指标与告警规则 {#metrics}
 
@@ -212,7 +212,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep 'msg=request' | grep 'sta
 游戏代理每 10 分钟记录一次与 API 通信的统计。`no answer` 增加，表示代理与 API 之间的连接中断；`busy refusals` 大于 0，表示 API 响应过慢：
 
 ```bash
-sudo k3s kubectl -n felis logs deploy/felis-velocity | grep 'Felis: last 10 min'
+sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=velocity --tail=-1 | grep 'Felis: last 10 min'
 ```
 
 ### 服务器的 CPU 与内存数据 {#server-resource-metrics}

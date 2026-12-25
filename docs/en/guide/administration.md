@@ -24,10 +24,10 @@ The Owner and admins must sign in to the admin console (`https://op.console.<roo
 ## <span id="users"></span>Creating a user {#create-user}
 
 1. Open **Platform → Users** and select **Create User**.
-2. Enter a username and choose the **Role**. The e-mail address is optional.
+2. Enter a username and choose the **Role**. The e-mail address is optional. Usernames are unique regardless of upper and lower case, and case is also ignored at sign-in.
 3. Open **Details** of the user. Under **Linked Minecraft Accounts**, select **Link Account**, choose the **Auth Source** and enter the Minecraft UUID. Skip this step if the user will not sign in with a binding code from the game.
 4. Under **Sign-in link**, select **Create link** and send the link to the user. It is valid for 24 hours and can be used once.
-5. Opening the link signs the user in. On the **Account** page, the user then adds a passkey or TOTP, or verifies an e-mail address, for later sign-ins.
+5. Opening the link signs the user in. An account without a sign-in method lands on the **Account** page, where the user adds a passkey or TOTP, or verifies an e-mail address, for later sign-ins. The session ends after 12 hours without activity; if no sign-in method has been added by then, a new link is required.
 
 In Team operations mode (the default), a regular user must first be the owner of a server or a [collaborator](/en/guide/collaborators) on one. Otherwise no sign-in link can be created and the user cannot sign in to the panel.
 
@@ -48,11 +48,12 @@ Select **Details** in the user list, then choose the action for the case:
 | --- | --- |
 | The user cannot sign in | **Sign-in link → Create link**. Opening the link signs the user in and unlocks sign-in methods that were paused after too many failed attempts. A new link makes the previous one invalid. |
 | The user has lost the device with the passkey | **Danger Zone → Unbind passkeys**. Removes all passkeys. Other sign-in methods are not affected. |
-| A device is lost, or the account may be compromised | **Sessions → Revoke All**. Signs out all devices and revokes all API keys. |
-| Change the username, e-mail address or role | **Edit Profile → Save Changes**. An e-mail address entered by the Owner must be verified by the user before it can be used. |
+| The user has lost the authenticator | If no other sign-in method is available, create a sign-in link; the user signs in with it and [replaces the authenticator](/en/guide/account#totp). If someone else may have the authenticator, also select **Danger Zone → Remove authenticator**, which invalidates its codes immediately. |
+| A device is lost, or the account may be compromised | **Sessions → Revoke All**. Signs out all devices and revokes all API keys and unused sign-in links. It is also available when there is no active session. |
+| Change the username, e-mail address or role | **Edit Profile → Save Changes**. An e-mail address entered by the Owner must be verified by the user before it can be used. Changing the role signs the user out, revokes all API keys and unused sign-in links, and turns off schedules saved by the user that the new role may not manage. Changing it to **User** also removes Minecraft links that were not confirmed in the game. |
 | Switch to another Minecraft account | Remove the old link under **Linked Minecraft Accounts**, then select **Link Account**. |
-| Block the account for a while | **Danger Zone → Disable User**. Signs the user out immediately and blocks sign-in until **Enable** is selected. |
-| Delete the account permanently | **Danger Zone → Delete User**. The account is disabled permanently, and its servers are released after their worlds have been archived. |
+| Block the account for a while | **Danger Zone → Disable User**. Signs the user out immediately and blocks sign-in until **Enable** is selected. All API keys are revoked permanently and must be created again afterwards. Schedules last saved by the user are turned off until an account with permission saves them again. |
+| Delete the account permanently | **Danger Zone → Delete User**. The account is disabled permanently, and its servers are released after their worlds have been archived. A user who owns [protected servers](/en/guide/servers#permissions) cannot be deleted; transfer these servers or turn their protection off first. |
 
 ::: warning Deleting a user cannot be undone
 The username cannot be used again. To keep the servers of the user, [assign them to another user](#assign-server) first (Community hosting only).
@@ -70,7 +71,7 @@ In Community hosting, the Owner can give any server to a user:
 
 The settings of the server stay the same. All previous collaborators are removed, and schedules are paused until the new owner saves them again.
 
-Disabled accounts cannot receive servers. System servers, and servers that are being given up or deleted, cannot be assigned.
+Disabled accounts cannot receive servers. System servers, and servers that are being restored, backed up, migrated, given up or deleted, cannot be assigned.
 
 ## Self-service servers {#self-service}
 
@@ -117,7 +118,7 @@ The number of servers running at the same time on the whole platform is limited 
 
 ## Sign-in for the Owner and admins {#staff-sign-in}
 
-The Owner and admins sign in to the admin console and cannot use binding codes from the game. The username of the Owner is `owner`; the username of an admin is chosen by the Owner when the user is created. For sign-in with a password or TOTP, enter the username or the e-mail address.
+The Owner and admins sign in to the admin console and cannot use binding codes from the game. The username of the Owner is `owner`; the username of an admin is chosen by the Owner when the user is created. For sign-in with a password or TOTP, enter the username or a verified e-mail address.
 
 The following sign-in methods are available. All of them are set up on the **Account** page:
 
@@ -148,6 +149,8 @@ The Minecraft account of the approver must be confirmed in the game. If the **Ac
 
 ## Platform resources on the dashboard {#dashboard-overview}
 
-For admins and the Owner, the **Dashboard** shows **Platform resources**: the total CPU and memory of all running servers over the last hour, the number of running servers, the usage of each node, and the number of refused sign-ins in the last 24 hours.
+For admins and the Owner, the totals and the server list on the **Dashboard** cover all user servers, without the login space and the lobby. For regular users, they cover only the servers they can see.
+
+For admins and the Owner, the **Dashboard** shows **Platform resources**: the total CPU and memory and the disk IO latency over the last hour, the number of running servers, and the number of refused sign-ins in the last 24 hours. In distributed deployments, it also lists the usage of each node. These totals and the number of running servers include the login space and the lobby.
 
 The data is updated every 15 seconds. It is kept in the memory of the panel service and starts again after a restart of the panel. If there are many refused sign-ins, the Owner can select **View audit log** to check where they come from.

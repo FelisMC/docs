@@ -38,9 +38,9 @@ description: 按现象查找安装失败、面板无法访问、玩家无法加�
 | 无法停止 | [服务器无法停止](#server-wont-stop) |
 | 无人在线时仍持续运行 | [服务器无人时不休眠或停止](#idle-stop) |
 | 无人后停止，没有休眠 | [空闲服务器停止而没有休眠](#hibernate-fallback) |
-| 提示「唤醒等待可用内存」 | [唤醒等待可用内存](#wake-waiting-memory) |
+| 提示「唤醒等待可用内存」或「唤醒等待可用 CPU」 | [唤醒等待可用内存或 CPU](#wake-waiting-memory) |
 | 提示「世界正在执行恢复、备份……」 | [世界正被占用](#world-busy) |
-| 提示「服务器因达到磁盘配额而停止」 | [磁盘已满](/guide/server-resources#disk-full) |
+| 提示「服务器因磁盘配额限制而停止」 | [磁盘已满](/guide/server-resources#disk-full) |
 | 登录空间或正式大厅不存在 | [登录空间或正式大厅不存在](#system-servers-missing) |
 
 ### 磁盘、备份与主机 {#index-host}
@@ -101,7 +101,7 @@ sudo felis doctor
 | 服务器的启动与停止（operator） | `sudo felis logs operator` |
 | 数据库 | `sudo felis logs postgres` |
 | 镜像仓库 | `sudo felis logs registry` |
-| 游戏代理 | `sudo k3s kubectl -n felis logs deploy/felis-velocity --tail=200` |
+| 游戏代理 | `sudo felis logs velocity` |
 | 某台游戏服务器 | `sudo k3s kubectl -n minecraft logs <服务器>-0 --tail=200` |
 | 登录空间、大厅 | `sudo k3s kubectl -n minecraft logs login-0 --tail=200`，或 `lobby-0` |
 | 看门狗 | `sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=watchdog` |
@@ -157,6 +157,13 @@ sudo k3s kubectl -n felis logs deploy/felis-operator --tail=500
 | `could not pull the Felis chart` | 主机无法访问 `ghcr.io`，检查网络后重试 |
 | `Helm deployment of … failed` | 查看该行上方的 Helm 错误 |
 | `felis-api did not become Ready in time` | 镜像可能仍在下载。执行 `sudo felis status` 查看，数分钟后重新运行安装命令 |
+| `another run of the Felis installer or uninstaller is in progress on this host` | 主机上已有安装或卸载正在进行，等待其完成 |
+| `the maintenance window … has not opened yet` | 面板中设置的维护窗口尚未开始。等待窗口开始，或按[维护窗口](/operations/upgrade#update-window)中的命令升级 |
+| `the running kernel … lacks the netfilter modules k3s needs` | 出现在使用 dnf 的系统（Rocky、AlmaLinux、CentOS、RHEL）上。执行 `sudo dnf install -y kernel-modules-extra && sudo reboot`，重启后重新运行安装命令，见[系统要求](/guide/requirements#red-hat-family) |
+| `the namespace … already holds what Felis did not create` | 该命名空间中有其他软件的内容，安装器未作更改。在命令的 `sudo` 之后加入 `FELIS_NAMESPACE=<其他名称>`，见[安装选项](/guide/deployment#installer-variables) |
+| `this cluster already has a namespace minecraft …`（或 `felis-build`） | Felis 需要使用该命名空间。将其中的内容迁移到其他命名空间，并删除该命名空间 |
+| `Felis is installed in the namespace …` | Felis 已安装在另一个命名空间中。在命令的 `sudo` 之后加入提示中的 `FELIS_NAMESPACE=…` |
+| `Felis on this cluster was installed without --ha …` | 该集群的 Felis 未以 `--ha` 安装，不能加入新主控。依次执行提示中的两条命令，将该主机移出集群；多台主控的安装方法见[主控高可用](/guide/distributed#controller-ha) |
 
 以下 `WARNING` 表示主机的防火墙须手动设置，见[端口](/guide/requirements#ports)。未放行网段 `10.42.0.0/16` 与 `10.43.0.0/16` 时，平台无法启动。
 
@@ -253,6 +260,8 @@ sudo systemctl restart k3s
 sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
 ```
 
+使用[主控高可用](/guide/distributed#controller-ha)时，将命令中的 `deploy/felis-velocity` 替换为 `daemonset/felis-velocity`。
+
 **改用新地址**：
 
 1. 在主控主机上重新运行安装命令，见[升级步骤](/operations/upgrade#update)。该操作可能同时升级 Felis。
@@ -311,7 +320,7 @@ sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
 sudo k3s kubectl -n felis logs deploy/felis-api | grep 'sign-in rate limit keys on'
 ```
 
-每个地址每分钟可以发起 20 次登录请求，每次登录需要三至四次。遭受大量登录请求时，可在 Cloudflare 中为 `/api/v1/auth/` 添加速率限制规则。
+每个地址每分钟可以发起 20 次登录请求，每次登录需要两至三次。使用同一公网地址的用户还共用一份登录验证码的发信额度，该额度随「每小时发信上限」提高。遭受大量登录请求时，可在 Cloudflare 中为 `/api/v1/auth/` 添加速率限制规则。
 
 ### 邮箱验证码被锁定 {#email-code-locked}
 
@@ -408,7 +417,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
 
    ```bash
    sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=velocity -o wide
-   sudo k3s kubectl -n felis logs deploy/felis-velocity --tail=200
+   sudo felis logs velocity --tail=200
    ```
 
    | 现象 | 处理方法 |
@@ -416,28 +425,31 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
    | Pod 为 `Pending`，提示端口冲突 | 其他程序占用 25565 端口，停止该程序 |
    | 日志出现 `OutOfMemoryError` | 在「平台设置 → 访问与安全 → 游戏代理」中增加内存。代理会重启并断开全部玩家 |
    | 日志出现 `server list refresh failed` | 代理无法连接面板，见[内部接口错误](#internal-api-errors) |
-   | 日志没有错误，但玩家仍无法连接 | 执行 `sudo k3s kubectl -n felis rollout restart deploy/felis-velocity` |
+   | 日志没有错误，但玩家仍无法连接 | 执行 `sudo k3s kubectl -n felis rollout restart deploy/felis-velocity`；使用[主控高可用](/guide/distributed#controller-ha)时，目标为 `daemonset/felis-velocity` |
 
 4. **确认登录空间与大厅**：打开「管理 → 登录与大厅」，两者应为「运行中」。没有创建时，见[登录空间或正式大厅不存在](#system-servers-missing)。
 5. **确认进入策略**：在「平台设置 → 玩家进入」中检查，见[玩家进入策略的选项](/guide/player-entry#entry-policy)。更改后 15 秒内生效。
 
 ### 玩家加入时无法启动服务器 {#wake-refused}
 
+提示「不久前刚启动过」表示服务器处于启动冷却中，玩家继续排队，冷却结束后服务器自动启动，无需处理。出现以下提示时，排队结束：
+
 | 游戏中的提示 | 处理方法 |
 | --- | --- |
 | 你无权启动「X」。 | 在服务器的「设置」中调整[自动启动](/guide/server-power#autostart)，或将玩家加入唤醒名单 |
 | 「X」正在维护（回档、备份或改文件），请稍后再试。 | 等待操作完成，见[世界正被占用](#world-busy) |
 | 集群当前已满——「X」暂时无法启动。 | 停止其他服务器，或在「平台设置 → 玩家进入 → 启动与唤醒策略」中提高「同时运行的服务器上限」 |
-| 「X」启动失败，自动重试也已用完。 | 服务器启动失败或反复崩溃，见[服务器启动失败](#server-failed)与[服务器因崩溃停止](#server-crash-stopped) |
+| 「X」所在的执行节点已离线，暂时无法启动。 | 恢复该节点，或在其他节点上恢复服务器，见[故障切换](/guide/distributed#failover) |
+| 「X」启动失败或崩溃后已停止，不再自动启动。 | 查看日志并排除原因后，在面板中重新启动，见[服务器启动失败](#server-failed)与[服务器因崩溃停止](#server-crash-stopped) |
 | 「X」闲置太久，世界正在归档回收，现在不能启动。 | 等待归档完成后恢复世界，见[已删除服务器的归档](/operations/backup#archives) |
 | 「X」已被放弃或正在删除，不能启动。 | 在面板中选择「撤销」 |
-| 现在无法启动「X」。请稍后再试。 | 检查服务器是否达到[磁盘配额](/guide/server-resources#disk-full)，再执行 `sudo k3s kubectl -n felis logs deploy/felis-velocity` 查看原因 |
+| 现在无法启动「X」。请稍后再试。 | 检查服务器是否达到[磁盘配额](/guide/server-resources#disk-full)，再执行 `sudo felis logs velocity` 查看原因 |
 
 ### <span id="account-linking"></span>关联或认领失败 {#account-link-errors}
 
 | 面板提示 | 处理方法 |
 | --- | --- |
-| 绑定码无效或已过期，请重新获取。 | 在游戏中重新执行 `/link`，10 分钟内在「账户」页面输入新的绑定码 |
+| 验证码无效或已过期，请重新获取。 | 在游戏中重新执行 `/link`，10 分钟内在「账户」页面输入新的绑定码 |
 | 该 Minecraft 账号已关联至其他用户。 | 使用已关联的账户登录，或由所有者在「用户管理」中检查，见[处理用户账户](/guide/administration#user-details) |
 | 请先关联 Minecraft 账号 | 先[关联账号](/guide/account#account-linking)，再认领服务器 |
 | 超出配额上限（服务器数量、CPU、内存或存储）。 | 由所有者提高[配额](/guide/administration#quotas) |
@@ -464,6 +476,8 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
    sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
    sudo k3s kubectl -n minecraft delete pod login-0
    ```
+
+   使用[主控高可用](/guide/distributed#controller-ha)时，将命令中的 `deploy/felis-velocity` 替换为 `daemonset/felis-velocity`。
 
 | 日志 | 含义 |
 | --- | --- |
@@ -492,7 +506,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep '<请求编号>'
    | 内容 | 处理方法 |
    | --- | --- |
    | `Insufficient memory`、可调度内存不足 | 降低服务器的内存，或停止其他服务器 |
-   | `Insufficient cpu` | 降低服务器的 CPU 限制，或停止其他服务器 |
+   | `Insufficient cpu` | 停止其他服务器，或增加主机的 CPU |
    | 服务端软件未能安装完成 | [服务端安装失败](#software-install) |
    | `ImagePullBackOff`、`ErrImagePull` | 使用服务端软件时见 [Java 运行时不可用](#runtime-unavailable)，使用自定义镜像时见[镜像仓库错误](#registry-errors) |
    | 日志中的插件、模组或配置错误 | 见[反复崩溃](/guide/server-problems#crash) |
@@ -624,22 +638,22 @@ sudo k3s kubectl -n minecraft logs <服务器>-0 -c install-server
    | `HibernateSkipped` | 世界无法保存。确认服务器已启用 RCON，见[服务器无人时不休眠或停止](#idle-stop) |
    | `incomplete` | 交换空间不足以容纳全部内存。增加交换空间 |
 
-### 唤醒等待可用内存 {#wake-waiting-memory}
+### 唤醒等待可用内存或 CPU {#wake-waiting-memory}
 
-服务器休眠期间，空出的内存分配给了其他服务器。停止其他服务器后，唤醒自动继续，无需重新操作。不需要保留运行状态时，也可以停止该服务器再重新启动，世界已经保存。
+服务器休眠期间，空出的内存与 CPU 分配给了其他服务器。停止其他服务器后，唤醒自动继续，无需重新操作。等待可用内存且不需要保留运行状态时，也可以停止该服务器再重新启动，平台按当前设置重新申请资源。世界已经保存。
 
 ### 世界正被占用 {#world-busy}
 
 备份、恢复、文件修改或下载期间，服务器不能启动，也不能执行其他世界操作。提示「请先完全停止服务器，再执行此操作。」时，服务器仍在关闭。
 
-1. 在服务器「备份」标签页的「最近操作」与「文件」标签页中查看进行中的操作，等待其完成。正在下载的文件须等待浏览器完成传输，或取消下载。
+1. 在服务器「备份」标签页的「最近操作」与「文件」标签页中查看进行中的操作，等待其完成。正在下载的文件须等待浏览器完成传输，或在「最近操作」中选择「终止下载」。节点迁移失败时，由管理员[重试或放弃迁移](/guide/distributed#migrate-server)，后续步骤不适用。
 2. 长时间没有完成时，在主机上查看任务：
 
    ```bash
    sudo k3s kubectl -n minecraft get jobs -l felis.lolicon.best/server=<服务器>
    ```
 
-3. 确认任务已卡住后，将其删除。任务正在写入的内容会丢失：
+3. 确认任务已卡住后，将其删除。任务正在写入的内容会丢失；删除恢复任务后，须重新[恢复一个备份](/operations/backup#restore-worlds)，服务器才能启动：
 
    ```bash
    sudo k3s kubectl -n minecraft delete job <任务名称>
@@ -748,6 +762,10 @@ sudo k3s certificate check --output table
 | 提示或错误码 | 处理方法 |
 | --- | --- |
 | `not enough free disk for the archive` | [释放磁盘空间](/operations/storage#free-space)。运行中的服务器需要更多空间，也可以停止后再备份，见[占用空间](/operations/backup#backup-contents) |
+| `not enough free disk to restore` | 恢复未开始，世界没有改动。[释放磁盘空间](/operations/storage#free-space)后重试 |
+| 复制世界超过 5 分钟，备份未完成。 | 停止服务器后再备份 |
+| 复制世界期间服务器停止或重启，备份未完成。 | 重新创建备份 |
+| `the last restore into … did not finish` | 上一次恢复没有完成，世界可能新旧混杂，因此不能备份。重新恢复一个备份；确认保留当前世界时，在「文件」中删除 `.felis-restore-incomplete` |
 | `backup_store_full` | 备份总量达到上限。删除不需要的备份，或提高[备份存储上限](/guide/platform-settings#retention) |
 | `backup_cooldown` | 距上次手动备份的时间过短，等待后重试 |
 | `live_backup_console` | 无法与运行中的游戏通信。稍后重试，或停止服务器后备份 |
@@ -773,7 +791,7 @@ sudo k3s kubectl -n minecraft logs job/<任务名称>
 | `backup_corrupt` | 该备份已损坏，选择其他备份 |
 | `no such export` | 面板在下载期间重启。重新下载 |
 
-中断的导出仍占用世界时，在主机上释放：
+中断的文件下载仍占用世界时，在「备份」标签页的「最近操作」中选择「终止下载」；面板无法使用时，在主机上释放：
 
 ```bash
 sudo k3s kubectl -n minecraft delete job -l app.kubernetes.io/managed-by=felis-export,felis.lolicon.best/server=<服务器>
@@ -797,12 +815,13 @@ sudo k3s kubectl -n minecraft logs job/<任务名称>
 | `verify_failed`、`expire_failed` | 无法读取或删除的备份，下次运行时重试。检查磁盘是否正常 |
 | `store_full` | 备份存储已满，世界暂时保留。释放空间或提高上限 |
 | `awaiting_stop` | 等待停止的服务器。持续数天时，检查该服务器是否反复启动 |
+| `awaiting_node` | 世界位于失联节点上的服务器。世界保留至节点恢复，或所有者在服务器页面确认世界已丢失。该计数不会使任务失败 |
 
 正在使用的世界被判定为闲置时，检查玩家加入记录是否正常上报，见[内部接口错误](#internal-api-errors)。
 
 ### 数据库备份过期 {#database-backup-overdue}
 
-「控制面数据库备份」显示「已过期」或「从未备份」，表示每日备份超过 26 小时没有成功。升级提示 `pre-upgrade hooks failed` 时，原因相同。
+「控制面数据库备份」以红色显示「已过期」或「从未备份」，表示每日备份超过 26 小时没有成功。灰色的「从未备份」表示平台安装未满 26 小时，首次每日备份尚未执行，无需处理。升级提示 `pre-upgrade hooks failed` 时，原因相同。
 
 1. 查看原因：
 
@@ -884,6 +903,7 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 | --- | --- |
 | `endpoint unreachable or credentials rejected` | 服务地址或访问密钥有误。选择「更换存储桶」更正，再选择「保存并检查」 |
 | `bucket … does not exist` | 在存储服务中创建该存储桶 |
+| `the credentials cannot write to the bucket`、`the credentials cannot delete … from the bucket` | 访问密钥缺少权限。在存储服务中授予读取、写入与删除权限 |
 | 存储桶中的对象使用的加密密钥与本机不同 | 见[加密密钥](/operations/offsite#offsite-key) |
 | 本机处于待命状态 | 本机由该存储桶重建。确定替代原主机时，选择「接管存储桶」 |
 | 已接管此存储桶 | 另一台主机正在写入该存储桶。对方为演练主机时，在本机选择「接管存储桶」 |
@@ -906,7 +926,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=offsite --tail=100
    | 提示或错误码 | 处理方法 |
    | --- | --- |
    | `smtp_unreachable`、`smtp_tls`、`smtp_auth`、`smtp_auth_unencrypted`、`smtp_sender_refused`、`smtp_recipient_refused`、`smtp_failed` | 见[邮件中继的错误码](/operations/monitoring#mail-relay) |
-   | `mail_rate_limited` | 每小时发信数量达到上限（默认 120）。稍后重试，或提高「每小时发信上限」 |
+   | `mail_rate_limited` | 每小时发信数量达到上限（默认 120），或同一来源网络请求的登录验证码达到其份额。稍后重试，或提高「每小时发信上限」 |
    | `mail_undeliverable` | 邮件服务器拒绝了邮件，在日志中查看原因 |
    | `mail_settings_changed` | 设置已被其他人修改，刷新页面后重新填写 |
 
@@ -931,15 +951,20 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep -i smtp
 | `volume_full` | 达到服务器的磁盘配额。删除文件或增加存储，见[磁盘已满](/guide/server-resources#disk-full) |
 | `upload_staging_full` | 主机的剩余空间不足 10%，见[释放磁盘空间](/operations/storage#free-space) |
 | `too_large` | 文件超过 5 MiB，不能在线编辑。下载修改后重新上传 |
-| `bad_path` | 该文件由平台管理，不能移动、改名或读取，例如 `config/paper-global.yml` |
+| `path_protected` | `server.properties`、`config` 与 `config/paper-global.yml` 由平台管理，不能移动或重命名 |
+| `bad_path` | 路径不合法，或该文件不能读取，例如 `config/paper-global.yml` |
 | `archive_unsafe`、`archive_symlink` | 压缩包包含链接或指向目录之外的文件。在本机解压并重新打包 |
 | `archive_invalid` | 压缩包损坏，重新打包 |
+| `archive_encrypted` | 压缩包设有密码。重新打包为无密码的压缩包后上传 |
 | `type_conflict` | 文件与目录同名，先删除或改名其中之一 |
 | `bad_url`、`download_failed` | 地址不是公开的 HTTP(S) 地址，或下载失败。检查地址 |
+| `proxy_dns` | 主机的 DNS 将域名解析为代理软件的虚拟地址（`198.18.0.0/15`）。关闭代理软件的 fake-IP 模式，或为主机设置常规 DNS |
+| `too_many_file_ops` | 正在进行的文件操作过多，等待其中一个完成后重试 |
 | `too_many_uploads` | 同时进行的大文件上传超过 4 个，等待其中一个完成 |
 | `upload_not_found` | 上传已取消，或中断超过 6 小时。重新上传 |
 | `export_busy` | 同时进行的下载过多。每个用户同时最多 4 个，全平台最多 8 个，每个用户每小时最多 120 个 |
 | `files_timeout` | 操作可能仍在进行。约两分钟后选择「刷新」确认结果 |
+| `files_interrupted` | 操作中途终止，可能只完成了一部分。选择「刷新」检查结果后重试 |
 | `files_no_room` | 主机的内存或 CPU 不足，稍后重试，或停止其他服务器 |
 | `rollback_incomplete` | 解压或复制中断，原有内容保留在提示的目录中。检查该目录后再重试 |
 
@@ -956,15 +981,15 @@ sudo k3s kubectl -n minecraft logs job/<任务名称>
 
 | 结果 | 详情 | 处理方法 |
 | --- | --- | --- |
-| 已跳过 | `the server was not running`、`already stopped`、`already running`、`has no world yet` | 执行时服务器不处于所需的状态，无需处理 |
-| 已跳过 | `has a new owner since this schedule was saved`、`lost access to the server` | 保存该任务的账户已无权管理服务器，任务自动停用。由现任所有者检查后重新保存 |
-| 错过 | `felis-api was not running at the scheduled time` | 执行时面板没有运行。下次照常执行，一次性任务须重新设置 |
-| 失败 | `felis-api stopped in the middle of this run` | 执行期间面板重启，检查服务器的状态 |
-| 失败 | `did not stop within 15 minutes` | [服务器无法停止](#server-wont-stop) |
-| 失败 | `another operation kept the world busy` | [世界正被占用](#world-busy) |
-| 失败 | `the backup failed`、`the backup did not finish`、`the backup store is full` | [世界备份失败](#backup-failures) |
-| 失败 | `could not start the server`、`did not become ready`、`failed to start` | [服务器启动失败](#server-failed) |
-| 失败 | `console could not be reached`、`the command failed` | 服务器没有启用 RCON，或命令有误 |
+| 已跳过 | 「服务器未在运行。」「服务器已经是关闭状态。」「服务器已经在运行。」「服务器尚未创建世界存档。」 | 执行时服务器不处于所需的状态，无需处理 |
+| 已跳过 | 「服务器所有者已变更，任务已自动停用。……」「最后保存此任务的账户已无权管理该服务器，任务已自动停用。……」 | 由现任所有者或有权限的账户检查后重新保存 |
+| 错过 | 「计划时间点平台服务未在运行。」 | 下次照常执行，一次性任务须重新设置 |
+| 失败 | 「平台服务在执行过程中停止。」 | 执行期间面板重启，检查服务器的状态 |
+| 失败 | 「服务器在 15 分钟内未能停止。」 | [服务器无法停止](#server-wont-stop) |
+| 失败 | 「世界被其他操作占用超过 15 分钟。」「服务器或其所在节点在 2 小时内持续被占用或未就绪，该步骤未执行。」 | [世界正被占用](#world-busy)；所在节点离线时，见[故障切换](/guide/distributed#failover) |
+| 失败 | 「备份失败：……」「备份在 45 分钟内未能完成。」「备份存储已满，请联系管理员清理空间。」 | [世界备份失败](#backup-failures) |
+| 失败 | 「无法启动服务器：……」「服务器未能在等待时限内就绪。」「服务器启动失败。」 | [服务器启动失败](#server-failed) |
+| 失败 | 「无法连接服务器控制台。」或 `the command failed: …` | 服务器没有启用 RCON，或命令有误 |
 
 执行时间与预期不符时，检查任务的时区，见[计划任务](/guide/schedules)。
 

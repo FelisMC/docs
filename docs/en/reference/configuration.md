@@ -30,18 +30,19 @@ The flags and environment variables of the install command are listed under [Ins
 | `access.publicAddress` | Empty | The public IPv4 address used in panel links when no domain is set. The installer option `--public-ip` sets it. With `none`, the node address is used. |
 | `access.detectedAddress` | Empty | The public address that the installer reads from the cloud provider, used when `access.publicAddress` is empty; see [Public address](/en/guide/requirements#public-address). Every run of the installer updates it, so it is not set by hand. With highly available controllers, the installer leaves it unchanged. |
 | `storageClassName` | Empty | The StorageClass of the persistent volumes; empty uses the cluster default (`local-path` on k3s). |
-| `postgres.storageSize` | `10Gi` | The size the database volume requests. |
+| `postgres.storageSize` | `10Gi` | The size the database volume requests. The volume sizes in this table take effect at the first installation; see [Volume sizes](/en/operations/storage#volume-sizes). |
 | `postgres.upgradeFrom` | A PostgreSQL 17 image | An image of each older major version, keyed by major version. Before the database moves to a new major version, the matching image dumps the data; see [PostgreSQL major versions](/en/operations/upgrade#postgresql-major). |
 | `registry.storageSize` | `20Gi` | The size the image registry volume requests. |
 | `uploads.enabled`, `uploads.storageSize` | `true`, `5Gi` | Whether to create the upload volume, and the size it requests. |
 | `backups.enabled`, `backups.storageSize` | `true`, `20Gi` | Whether to create the backup volumes. The database backup volume and the world archive volume each request this size. |
-| `artifacts.enabled`, `artifacts.storageGi` | `true`, `10` | Whether to deploy the server software download cache `felis-artifacts`, and the size its volume requests (GiB). Once the cache fills 90% of that size, it evicts the least recently used files; when the cache is unavailable, servers download from upstream directly. |
+| `artifacts.enabled`, `artifacts.storageGi` | `true`, `10` | Whether to deploy the server software download cache `felis-artifacts`, and the size its volume requests (GiB). When the cache is unavailable, servers download from upstream directly. |
+| `artifacts.cacheGi` | Empty | The space the download cache may use (GiB). Empty means the same as `artifacts.storageGi`; it can be changed at any time. Once the cache fills 90% of it, the least recently used files are evicted. |
 | `velocity.enabled` | `true` | Whether to deploy the game proxy, the login space and the lobby. |
 | `velocity.gamePort` | `25565` | The port the game proxy listens on at the node. |
 | `velocity.image`, `velocity.loginImage`, `velocity.lobbyImage` | Empty | The images of the game proxy, the login space and the lobby. When empty, the official images matching the Felis version are used. When felis-api starts, it moves the login space and the lobby to the images set here while they still run a Felis image; one switched to another image in the panel keeps that image. |
 | `velocity.xmx` | `512M` | The game proxy's heap ceiling. Once a ceiling is set in the panel, the panel's value applies; see [Game proxy memory](/en/guide/requirements#proxy-heap). |
 | `velocity.lobbyEula` | `false` | Accepts the Minecraft EULA and starts the lobby at install time, the same as the install command's `--accept-eula`. |
-| `cronjobs.<task>.enabled`, `cronjobs.<task>.schedule` | See [Scheduled tasks](/en/operations/#scheduled-tasks) | The switch and cron expression of the scheduled tasks `dbBackup`, `watchdog`, `updateCheck`, `buildTools`, `reaper` and `offsite`. Once the daily database backup time is set in the panel, `cronjobs.dbBackup.schedule` no longer applies; see [Time and number of backups](/en/operations/backup#daily-schedule). |
+| `cronjobs.<task>.enabled`, `cronjobs.<task>.schedule` | See [Scheduled tasks](/en/operations/#scheduled-tasks) | The switch and cron expression of the scheduled tasks `dbBackup`, `watchdog`, `updateCheck`, `buildTools`, `reaper` and `offsite`. `dbBackup` also needs `backups.enabled`. Once the daily database backup time is set in the panel, `cronjobs.dbBackup.schedule` no longer applies; see [Time and number of backups](/en/operations/backup#daily-schedule). |
 | `networkPolicies.serverEgressAllowCIDRs` | Empty | Additional ranges game servers may reach; see [Network isolation](/en/reference/architecture#network-isolation). |
 | `networkPolicies.velocityCIDRs` | Empty | Additional ranges that may reach game server port 25565, such as a proxy outside the cluster. |
 | `networkPolicies.packageSourceCIDRs` | Empty | External package source ranges build Pods may reach. When empty, build Pods cannot reach the internet. |
@@ -156,13 +157,13 @@ The panel's **Platform → Authentication sources** page imports this list on fi
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `local_path` | `/backups` | Mount path of the world archive volume in backup jobs, written by the chart. |
+| `local_path` | `/backups` | Mount path of the world archive volume in backup jobs, written by the chart. The default also applies when the key is absent or empty. |
 | `retention` | `90d` | How long the archive of a removed world (reclaimed for idleness, released or deleted) is kept. |
 | `warn_before` | `["3d", "1d"]` | How long before an idle world is reclaimed its owner is warned by mail. Worlds are reclaimed after 15 days idle. |
 | `max_local_bytes` | No cap | Soft cap of the backup store, for example `"50Gi"`. At the cap, owners' backups and scheduled restore points pause, and the reaper removes the oldest owner backups early. |
 | `manual_retention` | `30d` | How long an owner's backup is kept. |
 | `manual_keep` | `5` | Owner backups kept per server; the oldest go first. |
-| `manual_cooldown` | `10m` | Shortest interval between two owner backups of one server. Administrators are not held to it. |
+| `manual_cooldown` | `10m` | Shortest interval between two owner backups of one server. Failed backups do not count, and administrators are exempt. |
 | `scheduled_every` | `1d` | Interval of the restore points taken of worlds played since their last one. `"0s"` turns them off. |
 | `scheduled_keep` | `7` | Restore points kept per server. |
 | `scheduled_retention` | `90d` | How long each restore point is kept. |
@@ -224,7 +225,7 @@ The chart writes the following keys at first install, or the matching panel oper
 | `[server]` | `root_domain` | The root domain. Change it in the panel; see [Setting or changing the root domain](/en/operations/access#change-domain). |
 | `[database]` | `url` | The connection address, including the database password. The copy in the `minecraft` namespace signs in as the `felis_jobs` role. |
 | `[k8s]` | `namespace` | `minecraft`, the namespace of the game servers. |
-| `[velocity]` | `game_port` | The Helm value `velocity.gamePort`. |
+| `[velocity]` | `game_port` | The port the game proxy listens on. In a Helm deployment the Helm value `velocity.gamePort` takes precedence. |
 | `[velocity]` | `lobby_enabled` | `true` when the EULA was accepted at install time, otherwise `false`: the lobby is then created stopped and can be enabled in the panel. |
 | `[velocity]` | `login_image`, `lobby_image` | The file the chart generates does not contain them; the Helm values `velocity.loginImage` and `velocity.lobbyImage` decide the images of the login space and the lobby. |
 | `[velocity]` | `game_version` | Optional. The Minecraft Java Edition version the login space and lobby images were built for, from which the panel shows the client version players need. When unset, the version of the current Felis release's login space and lobby images is used. |

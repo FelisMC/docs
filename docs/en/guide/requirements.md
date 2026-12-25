@@ -244,13 +244,15 @@ sudo dnf install -y kernel-modules-extra
 sudo reboot
 ```
 
+If the running kernel lacks these modules, the installer stops before it changes the host and prints these commands. This also applies to worker nodes.
+
 ### Raspberry Pi {#raspberry-pi}
 
 On Ubuntu or Raspberry Pi OS (based on Debian 12 or later), edit `/boot/firmware/cmdline.txt`, add `cgroup_memory=1 cgroup_enable=memory` to the end of its only line, and restart.
 
 ## Game proxy memory {#proxy-heap}
 
-The heap of the game proxy (Velocity) is limited to 512M by default. Raise the limit for a large number of players, or if `OutOfMemoryError` appears in the proxy log (`sudo k3s kubectl -n felis logs deploy/felis-velocity`):
+The heap of the game proxy (Velocity) is limited to 512M by default. Raise the limit for a large number of players, or if `OutOfMemoryError` appears in the proxy log (`sudo felis logs velocity`):
 
 1. Open **Platform settings → Access and security** and find **Game proxy**.
 2. Enter the **Heap ceiling** as `<n>M` or `<n>G`, from 256M to 4G, and select **Apply**.

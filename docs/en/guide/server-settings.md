@@ -27,7 +27,7 @@ After changing a setting, select **Save Config** at the bottom of the page. **Di
 | Advanced startup settings | See [JVM and startup options](#startup-settings) | At the next start |
 | Access control and protection | See [Collaborators](/en/guide/collaborators) and [Permissions](/en/guide/servers#permissions) | Immediately |
 
-Saving alone does not restart a running server. If a setting that requires a restart is saved while the server is starting, the server starts again immediately with the new settings.
+Saving alone does not restart a running server. If a setting that requires a restart is saved while the server is starting, the server starts again immediately with the new settings. If the same tags, extra ports or advanced startup settings have meanwhile been changed on another page or by another account, saving is refused; refresh the page and try again.
 
 Increases of memory, CPU or storage cannot exceed the [quota](/en/guide/server-resources#quotas) of the server owner.
 
@@ -58,11 +58,11 @@ Server events can be sent to the server owner by e-mail. This requires that the 
 
 | Notification | Default | Events |
 | --- | --- | --- |
-| Problems | On | Crashes and the results of automatic restarts, failed starts, host restarts, and disk usage reaching 90% and 100% of the quota |
+| Problems | On | Crashes and the results of automatic restarts, failed starts, host restarts, disk usage reaching 90% and 100% of the quota, and starts blocked because the usage cannot be measured |
 | Server started | Off | The server has started |
 | Server stopped | Off | The server has stopped, including when it was idle |
 
-Collaborators do not receive notifications. For a server without an owner, they are sent to the platform Owner. Several crashes within 3 minutes are combined into one e-mail. Felis does not support notifications through webhooks, Discord, QQ or Telegram.
+Collaborators do not receive notifications. For a server without an owner, they are sent to the platform Owner. Several crashes within 3 minutes are combined into one e-mail. If an e-mail cannot be sent, the platform retries for up to one hour after the event. Felis does not support notifications through webhooks, Discord, QQ or Telegram.
 
 ## JVM and startup options {#startup-settings}
 
@@ -86,9 +86,15 @@ The forwarding mode determines how the game proxy passes the identity of a playe
 | Mode | Use |
 | --- | --- |
 | Modern forwarding (default) | Servers with version 1.13 or later |
-| Legacy forwarding (BungeeCord) | Servers older than 1.13 that are reached through ViaVersion |
+| Legacy forwarding (BungeeCord) | Spigot and Paper servers older than 1.13 |
 
-On the **Settings** tab, select **Change forwarding**, turn **Use legacy forwarding** on or off, and select **Save**. New connections use the change after about 15 seconds.
+To turn on legacy forwarding:
+
+1. On the **Files** tab, open `spigot.yml`, set `bungeecord` to `true` and save the file. The file is created when the server starts for the first time.
+2. On the **Settings** tab, select **Change forwarding**, turn on **Use legacy forwarding** and select **Save**. New connections use the change after about 15 seconds.
+3. Restart the server.
+
+To return to modern forwarding, set `bungeecord` back to `false`, turn off **Use legacy forwarding** and restart the server.
 
 ::: warning
 A server with legacy forwarding trusts any identity that reaches its port. Do not expose the game port of such a server through an extra port or in any other way.

@@ -33,7 +33,7 @@ Felis-nano 不包含服务器管理、大厅与登录空间、备份、镜像构
 ## 环境要求 {#requirements}
 
 - 安装了 Docker Engine 与 Compose v2 的 Linux 主机，x86_64 或 aarch64。Felis-nano 不设内存下限。
-- Velocity 代理开启 `online-mode`。
+- Velocity 代理开启 `online-mode`。Velocity 4 需要 Java 25。
 - 代理所在主机可以访问 Felis-nano 的内部端口。
 - 覆盖面板域名 `console.<根域名>` 与 `op.console.<根域名>` 的 TLS 证书。没有受信任的证书时，可先使用自签名证书，见[所有者初始化](#owner)。
 
@@ -223,13 +223,30 @@ sudo docker compose exec -u 0 felis-nano felis nano setup
    `migrate` 在新版本启动前执行数据库迁移。
 3. 将代理上的 `felis-velocity.jar` 替换为相同版本的插件，然后重启代理。
 
-从备份恢复数据库：
+### 从备份恢复 {#restore}
 
-```bash
-sudo docker compose stop felis-nano
-sudo docker compose exec -T postgres pg_restore -U felis -d felis --clean --if-exists < ~/felis-nano-<日期>.dump
-sudo docker compose start felis-nano
-```
+恢复会用备份替换整个数据库，备份之后的改动全部丢失。
+
+1. 确认备份文件完整。文件损坏时该命令报错，此时不要继续：
+
+   ```bash
+   sudo docker compose exec -T postgres pg_restore --list < ~/felis-nano-<日期>.dump > /dev/null
+   ```
+
+2. 停止 Felis-nano，重建空数据库，然后写入备份：
+
+   ```bash
+   sudo docker compose stop felis-nano
+   sudo docker compose exec -T postgres dropdb -U felis --force felis
+   sudo docker compose exec -T postgres createdb -U felis felis
+   sudo docker compose exec -T postgres pg_restore -U felis -d felis --exit-on-error < ~/felis-nano-<日期>.dump
+   ```
+
+3. 重新启动。`migrate` 将备份中的数据库升级到当前版本：
+
+   ```bash
+   sudo docker compose up -d
+   ```
 
 ## 卸载 {#uninstall}
 

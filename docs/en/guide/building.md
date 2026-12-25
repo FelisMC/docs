@@ -76,7 +76,7 @@ See [Local development](/en/reference/contributing#development) for the panel's 
 | Control plane | `Dockerfile` | The panel and the `felis` binary on a distroless base; the binary is at `/usr/local/bin/felis` |
 | Login space | `deploy/limbo/Dockerfile` | LOOHP/Limbo with the Felis login plugin; see [Login space image](/en/reference/limbo#build) |
 | Lobby | `deploy/lobby/Dockerfile` | Paper with the Felis lobby plugin and LuckPerms; see [Lobby image](/en/reference/lobby#build) |
-| General-purpose Paper | `deploy/paper/Dockerfile` | A Paper server without Felis plugins, offered as a platform-recommended image for user servers |
+| General-purpose Paper | `deploy/paper/Dockerfile` | A Paper server without Felis plugins, meant as an example of a custom image; it is not published with the platform |
 
 Build the control-plane image:
 
@@ -149,7 +149,7 @@ promtool check rules charts/felis/files/felis-alerts.yaml
 **Panel**: run in `panel/`.
 
 ```bash
-npm test                # unit tests for reading and writing configuration files (Vitest)
+npm test                # unit tests (Vitest)
 npm run typecheck       # TypeScript type check
 npm run lint            # ESLint, no warnings allowed
 ```

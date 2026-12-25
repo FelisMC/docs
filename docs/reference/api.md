@@ -43,7 +43,7 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 | `build` | `felis-build-token`，副本位于 `felis-build` 命名空间 | 镜像构建任务 | 读取投稿的构建上下文 |
 | `ops` | `felis-ops-token` | felis-api 执行的「立即备份世界」任务 | 世界备份、恢复世界 |
 
-缺少令牌或令牌无效时返回 `401`；令牌有效但调用方不在该操作的列表中时返回 `403 wrong_caller`。审计日志以 `internal:<caller>` 记录内部调用的来源。令牌由 chart 在首次安装时生成，升级时沿用；集群安装目前没有替换令牌的命令。
+缺少令牌或令牌无效时返回 `401`；令牌有效但调用方不在该操作的列表中时返回 `403 wrong_caller`。审计日志以 `internal:<caller>` 记录内部调用的来源。令牌由 chart 在首次安装时生成，升级时沿用；替换方法见[轮换凭据](/reference/configuration#rotate-credentials)。
 
 ### 会话 {#sessions}
 
@@ -61,7 +61,7 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 
 会话有效期为 12 小时，使用期间自动续期：带会话的请求最多每分钟一次把到期时间延长至此后 12 小时。连续 12 小时未使用的会话失效，需要重新登录。
 
-安装位于 Cloudflare Access 之后时，felis-api 是否校验管理控制台请求的 Access 令牌见 [使用 Cloudflare Tunnel](/operations/access#cloudflare)。登录相关接口按来源地址和登录标识分别限流，同一标识无论对应账户是否存在都计入同一额度，超出限制时返回 `429 rate_limited` 并附带 `Retry-After` 响应头。每个来源网络发送登录验证码另有每小时份额，用尽后返回 `429 mail_rate_limited`。
+安装位于 Cloudflare Access 之后时，felis-api 是否校验管理控制台请求的 Access 令牌见 [使用 Cloudflare Tunnel](/operations/access#cloudflare)。提交登录凭据或发起登录的接口按来源地址和登录标识分别限流，每个来源地址每分钟最多 20 次请求；同一标识无论对应账户是否存在都计入同一额度，超出限制时返回 `429 rate_limited` 并附带 `Retry-After` 响应头。查询可用登录方式的 `POST /api/v1/auth/options` 不计入该限制。每个来源网络发送登录验证码另有每小时份额，用尽后返回 `429 mail_rate_limited`。
 
 ### API 密钥 {#api-keys}
 
@@ -126,7 +126,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 | 分组 | 路径 | 等级 | 说明 |
 | --- | --- | --- | --- |
-| 健康与指标 | `/healthz`、`/readyz`、`/metrics` | `public` | 存活与就绪探测；Prometheus 指标。`/healthz` 同时属于外部接口 |
+| 健康与指标 | `/healthz`、`/readyz`、`/metrics` | `public` | 存活与就绪探测；Prometheus 指标。Kubernetes API 不可用时 `/readyz` 返回 `503 not_ready`；数据库不可用时仍返回就绪，响应中的 `db` 为 `unavailable`。`/healthz` 同时属于外部接口 |
 | 会话验证 | `/session/minecraft/hasJoined` | `public` | 游戏代理的多来源会话验证：按优先级依次询问已配置的认证源，Mojang 优先 |
 | 服务器生命周期 | `/api/v1/servers`、`/api/v1/internal/servers/{name}/…` | `service` | 服务器列表、唤醒、状态、认领、就绪回调、进服事件、大厅菜单数据 |
 | 玩家 | `/api/v1/internal/player/…` | `service` | 菜单访问判断、全局黑名单 |
@@ -135,7 +135,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 玩家进入策略 | `/api/v1/internal/settings/entry-policy` | `service` | 游戏代理和登录空间读取当前策略 |
 | 控制台地址 | `/api/v1/internal/console-urls` | `service` | 游戏代理读取玩家控制台与管理控制台的地址，地址包含当前访问方式所需的端口 |
 | 构建上下文 | `/api/v1/internal/submissions/{id}/context` | `service` | 构建任务读取投稿内容 |
-| 主机命令 | `/api/v1/internal/servers/{name}/backup`、`…/restore` | `service` | 停服世界备份；整机重建时恢复世界 |
+| 主机命令 | `/api/v1/internal/servers/{name}/backup`、`…/restore` | `service` | 备份运行中、休眠或已停止的服务器的世界；整机重建时恢复世界 |
 | 任务传输 | `/api/v1/internal/file-uploads/{id}`、`/api/v1/internal/file-browser/{id}`、`/api/v1/internal/exports/{id}` | `public` | 文件与导出任务使用一次性令牌传输数据 |
 
 ### 外部接口 {#external-endpoints}
@@ -147,7 +147,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 服务端软件 | `/api/v1/software…` | `app` | 可选核心、游戏版本、构建与所需 Java 版本 |
 | 账户 | `/api/v1/account/…` | `app` | 账号绑定、邮箱、Passkey、会话管理、API 密钥、账户迁移 |
 | 服务器操作 | `/api/v1/servers/{name}/…` | `app` | 唤醒、停止、取消停止（`DELETE …/stop`）、重启、认领、状态、退役、任务记录 |
-| 启动设置 | `GET /api/v1/servers/{name}/startup-settings` | `app` | 服务器所有者与管理员读取 JVM 参数、启动参数、用户环境变量与停止命令 |
+| 启动设置 | `GET /api/v1/servers/{name}/startup-settings` | `app` | 服务器所有者、「管理组」协作者与管理员读取 JVM 参数、启动参数、用户环境变量与停止命令 |
 | 控制台与玩家 | `/api/v1/servers/{name}/console`、`…/command`、`…/access/…`、`…/allowlist` | `app` | 控制台事件流与 RCON 命令；白名单、封禁、踢出、OP、LuckPerms |
 | 文件 | `/api/v1/servers/{name}/files…`、`…/file` | `app` | 浏览、编辑、上传（含分片上传）、下载、解压、重命名 |
 | 备份与导出 | `/api/v1/backups`、`/api/v1/servers/{name}/backup`、`…/restore-backup`、`…/world/export`、`/api/v1/exports/…` | `app` | 世界备份列表、立即备份、恢复、导出与下载 |
@@ -160,51 +160,84 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 平台设置 | `/api/v1/settings/…`、`/api/v1/updates/…`、`/api/v1/platform/db-backup` | `owner` | 玩家进入策略、全局黑名单、唤醒与归档策略、自助建服默认配额、心跳、故障切换、邮件中继、认证源、API 密钥开关、版本更新报告、数据库备份状态 |
 | 故障切换 | `/api/v1/nodes/{node}/failover` | `owner` | 读取切换计划并对失联节点执行故障切换 |
 | 紧急停止 | `POST /api/v1/servers/{name}/emergency-stop` | `owner` | 立即停止服务器 |
-| 平台任务 | 见[平台任务接口](#platform-tasks) | `owner` | 更改访问方式、根域名与上传存储，补全系统服务器，批准与隔离工作节点 |
+| 平台任务 | 见[平台任务接口](#platform-tasks) | `owner` | 更改访问方式、根域名与上传存储，备份与恢复，异地副本，诊断，凭据轮换，批准与隔离节点等 |
+
+部分写入接口可以检测读取之后发生的更改：平台设置与用户配额使用 `revision`，服务器标签（`PUT /api/v1/servers/{name}/tags`）与启动设置使用 `base`，分配服务器（`POST /api/v1/servers/{name}/assignment`）使用 `expected_owner_id`。提交的值与当前保存的内容不一致时返回 `409`，已保存的内容不变。各字段是否必填见 OpenAPI 文档；省略可选字段时不作比较。
 
 ### 服务器高级启动设置 {#server-startup-settings}
 
-`GET /api/v1/servers/{name}/startup-settings` 仅允许该服务器的所有者与管理员读取，返回 `java_flags`、`args`、`env` 与 `stop_commands` 四个数组。`env` 的每项包含 `name` 与 `value`，空值以空字符串返回；平台托管的环境变量不包含在响应中。这些值不出现在公开服务器状态或服务器列表中。
+`GET /api/v1/servers/{name}/startup-settings` 仅允许该服务器的所有者、「管理组」协作者与管理员读取，返回 `java_flags`、`args`、`env` 与 `stop_commands` 四个数组。`env` 的每项包含 `name` 与 `value`，空值以空字符串返回；平台托管的环境变量不包含在响应中。这些值不出现在公开服务器状态或服务器列表中。环境变量可能包含密钥，授予「管理组」级别前应确认其中的内容。
 
-服务器所有者通过 `PATCH /api/v1/me/servers/{name}` 修改，管理员通过 `PATCH /api/v1/servers/{name}` 修改，请求体使用相同的四个字段。省略字段或传入 `null` 保留原值，传入 `[]` 清空对应设置；环境变量的清空只移除用户设置，保留平台托管值。所有字段先校验，再一起保存；不符合限制时返回 `400 bad_startup_settings`。并发变更无法合并时返回 `409 conflict`，须重新读取后重试。高级启动设置的限制与生效时间见[JVM 与启动参数](/guide/server-settings#startup-settings)。
+服务器所有者与「管理组」协作者通过 `PATCH /api/v1/me/servers/{name}` 修改，管理员通过 `PATCH /api/v1/servers/{name}` 修改，请求体使用相同的四个字段。省略字段或传入 `null` 保留原值，传入 `[]` 清空对应设置；环境变量的清空只移除用户设置，保留平台托管值。所有字段先校验，再一起保存；不符合限制时返回 `400 bad_startup_settings`。请求体可附带 `base` 对象，以相同的字段名（包括 `extraPorts`）给出编辑开始时读取的列表；当前保存的列表与之不同时，整个请求被拒绝。这种情况以及并发变更无法合并时返回 `409 conflict`，须重新读取后重试。高级启动设置的限制与生效时间见[JVM 与启动参数](/guide/server-settings#startup-settings)。
 
 ### 额外端口 {#server-extra-ports}
 
-服务器所有者使用 `PATCH /api/v1/me/servers/{name}`，管理员使用 `PATCH /api/v1/servers/{name}`，通过 `extraPorts` 数组设置额外端口，例如 `{"extraPorts":[{"protocol":"UDP","port":24454},{"protocol":"TCP","port":8123}]}`。每项只接受 `protocol`（`TCP` 或 `UDP`）与内部 `port`（1–65535），最多五项，同协议端口不可重复。托管游戏、RCON 和健康检查 TCP 端口返回 `400 bad_extra_ports`。客户端不能指定对外端口；省略或传入 `null` 保留原值，`[]` 清空。全部字段校验成功后一起保存，运行中修改不会重启游戏。
+服务器所有者与「管理组」协作者使用 `PATCH /api/v1/me/servers/{name}`，管理员使用 `PATCH /api/v1/servers/{name}`，通过 `extraPorts` 数组设置额外端口，例如 `{"extraPorts":[{"protocol":"UDP","port":24454},{"protocol":"TCP","port":8123}]}`。每项只接受 `protocol`（`TCP` 或 `UDP`）与内部 `port`（1–65535），最多五项，同协议端口不可重复。托管游戏、RCON 和健康检查 TCP 端口返回 `400 bad_extra_ports`。客户端不能指定对外端口；省略或传入 `null` 保留原值，`[]` 清空。全部字段校验成功后一起保存，运行中修改不会重启游戏。
 
 管理者状态与自己的服务器列表可返回 `extraPorts`，每项包含 `protocol`、`port`，以及确认应用后的 `nodePort` 和可用时的完整直连 `address`。`extraPortsPending` 表示尚未确认应用；未确认的外口和地址不会充作有效映射。公共状态不返回这些字段。地址使用节点对外 IP，不使用 Cloudflare Tunnel 域名。
 
-世界释放、服务器认领、服务器分配与账户删除会清空额外端口和高级启动设置，将自动启动策略恢复为 `owner-only`，并等待端口撤销确认；清理未完成时保留原所有权，HTTP 请求可返回 `409 extra_ports_pending`，稍后可重试。使用方式见[额外端口](/guide/server-settings#extra-ports)。
+服务器被放弃，或其所有者的账户被删除时，额外端口、高级启动设置、显示名称与通知设置被清空，自动停止恢复为默认值，自动启动策略恢复为 `ownerOnly`，平台随后等待端口撤销确认。清理未完成时保留原所有权，删除账户的请求返回 `409 extra_ports_pending`，稍后可重试。认领与分配服务器不改变这些设置。使用方式见[额外端口](/guide/server-settings#extra-ports)。
 
 ### 磁盘用量 {#server-disk-usage}
 
-服务器状态与列表中的 `disk` 仅对该服务器的所有者和管理员返回，包含 `usedBytes`、`limitBytes`、`sampledAt` 与 `stale`。没有成功采样时省略 `disk`；停止后的服务器仍可返回用量。`diskFull` 表示配额是否阻止启动，公共状态也可返回该标记，但不包含具体用量。
+服务器状态与列表中的 `disk` 仅对该服务器的所有者、协作者和管理员返回，首次统计之前省略；停止后的服务器仍可返回用量。字段如下：
 
-`stale: true` 不仅表示样本已过期，也可能表示清理后新样本已低于配额、仍在等待平台确认解除满额限制。启动限制以 `diskFull` 为准。
+| 字段 | 说明 |
+| --- | --- |
+| `usedBytes`、`limitBytes` | 最近的已知用量与配额，单位为字节 |
+| `coverage` | `usedBytes` 的统计范围：`complete` 为整个世界卷；`partial` 为未完成的统计，数值是下限；`none` 表示从未统计成功，`usedBytes` 为 0 |
+| `sampledAt` | 最近一次完整统计的时间；尚无完整统计时，为首次失败的时间 |
+| `stale` | 为 `true` 时，用量未经确认：最近一次统计失败，样本超过 15 分钟，或清理后的用量已低于配额、正在等待平台确认 |
+| `unmeasured` | 仅在统计失败阻止启动时出现，值为 `true` |
 
-满额时，启动和重启接口返回 `409 disk_full`。已有的满额限制会保留到新的有效样本确认低于配额；采样失败或过期不能解除限制。正常停止、文件管理与下载继续可用。统计口径与更新延迟见[磁盘配额](/guide/server-resources#disk-quota)。
+`diskFull` 表示磁盘状态是否阻止启动，用量达到配额与统计失败两种情况均为 `true`。公共状态也可返回该标记，但不包含具体用量。启动限制以 `diskFull` 为准。
+
+`diskFull` 为 `true` 时，启动和重启接口返回 `409 disk_full`，错误消息以字节为单位列出最近统计的用量与配额。用量达到配额的限制在新的完整统计低于配额后解除；连续 3 次统计失败后，最近的已知用量低于配额的 90% 时同样解除，达到 90% 或从未统计成功时继续限制启动。正常停止、文件管理与下载继续可用。统计口径与更新延迟见[磁盘配额](/guide/server-resources#disk-quota)。
+
+### 运行中的资源上限 {#server-running-limits}
+
+`cpu` 与 `memory` 为已保存的资源上限。运行中的服务器在重启之前仍使用启动时的上限；两者不同时，服务器状态附带 `runningCpu` 或 `runningMemory`，其值为当前生效的上限。`runningCpu` 为 `0` 表示没有 CPU 上限。
 
 ### 平台任务接口 {#platform-tasks}
 
-平台任务接口全部属于外部接口，等级为 `owner`。felis-api 在自身进程中执行任务，通过其 ServiceAccount 获准的 Kubernetes 权限修改集群，执行方式见[平台任务](/reference/architecture#platform-tasks)。面板中的对应位置见[运维概览](/operations/#panel-host-operations)。
+平台任务接口全部属于外部接口，等级为 `owner`。felis-api 通过其 ServiceAccount 获准的 Kubernetes 权限修改集群；数据库任务和大部分异地副本任务在 felis-api 创建的 Job 中执行，执行方式见[平台任务](/reference/architecture#platform-tasks)。面板中的对应位置见[运维概览](/operations/#panel-host-operations)。
 
 | 方法与路径 | 用途 |
 | --- | --- |
-| `GET /api/v1/platform/host` | 平台概览：版本、根域名、访问方式与上传存储 |
+| `GET /api/v1/platform/host` | 平台概览：版本、根域名、访问方式、上传存储、定时任务、告警、数据库备份、异地副本，以及看门狗记录的内存与磁盘 |
+| `POST /api/v1/platform/host/quiet` | 暂停告警邮件，`until` 最长为 7 天之后；`null` 恢复发送 |
+| `POST /api/v1/platform/host/ignore` | 忽略或恢复一项看门狗检查 |
+| `POST /api/v1/platform/offsite/key` | 读取平台保存的异地副本加密密钥，记入审计日志；平台没有保存密钥时返回 `404` |
 | `GET /api/v1/platform/audit-export` | 导出审计日志 |
 | `GET /api/v1/settings/node-control` | 列出平台任务；`actions` 字段列出本安装支持的操作 |
 | `POST /api/v1/settings/node-control/tasks` | 启动平台任务 |
-| `GET /api/v1/settings/node-control/tasks/{id}` | 读取任务阶段、错误和最近的执行日志 |
+| `GET /api/v1/settings/node-control/tasks/{id}` | 读取任务阶段、错误与执行日志 |
+| `GET /api/v1/settings/node-control/tasks/{id}/artifact` | 下载任务生成的文件，例如支持包 |
 | `POST /api/v1/settings/node-control/tasks/{id}/retry` | 以失败任务为基础创建新的尝试 |
+
+看门狗未启用时，前两项 `POST` 接口返回 `503 node_control_unavailable`。
 
 启动任务的请求体包含以下字段：
 
 | 字段 | 说明 |
 | --- | --- |
-| `action` | 操作名称：`connection-configure`（访问方式）、`domain-check`、`domain-set`（根域名）、`storage-configure`（上传存储）、`converge`（系统服务器补全）、`approve`、`fence`（批准与隔离工作节点） |
+| `action` | 操作名称，见下表 |
 | `confirmMaintenance` | 会断开玩家、重启面板或替换数据的操作必须为 `true` |
 | `name` | 节点操作的节点名称 |
 | `params` | 操作自身的输入，随任务保存，例如域名或模式 |
-| `secrets` | 操作所需的凭据，例如存储桶密钥或 Cloudflare Tunnel 令牌。只写入对应的 Secret，不随任务保存，也不会返回；重试时需要重新提供 |
+| `secrets` | 操作所需的凭据，例如存储桶密钥或 Cloudflare Tunnel 令牌。只写入对应的 Secret，不随任务保存，也不会返回。重试接口不接受凭据：重试必须提供凭据的任务时返回 `400 bad_request`，应重新启动任务并附带凭据 |
 
-任务记录包含 `state`（`running`、`succeeded`、`failed`）、`stage`、`error`、最近 64 KiB 的 `log` 与操作报告的数据 `result`。同一时间只运行一个任务，另一个任务运行期间再次启动返回 `409 node_operation_busy`；启动本安装不支持的操作返回 `409 host_action_unsupported`。接口定义中的 `POST /api/v1/platform/host/quiet`、`POST /api/v1/platform/host/ignore`、`POST /api/v1/platform/offsite/key` 与 `GET /api/v1/settings/node-control/tasks/{id}/artifact` 在集群安装中不可用，分别返回 `503` 或 `404`。
+支持的操作：
+
+| 分组 | `action` |
+| --- | --- |
+| 访问与存储 | `connection-configure`（访问方式）、`domain-check`、`domain-set`（根域名）、`storage-configure`（上传存储） |
+| 系统设置 | `host-settings`（数据库备份的时间与份数、游戏代理的内存）、`server-forwarding`（转发方式）、`converge`（系统服务器补全）、`rotate-token`（凭据轮换） |
+| 备份 | `backup-now`（立即备份世界）、`db-backup`、`db-verify`、`db-delete`、`db-restore`（数据库备份） |
+| 异地副本 | `offsite-configure`、`offsite-disable`、`offsite-sync`、`offsite-list`、`offsite-check-key`、`offsite-take-over`、`restore-host`（从异地副本重建） |
+| 诊断 | `doctor`（健康检查）、`support-bundle`（支持包） |
+| 节点 | `approve`（批准）、`fence`（隔离）、`unfence`（解除隔离） |
+
+接口定义中的其他操作在集群安装中不受支持。实际可用的操作以 `actions` 字段为准，例如停用数据库备份的定时任务后，`db-` 开头的操作不可用。
+
+任务记录包含 `state`（`running`、`succeeded`、`failed`）、`stage`、`error`、任务结束后提供的执行日志 `log`、操作报告的数据 `result`，以及生成文件时的 `artifact`。felis-api 重启后保留最近 20 项任务，每项日志保留最后 16 KiB。同一时间只运行一个任务，另一个任务运行期间再次启动返回 `409 node_operation_busy`；启动本安装不支持的操作返回 `409 host_action_unsupported`。

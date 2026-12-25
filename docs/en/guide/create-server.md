@@ -37,7 +37,7 @@ In Community hosting, a server that no player has joined for 15 days in a row is
 
 | Option | Description |
 | --- | --- |
-| ID, Subdomain | 3–32 lowercase letters, digits or hyphens, without a hyphen at either end. They cannot be changed after creation. The address is `<subdomain>.<root domain>`. The platform reserves `login`, `lobby`, `admin`, `panel`, `console`, `op-console`, `api`, `felis`, `velocity`, `registry`, `internal`, `www` and names ending in `-hl`. |
+| ID, Subdomain | 3–32 lowercase letters, digits or hyphens, without a hyphen at either end. They cannot be changed after creation. The address is `<subdomain>.<root domain>`. The platform reserves `login`, `lobby`, `admin`, `panel`, `console`, `op-console`, `api`, `felis`, `velocity`, `registry`, `internal`, `www`, names starting with `felis-` and names ending in `-hl`. |
 | Runs on | Shown to admins only when the platform allows custom images: **Server software** or **Whitelisted image**; see [Using images](#images-versions). |
 | Server owner | Shown to admins only in Community hosting, and defaults to the current account. With **Unassigned; available to claim**, the server waits to be claimed. The platform Owner can also choose **Another account**. |
 | Execution node | Shown to admins only in a [multi-node deployment](/en/guide/distributed#overview). |
@@ -82,6 +82,7 @@ If claiming fails, see [Linking or claiming fails](/en/operations/troubleshootin
 
 A server that runs from an image can use only enabled images on the [image whitelist](/en/guide/images#images).
 
-- The server is pinned to the build that the image tag pointed to at creation. Later updates of the tag do not affect existing servers.
+- For a whitelist entry that ends in `:*`, enter the **Image tag**, for example `1.21`.
+- The server is pinned to the build that the image tag pointed to at creation. Later updates of the tag do not affect existing servers. If the registry of an external image requires a login or cannot be reached, the build cannot be pinned, and the image is pulled by tag.
 - After the image is changed on the **Settings** tab, or the same tag is selected again, the server uses the build the tag currently points to. Back up the world first, then select **The world is backed up. Change the image**.
 - For images based on Paper, Felis writes the identity forwarding configuration before each start. Other images must read the environment variable `FELIS_FORWARDING_SECRET` and enable Velocity modern forwarding themselves, or use [legacy forwarding](/en/guide/server-settings#forwarding-mode).

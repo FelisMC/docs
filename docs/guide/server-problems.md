@@ -18,12 +18,12 @@ searchWords:
 | 面板显示的文字 | 原因与处理 |
 | --- | --- |
 | 正在等待资源与调度、可调度内存不足 | [主机内存不足](#host-memory) |
-| 唤醒等待可用内存 | [主机内存不足](#host-memory) |
+| 唤醒等待可用内存、唤醒等待可用 CPU | [主机内存不足](#host-memory) |
 | 服务器进程因内存超出上限被系统终止 | [服务器内存不足](#out-of-memory) |
 | 启动超时·重试中、启动失败 | [启动超时](#timeout) |
 | 服务器连续崩溃，已停止自动重启 | [反复崩溃](#crash) |
 | 服务端软件未能安装完成 | [服务端安装失败](#install-failed) |
-| 磁盘配额已限制启动和重启 | [磁盘已满](/guide/server-resources#disk-full) |
+| 磁盘用量已达到配额、磁盘用量连续 3 次统计失败 | [磁盘已满](/guide/server-resources#disk-full) |
 | 集群运行服务器数量已达上限、启动冷却中 | [平台限制](#platform-limits) |
 | 世界正在执行恢复、备份、导出…… | [世界正在被使用](#world-busy) |
 | 服务器待回收、服务器待删除 | [放弃或删除服务器](/guide/delete-server#give-up-or-delete) |
@@ -36,11 +36,13 @@ searchWords:
 - 或在「设置 → 资源」中降低该服务器的内存，再选择「启动」；
 - 仍然不足时，须为主机增加内存。
 
-提示 CPU 资源不足时，降低「CPU 限制」，或停止其他服务器。
+提示 CPU 资源不足时，停止其他服务器，或为主机增加 CPU。
+
+休眠的服务器保留休眠前的内存设置，修改内存设置不影响等待中的唤醒。先选择「停止」，再选择「启动」，服务器即按当前设置重新申请内存；世界已在休眠前保存。
 
 ## 服务器内存不足 {#out-of-memory}
 
-服务器使用的内存超过上限，进程被终止（退出码 137）。
+服务器使用的内存超过上限，进程被终止（退出码 137）。日志出现 `OutOfMemoryError` 时，表示 Java 堆内存耗尽，处理方法相同。
 
 1. 在「设置 → 资源」中增加内存，保存后启动，见[内存](/guide/server-resources#memory)。
 2. 账户配额不足时，由平台所有者调整[配额](/guide/administration#quotas)，或减少插件与模组并降低视距。
@@ -105,8 +107,8 @@ searchWords:
 | 运行记录 | 说明 |
 | --- | --- |
 | 无人在线，服务器已自动停止 | [空闲自动处理](/guide/server-power#idle)生效。需要持续运行时，将其关闭。 |
-| 服务器进程已正常退出 | 有人在游戏内执行了 `/stop`，或插件关闭了服务器。 |
-| 达到磁盘配额后停止 | 见[磁盘已满](/guide/server-resources#disk-full)。 |
+| 服务器进程已正常退出 | 有人在游戏内执行了 `/stop` 或 `/restart`，或插件关闭了服务器。由平台执行的重启见[重启](/guide/server-power#restart)。 |
+| 因磁盘配额限制而停止 | 见[磁盘已满](/guide/server-resources#disk-full)。 |
 | 主机曾重启，服务器按设置保持停止 | 见[主机重启后恢复运行](/guide/server-power#resume-after-host-restart)。 |
 
 ## 需要在主机上处理的情况 {#contact-admin}

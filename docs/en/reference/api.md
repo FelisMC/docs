@@ -43,7 +43,7 @@ The internal face authenticates with `Authorization: Bearer <service-token>`. Ea
 | `build` | `felis-build-token`, with a replica in the `felis-build` namespace | Image build jobs | A submission's build context |
 | `ops` | `felis-ops-token` | The **Back up worlds now** task that felis-api runs | World backups, world restores |
 
-A missing or invalid token returns `401`; a valid token for a caller the operation does not list returns `403 wrong_caller`. The audit log records internal calls with the source `internal:<caller>`. The chart generates the tokens at first install and keeps them on upgrade; a cluster install has no command to replace a token yet.
+A missing or invalid token returns `401`; a valid token for a caller the operation does not list returns `403 wrong_caller`. The audit log records internal calls with the source `internal:<caller>`. The chart generates the tokens at first install and keeps them on upgrade; see [Rotating credentials](/en/reference/configuration#rotate-credentials) for replacing them.
 
 ### Sessions {#sessions}
 
@@ -61,7 +61,7 @@ Sessions are issued by these sign-in methods:
 
 A session lasts 12 hours and renews while in use: a request carrying the session extends its expiry to 12 hours later, at most once a minute. A session left unused for 12 hours expires and requires signing in again.
 
-When the installation sits behind Cloudflare Access, whether felis-api verifies the Access token on operator console requests is described in [Using Cloudflare Tunnel](/en/operations/access#cloudflare). The sign-in endpoints are rate-limited per source address and per sign-in identifier; an identifier spends the same quota whether or not an account exists for it. Over the limit they return `429 rate_limited` with a `Retry-After` header. Each source network also has an hourly share of sign-in codes; once it is spent, requests for codes return `429 mail_rate_limited`.
+When the installation sits behind Cloudflare Access, whether felis-api verifies the Access token on operator console requests is described in [Using Cloudflare Tunnel](/en/operations/access#cloudflare). The endpoints that start a sign-in or submit a credential are rate-limited per source address, at 20 requests per minute, and per sign-in identifier; an identifier spends the same quota whether or not an account exists for it. Over the limit they return `429 rate_limited` with a `Retry-After` header. `POST /api/v1/auth/options`, which reports the available sign-in methods, is outside this limit. Each source network also has an hourly share of sign-in codes; once it is spent, requests for codes return `429 mail_rate_limited`.
 
 ### API keys {#api-keys}
 
@@ -126,7 +126,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 
 | Group | Path | Tier | Purpose |
 | --- | --- | --- | --- |
-| Health and metrics | `/healthz`, `/readyz`, `/metrics` | `public` | Liveness and readiness probes; Prometheus metrics. `/healthz` belongs to the external face as well |
+| Health and metrics | `/healthz`, `/readyz`, `/metrics` | `public` | Liveness and readiness probes; Prometheus metrics. `/readyz` returns `503 not_ready` while the Kubernetes API is unavailable; during a database outage it stays ready and reports `db` as `unavailable`. `/healthz` belongs to the external face as well |
 | Session verification | `/session/minecraft/hasJoined` | `public` | Multi-source session verification for the game proxy: asks the configured authentication sources in priority order, Mojang first |
 | Server lifecycle | `/api/v1/servers`, `/api/v1/internal/servers/{name}/…` | `service` | Server list, wake, status, claim, readiness callback, join events, lobby menu data |
 | Players | `/api/v1/internal/player/…` | `service` | Menu access decisions, the global blacklist |
@@ -135,7 +135,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Player entry policy | `/api/v1/internal/settings/entry-policy` | `service` | The game proxy and the login space read the current policy |
 | Console addresses | `/api/v1/internal/console-urls` | `service` | The game proxy reads the player and operator console addresses, with the port the current access method needs |
 | Build context | `/api/v1/internal/submissions/{id}/context` | `service` | Build jobs read a submission's contents |
-| Host commands | `/api/v1/internal/servers/{name}/backup`, `…/restore` | `service` | World backups of stopped servers; world restores during a host rebuild |
+| Host commands | `/api/v1/internal/servers/{name}/backup`, `…/restore` | `service` | World backups of running, hibernated or stopped servers; world restores during a host rebuild |
 | Job transfers | `/api/v1/internal/file-uploads/{id}`, `/api/v1/internal/file-browser/{id}`, `/api/v1/internal/exports/{id}` | `public` | File and export jobs move data with a one-time token |
 
 ### External face {#external-endpoints}
@@ -147,7 +147,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Server software | `/api/v1/software…` | `app` | Available cores, game versions, builds and the Java each needs |
 | Account | `/api/v1/account/…` | `app` | Account linking, email, passkeys, sessions, API keys, account migration |
 | Server actions | `/api/v1/servers/{name}/…` | `app` | Wake, stop, cancel a stop (`DELETE …/stop`), restart, claim, status, retirement, job records |
-| Startup settings | `GET /api/v1/servers/{name}/startup-settings` | `app` | The server owner and Admins read JVM arguments, server arguments, user environment variables and stop commands |
+| Startup settings | `GET /api/v1/servers/{name}/startup-settings` | `app` | The server owner, collaborators at the **Manager** level and Admins read JVM arguments, server arguments, user environment variables and stop commands |
 | Console and players | `/api/v1/servers/{name}/console`, `…/command`, `…/access/…`, `…/allowlist` | `app` | The console event stream and RCON commands; whitelist, bans, kicks, OP, LuckPerms |
 | Files | `/api/v1/servers/{name}/files…`, `…/file` | `app` | Browse, edit, upload (including chunked uploads), download, unzip, rename |
 | Backups and exports | `/api/v1/backups`, `/api/v1/servers/{name}/backup`, `…/restore-backup`, `…/world/export`, `/api/v1/exports/…` | `app` | World backup list, backup now, restore, export and download |
@@ -160,51 +160,84 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Platform settings | `/api/v1/settings/…`, `/api/v1/updates/…`, `/api/v1/platform/db-backup` | `owner` | Player entry policy, the global blacklist, wake and archive policies, the self-service default quota, heartbeat, failover, mail relay, authentication sources, the API key switch, update report, database backup status |
 | Failover | `/api/v1/nodes/{node}/failover` | `owner` | Read the failover plan and fail over a lost node |
 | Emergency stop | `POST /api/v1/servers/{name}/emergency-stop` | `owner` | Stop a server immediately |
-| Platform tasks | See [Platform task endpoints](#platform-tasks) | `owner` | Change the access method, root domain and upload storage, complete the system servers, approve and fence worker nodes |
+| Platform tasks | See [Platform task endpoints](#platform-tasks) | `owner` | Change the access method, root domain and upload storage; backups and restores, the off-site copy, diagnostics, credential rotation, approving and fencing nodes, and more |
+
+Some write endpoints can detect a change made after the data was read: platform settings and user quotas use `revision`, server tags (`PUT /api/v1/servers/{name}/tags`) and startup settings use `base`, and server assignment (`POST /api/v1/servers/{name}/assignment`) uses `expected_owner_id`. When the submitted value does not match what is stored, the request returns `409` and the stored data stays unchanged. The OpenAPI document marks which of these fields are required; omitting an optional one skips the comparison.
 
 ### Server advanced settings {#server-startup-settings}
 
-`GET /api/v1/servers/{name}/startup-settings` allows only that server's owner and Admins to read the four arrays `java_flags`, `args`, `env` and `stop_commands`. Each `env` item contains `name` and `value`; empty values are returned as empty strings. Platform-managed environment variables are excluded. These values do not appear in public server status or server lists.
+`GET /api/v1/servers/{name}/startup-settings` allows only that server's owner, its collaborators at the **Manager** level and Admins to read the four arrays `java_flags`, `args`, `env` and `stop_commands`. Each `env` item contains `name` and `value`; empty values are returned as empty strings. Platform-managed environment variables are excluded. These values do not appear in public server status or server lists. Environment variables may contain secrets; review them before granting the **Manager** level.
 
-Server owners update them through `PATCH /api/v1/me/servers/{name}`, and Admins through `PATCH /api/v1/servers/{name}`, using the same four fields. Omitting a field or passing `null` keeps its value; passing `[]` clears it. Clearing environment variables removes only user settings and preserves platform-managed values. All fields are validated before they are saved together. Invalid settings return `400 bad_startup_settings`. A concurrent change that cannot be merged returns `409 conflict`; read the settings again before retrying. See [JVM and startup options](/en/guide/server-settings#startup-settings) for limits and when changes take effect.
+Server owners and collaborators at the **Manager** level update them through `PATCH /api/v1/me/servers/{name}`, and Admins through `PATCH /api/v1/servers/{name}`, using the same four fields. Omitting a field or passing `null` keeps its value; passing `[]` clears it. Clearing environment variables removes only user settings and preserves platform-managed values. All fields are validated before they are saved together. Invalid settings return `400 bad_startup_settings`. The body may carry a `base` object that gives, under the same field names (including `extraPorts`), the lists as they were read when the edit started; the whole request is refused when a stored list differs from it. This case and a concurrent change that cannot be merged return `409 conflict`; read the settings again before retrying. See [JVM and startup options](/en/guide/server-settings#startup-settings) for limits and when changes take effect.
 
 ### Additional ports {#server-extra-ports}
 
-Owners use `PATCH /api/v1/me/servers/{name}` and administrators use `PATCH /api/v1/servers/{name}` with an `extraPorts` array, for example `{"extraPorts":[{"protocol":"UDP","port":24454},{"protocol":"TCP","port":8123}]}`. Each entry accepts only `protocol` (`TCP` or `UDP`) and an internal `port` (1–65535). Up to five entries are allowed, with unique protocol/port pairs. Managed game, RCON and health-check TCP ports return `400 bad_extra_ports`. Clients cannot select external ports. Omitted or `null` values keep the current list; `[]` removes it. All fields are validated before being saved together, and changing ports while running does not restart the game.
+Owners and collaborators at the **Manager** level use `PATCH /api/v1/me/servers/{name}` and administrators use `PATCH /api/v1/servers/{name}` with an `extraPorts` array, for example `{"extraPorts":[{"protocol":"UDP","port":24454},{"protocol":"TCP","port":8123}]}`. Each entry accepts only `protocol` (`TCP` or `UDP`) and an internal `port` (1–65535). Up to five entries are allowed, with unique protocol/port pairs. Managed game, RCON and health-check TCP ports return `400 bad_extra_ports`. Clients cannot select external ports. Omitted or `null` values keep the current list; `[]` removes it. All fields are validated before being saved together, and changing ports while running does not restart the game.
 
 Manager status and owned server-list rows can include `extraPorts`, with `protocol`, `port`, and a confirmed external `nodePort` plus a complete direct `address` when available. `extraPortsPending` indicates that application is not yet confirmed; unconfirmed external ports and addresses are not presented as valid mappings. Public status omits these fields. Addresses use the node's external IP rather than a Cloudflare Tunnel hostname.
 
-World release, server claim, server assignment and account deletion clear extra ports and advanced startup settings, reset the autostart policy to `owner-only`, and wait for port removal to be confirmed. Incomplete cleanup retains the current ownership; HTTP requests can return `409 extra_ports_pending` and be retried later. See [Extra ports](/en/guide/server-settings#extra-ports).
+When a server is given up or its owner's account is deleted, the extra ports, advanced startup settings, display name and notification settings are cleared, idle stopping returns to its default, the autostart policy returns to `ownerOnly`, and the platform waits for port removal to be confirmed. Incomplete cleanup retains the current ownership; the request that deletes the account returns `409 extra_ports_pending` and can be retried later. Claiming and assigning a server leave these settings unchanged. See [Extra ports](/en/guide/server-settings#extra-ports).
 
 ### Disk usage {#server-disk-usage}
 
-Server status and lists return `disk` only to the server owner and administrators, with `usedBytes`, `limitBytes`, `sampledAt` and `stale`. The field is omitted when no successful measurement exists; stopped servers can still report usage. `diskFull` indicates that the quota blocks startup. Public status may include this flag without disclosing usage.
+Server status and lists return `disk` only to the server owner, its collaborators and administrators, and omit it before the first measurement; stopped servers can still report usage. The fields are:
 
-`stale: true` can indicate an expired measurement or a new below-quota measurement awaiting confirmation after cleanup. Use `diskFull` to determine whether startup is blocked.
+| Field | Description |
+| --- | --- |
+| `usedBytes`, `limitBytes` | The last known usage and the quota, in bytes |
+| `coverage` | What `usedBytes` covers: `complete` is the whole world volume; `partial` is an unfinished measurement, so the figure is a lower bound; `none` means no measurement has succeeded, and `usedBytes` is 0 |
+| `sampledAt` | Time of the last complete measurement; of the first failed one while none has completed |
+| `stale` | `true` when the usage is unconfirmed: the last measurement failed, the sample is older than 15 minutes, or usage has fallen below the quota after a cleanup and awaits confirmation by the platform |
+| `unmeasured` | Present, with the value `true`, only while failed measurements block startup |
 
-Start and restart endpoints return `409 disk_full` while the quota blocks startup. An existing block remains until a new successful measurement confirms usage below the quota; failed or stale measurements do not release it. Normal stops, file management and downloads remain available. See [Disk quota](/en/guide/server-resources#disk-quota) for measurement rules and update delays.
+`diskFull` indicates that the disk state blocks startup; it is `true` both when usage reaches the quota and when failed measurements block startup. Public status may include this flag without disclosing usage. Use `diskFull` to determine whether startup is blocked.
+
+Start and restart endpoints return `409 disk_full` while `diskFull` is `true`; the message names the last measured usage and the quota in bytes. The block for a full quota is released when a new complete measurement is below the quota. After three failed measurements in a row it is also released when the last known usage is below 90% of the quota; at 90% or more, or when no measurement has ever succeeded, startup stays blocked. Normal stops, file management and downloads remain available. See [Disk quota](/en/guide/server-resources#disk-quota) for measurement rules and update delays.
+
+### Limits of a running server {#server-running-limits}
+
+`cpu` and `memory` are the saved resource limits. A running server keeps the limits it started with until it restarts; while they differ, the server status includes `runningCpu` or `runningMemory` with the limit currently in force. A `runningCpu` of `0` means that no CPU limit applies.
 
 ### Platform task endpoints {#platform-tasks}
 
-All platform task endpoints belong to the external face and have the tier `owner`. felis-api runs each task in its own process and changes the cluster through the Kubernetes permissions granted to its ServiceAccount; see [Platform tasks](/en/reference/architecture#platform-tasks). The panel location of each operation is listed in the [Operations overview](/en/operations/#panel-host-operations).
+All platform task endpoints belong to the external face and have the tier `owner`. felis-api changes the cluster through the Kubernetes permissions granted to its ServiceAccount; database tasks and most off-site copy tasks run in Jobs that felis-api creates. See [Platform tasks](/en/reference/architecture#platform-tasks). The panel location of each operation is listed in the [Operations overview](/en/operations/#panel-host-operations).
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/v1/platform/host` | Platform overview: version, root domain, access method and upload storage |
+| `GET /api/v1/platform/host` | Platform overview: version, root domain, access method, upload storage, scheduled tasks, alerts, database backups, off-site copy, and the memory and disk figures the watchdog recorded |
+| `POST /api/v1/platform/host/quiet` | Pause alert mail until `until`, at most 7 days ahead; `null` resumes it |
+| `POST /api/v1/platform/host/ignore` | Ignore one watchdog check or stop ignoring it |
+| `POST /api/v1/platform/offsite/key` | Read the off-site encryption key the platform keeps; recorded in the audit log. Returns `404` when the platform keeps no key |
 | `GET /api/v1/platform/audit-export` | Export the audit log |
 | `GET /api/v1/settings/node-control` | List platform tasks; the `actions` field lists the operations this installation supports |
 | `POST /api/v1/settings/node-control/tasks` | Start a platform task |
-| `GET /api/v1/settings/node-control/tasks/{id}` | Read a task's stage, error and recent execution log |
+| `GET /api/v1/settings/node-control/tasks/{id}` | Read a task's stage, error and execution log |
+| `GET /api/v1/settings/node-control/tasks/{id}/artifact` | Download the file a task produced, such as a support bundle |
 | `POST /api/v1/settings/node-control/tasks/{id}/retry` | Create a new attempt from a failed task |
+
+The first two `POST` endpoints return `503 node_control_unavailable` while the watchdog is not enabled.
 
 The request body that starts a task has these fields:
 
 | Field | Description |
 | --- | --- |
-| `action` | The operation: `connection-configure` (access method), `domain-check`, `domain-set` (root domain), `storage-configure` (upload storage), `converge` (system server completion), `approve` and `fence` (approving and fencing worker nodes) |
+| `action` | The operation, see the table below |
 | `confirmMaintenance` | Must be `true` for operations that disconnect players, restart the panel or replace data |
 | `name` | The node name for node operations |
 | `params` | The operation's own inputs, kept with the task, such as a domain or a mode |
-| `secrets` | Credentials the operation needs, such as bucket keys or a Cloudflare Tunnel token. They are written only to the matching Secret, are never stored with the task and are never returned; a retry asks for them again |
+| `secrets` | Credentials the operation needs, such as bucket keys or a Cloudflare Tunnel token. They are written only to the matching Secret, are never stored with the task and are never returned. The retry endpoint takes no credentials: for a task that requires them it returns `400 bad_request`, and the task has to be started again with the credentials |
 
-A task record carries `state` (`running`, `succeeded`, `failed`), `stage`, `error`, the most recent 64 KiB of `log` and the data the operation reports in `result`. One task runs at a time: starting another while one runs returns `409 node_operation_busy`, and starting an operation this installation does not support returns `409 host_action_unsupported`. The interface definition's `POST /api/v1/platform/host/quiet`, `POST /api/v1/platform/host/ignore`, `POST /api/v1/platform/offsite/key` and `GET /api/v1/settings/node-control/tasks/{id}/artifact` are unavailable in a cluster install and return `503` or `404` respectively.
+The supported operations are:
+
+| Group | `action` |
+| --- | --- |
+| Access and storage | `connection-configure` (access method), `domain-check`, `domain-set` (root domain), `storage-configure` (upload storage) |
+| System settings | `host-settings` (time and number of database backups, memory of the game proxy), `server-forwarding` (forwarding mode), `converge` (system server completion), `rotate-token` (credential rotation) |
+| Backups | `backup-now` (back up worlds now), `db-backup`, `db-verify`, `db-delete`, `db-restore` (database backups) |
+| Off-site copy | `offsite-configure`, `offsite-disable`, `offsite-sync`, `offsite-list`, `offsite-check-key`, `offsite-take-over`, `restore-host` (rebuild from the off-site copy) |
+| Diagnostics | `doctor` (health check), `support-bundle` (support bundle) |
+| Nodes | `approve`, `fence`, `unfence` |
+
+The other operations in the interface definition are not supported in a cluster install. The `actions` field lists the operations that are available; for example, the `db-` operations are unavailable when the scheduled database backup is disabled.
+
+A task record carries `state` (`running`, `succeeded`, `failed`), `stage`, `error`, the execution `log` once the task has finished, the data the operation reports in `result`, and `artifact` when it produced a file. After felis-api restarts, the 20 most recent tasks are kept, each with the last 16 KiB of its log. One task runs at a time: starting another while one runs returns `409 node_operation_busy`, and starting an operation this installation does not support returns `409 host_action_unsupported`.

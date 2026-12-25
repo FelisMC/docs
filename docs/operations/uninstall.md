@@ -44,6 +44,8 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 
 保留数据的卸载先创建一份数据库备份，再停止全部服务器并保存世界。备份失败时，脚本停止，不移除任何内容，服务器继续运行；确认不需要该备份时，附加 `--no-backup` 重新执行。
 
+`--purge` 中断后，重新执行同一条命令，脚本会删除剩余的内容。
+
 ### 选项 {#uninstall-options}
 
 | 选项 | 说明 |
@@ -53,6 +55,13 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 | `--remove-k3s` | 卸载 k3s 及其中的全部程序。不附加 `--purge` 时，数据移动到 `/var/lib/felis/retained/`，仅供手动取回，重新安装时不会使用 |
 | `--no-backup` | 不创建数据库备份 |
 | `--yes` | 不要求确认 |
+
+集群中有多台 k3s 服务器时，`--remove-k3s` 只卸载本机的 k3s，并输出在其他服务器上删除本机节点的命令。不附加 `--purge` 时，对 Felis 的影响取决于存储卷的位置：
+
+- 存储卷位于 Longhorn（例如使用[主控高可用](/guide/distributed#controller-ha)）：Felis 在其他服务器上继续运行。本机上的用户服务器保存世界并停止，其存储卷移动到 `/var/lib/felis/retained/`，仅供手动取回。需要继续使用这些服务器时，先将其[迁移](/guide/distributed#migrate-server)到其他节点。
+- 存储卷位于服务器的本机磁盘：Felis 从整个集群中移除，全部游戏服务器保存世界并停止。
+
+附加 `--purge` 时，先删除整个集群中 Felis 的命名空间与存储卷；使用主控高可用时，脚本随后列出其余主控，须在这些主控上逐台执行，见[卸载高可用集群](#uninstall-ha)。
 
 ### 保留与删除的内容 {#kept-data}
 
@@ -64,9 +73,11 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 | `/var/lib/felis` | 保留 | 保留 | 删除 |
 | Helm | 保留 | 保留 | 保留 |
 
-各方式都会移除 `felis` 命令、安装器写入的 k3s 配置、安装器在 firewalld 中开放的 30443 与 25565 端口，以及安装器创建的[交换文件](/guide/requirements#swap)。交换文件中的内容超出主机的可用内存时，脚本保留该文件，并输出重启后用于移除它的命令。自行添加的交换空间保持不变。
+各方式都会移除 `felis` 命令、安装器写入的 k3s 配置、安装器在 firewalld 中开放的 30443 与 25565 端口，以及安装器创建的[交换文件](/guide/requirements#swap)。交换文件中的内容超出主机的可用内存时，脚本保留该文件，并输出重启后用于移除它的命令。自行添加的交换空间，以及首次安装前已在 firewalld 中开放的端口保持不变。
 
-使用 `--purge` 时，k3s 中存在其他命名空间、Helm 发布，或 `default` 命名空间中存在用户创建的对象，脚本会列出这些内容并保留 k3s。
+使用 `--purge` 时，k3s 中存在其他命名空间、Helm 发布，`default` 命名空间中存在用户创建的对象，或集群中有未通过[主控高可用](/guide/distributed#controller-ha)加入的 k3s 服务器，脚本会列出这些内容并保留 k3s。
+
+游戏服务器的命名空间由管理员创建，或通过 Helm 参数改用 `minecraft` 以外的名称时，`--purge` 停止其中的服务器，并保留该命名空间、服务器与存储卷。不再需要时，须手动删除该命名空间。
 
 ### 卸载失败时 {#uninstall-problems}
 
@@ -75,6 +86,10 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 | 数据库备份失败或超过 15 分钟 | 见[数据库不可用](/operations/troubleshooting#database-unavailable)，或附加 `--no-backup` |
 | k3s 无法响应 | 按显示的 k3s 错误修复，或附加 `--remove-k3s` |
 | 提示缺少 Helm | 安装 Helm 3.14 或更高版本后重新执行 |
+| 提示命名空间 `felis` 中存在并非由 Felis 创建的内容 | `--purge` 会删除整个命名空间。先将列出的内容移至其他命名空间，或不附加 `--purge` 卸载 |
+| 提示没有其他在线的主控，`--remove-k3s` 被拒绝 | 存储卷位于 Longhorn，卸载 k3s 后数据无法读取。不附加 `--remove-k3s` 执行，或[保存数据](#before-uninstall)后附加 `--purge` |
+| 提示 `/var/lib/felis` 的可用空间不足 | `--remove-k3s` 须将存储卷复制到另一个文件系统。清理该文件系统，或[保存数据](#before-uninstall)后附加 `--purge` |
+| 提示安装器或卸载脚本正在运行 | 等待其结束后重新执行 |
 | 提示手动删除 `registry.felis.svc:5000` | 该文件包含其他镜像源。编辑 `/etc/rancher/k3s/registries.yaml`，删除该项，再重启 k3s |
 
 ## 清理其他内容 {#remove-packages}
@@ -149,15 +164,15 @@ sudo ufw delete allow from 10.43.0.0/16
 
 | 目的 | 操作 |
 | --- | --- |
-| 移除一台主控，平台继续运行 | 在该主控上附加 `--remove-k3s` 执行，再[移除主控](/guide/distributed#controller-ha-remove) |
+| 移除一台主控，平台继续运行 | 将该主控上的用户服务器[迁移](/guide/distributed#migrate-server)到其他节点，在该主控上附加 `--remove-k3s` 执行，再[移除主控](/guide/distributed#controller-ha-remove) |
 | 停用整个平台，保留数据 | 在任意一台主控上执行，不附加选项 |
 | 删除整个平台与全部数据 | 在每台主控上依次附加 `--purge` 执行，最后一台须使用 `--purge --remove-k3s` |
 
-没有其他在线的主控时，`--remove-k3s` 会被拒绝，因为数据将无法再读取。
+没有其他在线的主控时，不附加 `--purge` 的 `--remove-k3s` 会被拒绝，因为数据将无法再读取。
 
 ## 重新安装 {#reinstall}
 
-使用与原来相同的通道，重新运行[安装命令](/guide/deployment#install)：
+使用与原来相同的通道，重新运行[安装命令](/guide/deployment#install)。结果取决于卸载方式：
 
-- **默认卸载后**：账户、服务器、世界与设置全部恢复，无需重新初始化。通过 Helm 修改过的参数须[重新设置](/reference/configuration#helm-values)。
+- **默认卸载后**：账户、服务器、世界与设置全部恢复，无需重新初始化。原安装使用 [`FELIS_NAMESPACE`](/guide/deployment#installer-variables) 指定了命名空间时，须指定相同的值。通过 Helm 修改过的参数须[重新设置](/reference/configuration#helm-values)。
 - **使用 `--purge` 或 `--remove-k3s` 后**：得到一套全新的平台，须重新[完成初始化](/guide/deployment#setup-wizard)。已配置异地副本时，可以[从异地副本重建](/operations/offsite#rebuild)；下载到电脑的世界须重新[导入](/guide/import-world)。

@@ -18,12 +18,12 @@ All solutions on this page are carried out in the panel. Problems that require s
 | Message in the panel | Cause and solution |
 | --- | --- |
 | Waiting for resources and scheduling; Insufficient schedulable memory | [Not enough memory on the host](#host-memory) |
-| Resume is waiting for memory | [Not enough memory on the host](#host-memory) |
+| Resume is waiting for memory; Resume is waiting for CPU | [Not enough memory on the host](#host-memory) |
 | The server process exceeded its memory limit | [Not enough memory for the server](#out-of-memory) |
 | Timed out · retrying; Failed to start | [Startup timeout](#timeout) |
 | The server kept crashing and is no longer restarted | [Repeated crashes](#crash) |
 | The server software could not be installed | [Server software installation failed](#install-failed) |
-| The disk quota blocks starting and restarting | [Disk full](/en/guide/server-resources#disk-full) |
+| The disk usage reached the quota; Measuring the disk usage failed 3 times in a row | [Disk full](/en/guide/server-resources#disk-full) |
 | The cluster's running-server limit has been reached; The startup cooldown has not elapsed | [Platform limits](#platform-limits) |
 | The world is undergoing restoration, backup, export… | [The world is in use](#world-busy) |
 | Server pending reclamation; Server pending deletion | [Giving up or deleting a server](/en/guide/delete-server#give-up-or-delete) |
@@ -36,11 +36,13 @@ The host does not have enough free memory to start this server or to resume it f
 - Or reduce the memory of this server under **Settings → Resources**, then select **Wake**.
 - If that is not enough, the host needs more memory.
 
-If the message mentions CPU, lower **CPU Limit** or stop other servers.
+If the message mentions CPU, stop other servers or add CPU to the host.
+
+A hibernated server keeps the memory setting it had before hibernation, so a changed memory setting does not affect a resume that is waiting. Select **Stop** and then **Wake** to request memory again with the current setting. The world was saved before hibernation.
 
 ## Not enough memory for the server {#out-of-memory}
 
-The server used more memory than its limit and the process was killed (exit code 137).
+The server used more memory than its limit and the process was killed (exit code 137). `OutOfMemoryError` in the log means that the Java heap is exhausted; the solution is the same.
 
 1. Increase the memory under **Settings → Resources**, save and start the server; see [Memory](/en/guide/server-resources#memory).
 2. If the account quota is used up, the platform Owner can change the [quota](/en/guide/administration#quotas). Alternatively, remove some plugins or mods and reduce the view distance.
@@ -105,8 +107,8 @@ A backup, restore, export or file transfer has not finished. Check **Recent oper
 | Activity | Explanation |
 | --- | --- |
 | Stopped automatically with no players online | [Idle handling](/en/guide/server-power#idle) stopped it. Turn it off to keep the server running. |
-| The server process exited normally | Someone ran `/stop` in the game, or a plugin shut the server down. |
-| Stopped after reaching the disk quota | See [Disk full](/en/guide/server-resources#disk-full). |
+| The server process exited normally | Someone ran `/stop` or `/restart` in the game, or a plugin shut the server down. For restarts carried out by the platform, see [Restarting](/en/guide/server-power#restart). |
+| Stopped by the disk quota | See [Disk full](/en/guide/server-resources#disk-full). |
 | The host restarted; the server stayed stopped as set | See [Resume after a host restart](/en/guide/server-power#resume-after-host-restart). |
 
 ## Problems that must be solved on the host {#contact-admin}

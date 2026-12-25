@@ -12,12 +12,12 @@ This page explains how to take part in Felis development: the repository layout,
 | Path | Contents |
 | --- | --- |
 | `cmd/felis/` | The entry point of the `felis` binary: every subcommand (such as `api`, `operator`, `migrate`, `reaper`, `setup-link`, `manifests`, `db`, `update`) |
-| `charts/felis/` | The Helm chart that deploys Felis |
+| `charts/felis/` | The Helm chart that deploys Felis, including the alert rules `files/felis-alerts.yaml` |
 | `internal/` | The backend packages; see the table below |
 | `api/openapi.yaml` | The OpenAPI definition of the HTTP API, published at [/openapi.yaml](/openapi.yaml) |
 | `panel/` | The React and Vite web panel; `panel/dev/` is the local mock API |
 | `plugins/` | The Velocity, Limbo and Paper plugins and the loader mods; see [Server plugins](/en/reference/plugins) |
-| `deploy/` | The installer `install.sh`, the uninstall script `uninstall.sh`, the system server image Dockerfiles (`limbo/`, `lobby/`, `paper/`, `velocity/`), the Felis-nano Compose deployment `nano/`, the game component lock `game-stack.lock`, the alert rules `alerts/`, the CRD definitions `crd/`, the release asset script and the end-to-end test scripts |
+| `deploy/` | The installer `install.sh`, the uninstall script `uninstall.sh`, the system server image Dockerfiles (`limbo/`, `lobby/`, `paper/`, `velocity/`), the Felis-nano Compose deployment `nano/`, the game component lock `game-stack.lock`, the CRD definitions `crd/`, the release asset script and the end-to-end test scripts |
 | `assets/` | Brand icons; see [Brand icons](#brand-icons) |
 | `scripts/` | Development helper scripts, such as the icon export script `generate-icons.cjs` |
 | `Dockerfile` | The control-plane image |

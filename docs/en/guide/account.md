@@ -32,7 +32,7 @@ A session renews itself while in use and ends after 12 hours without activity. T
 | --- | --- | --- |
 | E-mail code | A [verified e-mail address](#email) | On the sign-in page, enter the e-mail address, select **Send Code**, and enter the 6-digit code from the e-mail. |
 | Passkey | A [registered passkey](#passkey) | On the sign-in page, select **Sign in with Passkey**. |
-| Authenticator (TOTP) | An [enabled authenticator](#totp) | On the sign-in page, select **Sign in with authenticator (TOTP)**, then enter the e-mail address or username and the current code. |
+| Authenticator (TOTP) | An [enabled authenticator](#totp) | On the sign-in page, select **Sign in with authenticator (TOTP)**, then enter the username or verified e-mail address and the current code. |
 | Sign-in link | [Created](/en/guide/administration#user-details) by the platform Owner | Open the link in a browser. It is valid for 24 hours and can be used once. |
 
 Run `/felis web` in the game to see the panel address. For the Owner and admins, see [Sign-in for the Owner and admins](/en/guide/administration#staff-sign-in).
@@ -55,7 +55,7 @@ A passkey signs in with a fingerprint, face recognition or the PIN of the device
 1. Under **Passkeys**, select **Add Passkey**, enter a **Device Nickname** and select **Continue**.
 2. Complete the verification in the browser.
 
-Passkeys require the panel to be opened at a domain with a trusted certificate. They cannot be registered at an IP address or with a self-signed certificate. If an account has only one passkey for the current domain and no verified e-mail address, that passkey cannot be deleted. Verify an e-mail address or register another passkey first.
+Passkeys require the panel to be opened at a domain with a trusted certificate. They cannot be registered at an IP address or with a self-signed certificate. If an account has only one passkey for the current domain and no usable e-mail address, authenticator or Owner password, that passkey cannot be deleted. Verify an e-mail address, set up an authenticator or register another passkey first.
 
 A passkey works only under the domain for which it was registered. After the platform has changed its domain, existing passkeys are marked "Registered under another domain". Register a new passkey, then delete the old one.
 
@@ -63,6 +63,12 @@ A passkey works only under the domain for which it was registered. After the pla
 
 1. Under **Authenticator and password**, select **Configure TOTP**, then **QR code**, and scan it with an app such as Google Authenticator or Microsoft Authenticator.
 2. Enter the 6-digit code shown in the app and select **Verify & enable**.
+
+To move to another phone or authenticator app, select **Replace authenticator** in the same place and set up the new authenticator with the same steps. The current authenticator keeps working until the new one is verified. It then stops working, other devices are signed out, and all API keys are revoked.
+
+If the authenticator is lost and no other sign-in method is available, ask the Owner for a [sign-in link](/en/guide/administration#user-details), sign in with it, and replace the authenticator.
+
+To stop using an authenticator, select **Remove authenticator**. This requires another sign-in method that works for the account.
 
 ## Linking a Minecraft account {#account-linking}
 
@@ -73,13 +79,15 @@ An account must be linked to a Minecraft account before it can claim, start, sto
 1. Run `/link` in the game to get a binding code.
 2. Under **Minecraft link**, enter the code and select **Link**.
 
-A Minecraft account can be linked to only one panel account. To use another one, select **Unlink** first, then link the new account. A regular user needs a verified e-mail address or a passkey for the current domain before unlinking their only Minecraft account. If linking fails, see [Linking or claiming fails](/en/operations/troubleshooting#account-link-errors).
+A Minecraft account can be linked to only one panel account. To use another one, select **Unlink** first, then link the new account. A regular user needs a verified e-mail address, a passkey for the current domain or an enabled authenticator before unlinking their only Minecraft account. An authenticator alone is insufficient while the username is the UUID of that Minecraft account. If linking fails, see [Linking or claiming fails](/en/operations/troubleshooting#account-link-errors).
 
-The Owner and admins can also link by profile name: choose an **Authentication source**, enter the **Minecraft profile name or UUID**, select **Look up profile**, then **Confirm profile link**.
+The Owner and admins can also link by profile name: choose an **Authentication source**, enter the **Minecraft profile name or UUID**, select **Look up profile**, then **Confirm profile link**. A profile linked this way is marked **Not confirmed in game**. Until it is confirmed, the profile has no administrator permissions in the game and cannot claim servers, start an account migration or [approve operator sign-ins](/en/guide/administration#operator-approval). To confirm it, join the game with that profile, run `/link`, and enter the binding code under **Minecraft link**.
 
 ## Signed-in devices {#sessions}
 
-**Signed-in devices** lists the browser sessions of the current account. If an unknown device appears, sign out its session or select **Sign out other devices**. Signing out other devices also revokes all API keys of the account.
+**Signed-in devices** lists the browser sessions of the current account. If an unknown device appears, sign out its session or select **Sign out other devices**. Signing out other devices also revokes all API keys and unused sign-in links of the account.
+
+The platform signs out other devices in this way automatically after a verified e-mail address is changed, an authenticator is replaced or removed, a passkey is deleted, a Minecraft account is unlinked, or the Owner password is changed or removed. Scripts that use an API key then need a new key.
 
 ## API keys {#api-keys}
 
@@ -92,16 +100,16 @@ An account can have up to 10 keys. After a key is revoked with **Revoke**, scrip
 
 ## Theme {#panel-appearance}
 
-Select **Theme** at the bottom of the sidebar (in the top bar on mobile devices) and choose **Light**, **Dark** or **System**. The choice is stored in the current browser.
+Select **Theme** in the top bar and choose **Light**, **Dark** or **System**. The choice is stored in the current browser.
 
 ## Transfer to another account {#account-migration}
 
-After a change of Minecraft account, all servers of the old panel account can be transferred to the new one:
+After a change of Minecraft account, all servers of the old panel account and their backups can be transferred to the new one:
 
 1. Run `/felis migrate` in the game with the old account.
-2. Sign in to the old account in the panel, open **Account → Account migration**, and confirm the identity with **Confirm with passkey** or **Send a code to my email**.
-3. Enter the **Account ID** shown on the **Account** page of the new account and select **Issue code**. The transfer code is shown once and is valid for 10 minutes.
-4. Sign in to the new account, enter the transfer code under **Account migration**, and select **Redeem**.
+2. Sign in to the old account in the panel, open **Account → Account migration**, and confirm the identity. If the account has a passkey for the current domain, select **Confirm with passkey**. Otherwise, enter the 6-digit code shown in the authenticator, or select **Send a code to my email**. If none of the three is set up, first add an authenticator on the **Account** page.
+3. Within 10 minutes of the confirmation and in the same browser, enter the **Account ID** shown on the **Account** page of the new account and select **Issue code**. The transfer code is shown once and is valid for 10 minutes.
+4. Sign in to the new account, enter the transfer code under **Account migration → Redeem a transfer code**, and select **Redeem**.
 
 ::: warning
 After the transfer, the old account is retired. Scheduled tasks of the transferred servers are turned off until the new account has reviewed and saved them again.

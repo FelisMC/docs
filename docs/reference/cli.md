@@ -11,7 +11,7 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 
 安装器在主控主机上写入管理员命令 `/usr/local/bin/felis`。它是一个调用 `k3s kubectl` 的脚本，以两种方式执行子命令：
 
-- **在主机上执行**：`status`、`logs`、`mirror-build-tools` 与 `node` 的 `list`、`token`、`allow-peer`、`revoke-peer` 直接调用 `k3s kubectl`、`k3s token` 或 `firewall-cmd`。
+- **在主机上执行**：`status`、`logs`、`mirror-build-tools` 与 `node` 的 `list`、`token`、`allow-peer`、`revoke-peer`、`allow-controller`、`revoke-controller` 直接调用 `k3s kubectl`、`k3s token` 或 `firewall-cmd`。
 - **在 felis-api 中执行**：其余子命令通过 `kubectl exec` 在 Deployment `felis-api` 的 `api` 容器中运行同名的 `felis` 子命令。终端可交互时以交互方式运行，因此 `break-glass` 等全屏控制台可以直接使用。这类命令要求 felis-api 正在运行。
 
 `converge`、`domain` 与 `node` 的 `approve`、`fence` 以[平台任务](/operations/#task-rules)的形式交给 felis-api 执行：与面板共用同一个任务位，任务出现在面板的任务记录中，审计记录的执行者为 `command-line`。命令等待任务结束后输出任务日志，任务成功时退出状态为 0，失败时为 1。
@@ -20,7 +20,7 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 
 - 管理员 kubeconfig `/etc/rancher/k3s/k3s.yaml` 仅 root 可读，所有子命令都须以 `sudo` 运行。
 - `felis`、`k3s` 与 `helm` 位于 `/usr/local/bin`。Rocky Linux、AlmaLinux、CentOS 与 RHEL 的 `sudo` 不搜索该目录，因此安装器在 `/usr/bin` 中创建指向它们的链接。仍出现 `command not found` 时，重新运行安装命令，或使用完整路径，例如 `sudo /usr/local/bin/felis status`。
-- `felis -h` 列出管理员命令的子命令；在 felis-api 中执行的子命令支持 `felis <子命令> -h` 显示其参数。
+- `felis -h` 列出管理员命令的子命令；在 felis-api 中执行的子命令支持 `felis <子命令> -h` 显示其用法。
 - 在 felis-api 中执行的子命令，参数可使用一个或两个短横线：`-new-link` 与 `--new-link` 等价。
 - 控制面命名空间默认为安装时的 `FELIS_NAMESPACE`（默认 `felis`），运行时可用同名环境变量覆盖，例如 `sudo FELIS_NAMESPACE=felis felis status`。
 - 退出状态：成功为 0；失败或检查发现问题为 1；用法错误为 2。
@@ -43,7 +43,7 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 | [`felis mirror-build-tools`](#mirror-build-tools) | 主机 | 立即运行一次构建工具同步 | 无 |
 | [`felis converge`](#converge) | felis-api | 修复玩家入口，为较早创建的服务器补全默认设置 | 「平台设置 → 访问与安全」→「系统服务器补全」 |
 | [`felis domain`](#domain) | felis-api | 检查或更换根域名 | 「平台设置 → 访问与安全」→「访问方式与域名」→「根域名」 |
-| [`felis node`](#node) | 主机；`approve`、`fence` 在 felis-api | 列出节点、生成接入令牌、维护节点的防火墙放行规则，批准与隔离工作节点 | 「平台设置 → 分布式」 |
+| [`felis node`](#node) | 主机；`approve`、`fence` 在 felis-api | 列出节点、生成接入令牌、维护节点的防火墙放行规则，批准工作节点与隔离失联节点 | 「平台设置 → 分布式」 |
 | [`felis server-migrate`](#server-migrate) | felis-api | 将停止的服务器迁移到另一个节点 | 服务器控制台页的「停服迁移」 |
 | [`felis nano setup`](#nano-setup) | Felis-nano 容器 | 在 Felis-nano 上创建所有者并输出一次性初始化链接 | 无 |
 
@@ -58,7 +58,7 @@ sudo felis setup-link [-new-link] [-public-host <地址>]
 ```
 
 - 登录空间和大厅系统服务器不存在时先创建它们；创建失败只输出提示，不影响设置链接。
-- 所有者已存在时只输出面板地址；指定 `-new-link` 时签发新的设置链接。已拥有登录凭据的账户不会被重置。
+- 所有者已存在时只输出面板地址；指定 `-new-link` 时签发新的设置链接。所有者已有任何登录方式（包括密码）时拒绝签发，请使用 [`felis break-glass`](#break-glass)。
 - 未设置根域名时，`-public-host` 指定本次链接使用的 IP 地址或主机名。省略时使用平台记录的[公网地址](/guide/requirements#public-address)，没有公网地址时使用节点地址。
 - 安装器在安装结束时运行一次该命令。
 
@@ -80,10 +80,10 @@ sudo felis break-glass
 | --- | --- |
 | **Provision or reset the Owner account** | 创建或重置所有者，输出一次性设置链接，并重新启用本地会话登录。 |
 | **Add an Operator account** | 新增一个管理员账户，不改变全局登录设置。 |
-| **Halt a running server** | 停止一台服务器。 |
+| **Halt a running server** | 停止一台服务器，执行前须确认。正在执行且稍后会重新启动该服务器的计划任务随之结束。 |
 | **Back up a world now (Sync)** | 归档一台服务器的世界。 |
 
-已存在管理人员账户时，控制台先通过邮件验证码确认执行者；无法验证时须输入 `OVERRIDE` 才能继续。每次运行都写入来源为 `break-glass` 的审计记录。
+已存在管理人员账户时，控制台先通过邮件验证码确认执行者；无法验证时须输入 `OVERRIDE` 才能继续。每次运行都写入来源为 `break-glass` 的审计记录。控制台 30 分钟没有按键时自动关闭。
 
 **面板**：无。该控制台按设计在没有面板时也能使用。
 
@@ -118,11 +118,12 @@ sudo felis status
 持续输出控制面组件的日志，按 Ctrl+C 结束。
 
 ```bash
-sudo felis logs [api|operator|postgres|registry] [kubectl logs 参数]
+sudo felis logs [api|operator|postgres|velocity|artifacts|registry] [kubectl logs 参数]
 ```
 
-- 未指定组件时输出 felis-api 的日志。
+- 未指定组件时输出 felis-api 的日志；组件名称不在上述范围内时，退出状态为 2。
 - 组件之后的参数原样传给 `kubectl logs`，例如 `sudo felis logs operator --tail=100`。
+- 启用主控高可用后，`velocity` 输出全部主控上游戏代理的日志，每行以 Pod 名称开头。
 
 ### felis doctor {#doctor}
 
@@ -134,7 +135,7 @@ sudo felis doctor
 
 - 按看门狗 CronJob 的参数执行看门狗的全部检查，另外检查该 CronJob 是否被暂停或最近一次运行失败、告警能否送达，以及心跳地址是否可用。
 - 不发送邮件，不发送心跳，也不改变看门狗的状态，可随时运行。
-- 退出状态：全部检查通过为 0，发现任何问题为 1。
+- 退出状态：全部检查通过为 0，发现任何问题为 1。没有配置邮件服务时，告警一项显示为未检查，不影响退出状态。
 
 **另见**：[诊断](/operations/monitoring#diagnostics)、[故障排查](/operations/troubleshooting#first-steps)。
 
@@ -145,12 +146,13 @@ sudo felis doctor
 检查 felis-api 的已安装版本与可用版本，不做任何更改。
 
 ```bash
-sudo felis update
+sudo felis update [--window-check]
 ```
 
 - 发布版比较已安装版本与最新的稳定发布版；开发快照比较构建所用的提交与 `main` 分支的最新提交。
 - CronJob `felis-update-check` 每天以 `felis update --record` 运行，并保存结果供面板显示。
 - 集群安装通过在主控主机上重新运行安装命令升级。检查结束时会给出这一做法，`--apply` 会被拒绝。
+- `--window-check` 只检查面板中设置的维护窗口：窗口已设置且尚未开始时，退出状态为 1。安装命令在升级前执行该检查。
 
 **面板**：「维护与备份 → 版本更新」的「组件版本」卡片。
 
@@ -166,6 +168,7 @@ sudo felis db audit-export [-since 日期] [-until 日期] > audit.jsonl
 
 - `-since`（含）和 `-until`（不含）接受日期（`2026-01-31`，按 UTC 零点）或 RFC 3339 时间点。
 - 记录输出到标准输出，以重定向保存到主机上的文件。
+- 输出超过 10 分钟无人读取时，命令以退出状态 1 结束。
 
 **面板**：「维护与备份 → 备份」→「导出审计日志」。
 
@@ -230,6 +233,8 @@ felis node token list
 felis node token revoke <令牌 ID>
 felis node allow-peer <地址或网段>
 felis node revoke-peer <地址或网段>
+felis node allow-controller <地址或网段>
+felis node revoke-controller <地址或网段>
 felis node approve -name <节点>
 felis node fence [-yes] -name <节点>
 ```
@@ -242,11 +247,13 @@ felis node fence [-yes] -name <节点>
 | `token revoke` | 撤销一个尚未使用的接入令牌，令牌 ID 为 6 个字符。 |
 | `allow-peer` | 在 firewalld 中允许指定地址访问 k3s API（6443/tcp）与 VXLAN（8472/udp）。 |
 | `revoke-peer` | 撤销 `allow-peer` 添加的规则。 |
+| `allow-controller` | 在 firewalld 中允许另一台主控访问 k3s API（6443/tcp）、etcd（2379–2380/tcp）、kubelet（10250/tcp）与 VXLAN（8472/udp）。 |
+| `revoke-controller` | 撤销 `allow-controller` 添加的规则。 |
 | `approve` | 批准一个已加入的工作节点，使其可以运行游戏服务器，检查项见[批准被拒绝](/guide/distributed#node-approval)。 |
-| `fence` | 隔离一个失联的工作节点：设为不可调度，撤销批准，并释放其上的服务器以便在其他节点启动。未指定 `-yes` 时只说明影响，不做任何更改。 |
+| `fence` | 隔离一个失联的工作节点或主控：设为不可调度，撤销批准，并释放其上的服务器以便在其他节点启动。未指定 `-yes` 时只说明影响，不做任何更改。 |
 
-- `allow-peer` 与 `revoke-peer` 要求 firewalld 正在运行；未运行时命令提示须手动配置这两个端口。
-- `approve` 与 `fence` 在 felis-api 中以平台任务执行，`fence` 只接受已失联的工作节点。
+- `allow-peer`、`revoke-peer`、`allow-controller` 与 `revoke-controller` 要求 firewalld 正在运行；未运行时命令列出须手动配置的端口，退出状态为 1。
+- `approve` 与 `fence` 在 felis-api 中以平台任务执行。`fence` 只接受已失联的节点，并拒绝隔离 felis-api 所在的主控与最后一台在线主控。
 - 在工作节点上加入集群使用工作节点上的 `felis node join`，见[接入工作节点](/guide/distributed#add-workers)。
 
 **面板**：「平台设置 → 分布式」→「执行节点」。
@@ -306,9 +313,11 @@ sudo docker compose exec -u 0 felis-nano felis nano setup [-config path] [-publi
 | `update --record` | CronJob `felis-update-check`。 |
 | `mirror-build-tools` | CronJob `felis-build-tools`。 |
 | `reaper` | CronJob `felis-reaper`：世界清理与备份保留。 |
+| `offsite`、`restore-host` | CronJob `felis-offsite`，以及面板启动的异地副本与重建 Job。 |
 | `archive-serve` | Deployment `felis-archive`。 |
 | `registry-gate` | 镜像仓库的访问控制边车 `gate`。 |
 | `install-self`、`install-server`、`launch` | 使用服务端软件的服务器 Pod：复制 felis 二进制、安装服务端、启动服务器。 |
 | `backup`、`restore`、`stage-world`、`files`、`export`、`fetch-context`、`scan-gate`、`push-image` | 控制面创建的 Job 与初始化容器。 |
 | `node-io` | DaemonSet `felis-node-io`：向 felis-api 提供所在节点的磁盘读写计数。 |
+| `controller-watch` | DaemonSet `felis-controller-watch`，仅在使用主控高可用时存在：释放失联主控占用的存储卷。 |
 | `egress-gate`、`init-forwarding`、`init-volume` | 初始化容器与边车。 |

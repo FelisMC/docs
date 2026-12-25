@@ -17,15 +17,17 @@ Felis 运行在 k3s 上，由 Helm chart `felis` 部署。控制面镜像中的 
 | felis-operator | Deployment `felis-operator` | 协调每台服务器的 `MinecraftServer` 自定义资源，创建并维护其 Pod、Service 和世界卷，并判断服务器是否就绪（通常通过 RCON） |
 | PostgreSQL | Deployment `felis-postgres`，数据位于卷 `felis-postgres-data` | 保存账户、服务器归属、配额、审计日志和备份索引 |
 | 镜像仓库 | Deployment `registry`，带访问控制边车 `gate` | 存放构建产出的镜像，以及构建工具与 Java 运行时的镜像副本 |
+| 下载缓存 | Deployment `felis-artifacts`，数据位于卷 `felis-artifacts` | 缓存各服务器下载的服务端软件 |
 | 归档服务 | `minecraft` 命名空间中的 Deployment `felis-archive`，数据位于卷 `felis-backups` | 保存世界备份与回收归档 |
 | 节点磁盘采样 | DaemonSet `felis-node-io`，每个节点一个 Pod，不持有任何凭据 | 读取所在节点的 `/proc/diskstats`，向 felis-api 提供磁盘读写计数，面板据此计算磁盘读写延迟 |
-| 游戏代理 | Deployment `felis-velocity`（Velocity + Felis 代理插件），通过 hostPort 在控制节点上监听游戏端口 | 接受玩家连接，验证身份，按域名和玩家进入策略路由，唤醒休眠服务器 |
+| 主控监视 | DaemonSet `felis-controller-watch`，每台主控一个 Pod，仅在使用[主控高可用](/guide/distributed#controller-ha)时存在 | 主控断电后释放其占用的存储卷，使数据库等组件在其他主控上启动 |
+| 游戏代理 | Deployment `felis-velocity`（Velocity + Felis 代理插件），通过 hostPort 在控制节点上监听游戏端口；使用[主控高可用](/guide/distributed#controller-ha)时为 DaemonSet，每台主控各运行一个 | 接受玩家连接，验证身份，按域名和玩家进入策略路由，唤醒休眠服务器 |
 | 登录空间 | `minecraft` 命名空间中的系统服 `login`（Limbo + Felis 登录插件） | 为尚未绑定面板账户的玩家完成游戏内登录。见[登录空间镜像](/reference/limbo) |
 | 正式大厅 | 系统服 `lobby`（Paper + Felis 大厅插件 + LuckPerms） | 玩家认证后的中转区，提供服务器菜单。见[大厅镜像](/reference/lobby) |
 | 游戏服务器 | `minecraft` 命名空间中的 Pod 与世界卷，每台服务器一个 `MinecraftServer` 资源 | 运行用户的 Minecraft 服务器：使用白名单镜像，或在 Java 运行时镜像上运行安装到世界卷中的服务端软件 |
 | 镜像构建 | `felis-build` 命名空间中的 Job | 使用 BuildKit 构建投稿的整合包镜像，使用 Trivy 扫描 |
 | Cloudflare 连接器 | Deployment `felis-cloudflared`，仅在访问方式为 Cloudflare Tunnel 时存在 | 将面板经 Cloudflare Tunnel 暴露到公网 |
-| 定时任务 | CronJob `felis-watchdog`、`felis-db-backup`、`felis-update-check`、`felis-build-tools`、`felis-reaper` | 健康检查与告警、数据库备份、版本检查、构建工具镜像同步、世界清理。见[定时任务](/operations/#scheduled-tasks) |
+| 定时任务 | CronJob `felis-watchdog`、`felis-db-backup`、`felis-offsite`、`felis-update-check`、`felis-build-tools`、`felis-reaper` | 健康检查与告警、数据库备份、异地副本、版本检查、构建工具镜像同步、世界清理。见[定时任务](/operations/#scheduled-tasks) |
 
 ## 单机部署 {#single-node}
 
@@ -66,18 +68,18 @@ chart 默认启用网络策略（Helm 参数 `networkPolicies.enabled`），各�
 `minecraft` 命名空间：
 
 - **入站**：默认拒绝全部入站连接。游戏服务器的游戏端口 25565 只接受游戏代理的连接，RCON 端口 25575 只接受 felis-api 与 felis-operator 的连接。
-- **游戏服务器出站**（`felis-server-egress`）：只允许访问集群 DNS 和公网。私有、回环、链路本地、组播与保留地址段始终被排除；安装器另外把主机与各节点自身的全部地址写入 `networkPolicies.serverEgressDenyCIDRs`，公网地址也一并排除。加入新节点后，在控制节点上重新运行安装命令以更新该列表，手动添加的地址段予以保留。
+- **游戏服务器出站**（`felis-server-egress`）：只允许访问集群 DNS、下载缓存的端口 8090 和公网。公网规则中，私有、回环、链路本地、组播与保留地址段始终被排除；安装器另外把主机与各节点自身的全部地址写入 `networkPolicies.serverEgressDenyCIDRs`，公网地址也一并排除。加入新节点后，在控制节点上重新运行安装命令以更新该列表，手动添加的地址段予以保留。
 - **登录空间**（`felis-login-to-internal-api`）：游戏服务器中只有登录空间可以访问 felis-api 的内部接口 8081。
 
 `felis` 命名空间：
 
-- **PostgreSQL**：只接受 felis-api、数据库备份、版本检查、看门狗、构建工具同步与世界清理任务，以及世界备份任务的连接。
-- **镜像仓库**：只接受 `felis-build` 命名空间、felis-api 与构建工具同步任务的连接；多机部署中工作节点的地址通过 `networkPolicies.registryNodeCIDRs` 放行。
+- **PostgreSQL**：只接受 felis-api、数据库备份、异地副本、版本检查、看门狗、构建工具同步与世界清理任务，以及世界备份任务的连接。
+- **镜像仓库**：只接受 `felis-build` 命名空间、felis-api、构建工具同步任务与异地副本任务的连接；多机部署中工作节点的地址通过 `networkPolicies.registryNodeCIDRs` 放行。
 - **felis-api**：外部接口对所有来源开放，内部接口 8081 只接受控制面组件、游戏代理、构建任务、登录空间和世界维护任务的连接。访问方式为 Cloudflare Tunnel 时，外部接口只接受 Cloudflare 连接器的连接，Service `felis-api` 改为 ClusterIP，不再开放 NodePort。
 
 `felis-build` 命名空间：构建任务不接受入站连接，出站只允许访问集群 DNS、镜像仓库和 felis-api 的内部接口；需要从外部软件源下载依赖时，以 `networkPolicies.packageSourceCIDRs` 放行对应地址。
 
-以下 Helm 参数用于添加例外，设置方法见[Helm 参数](/reference/configuration#helm-values)。面板不提供这些设置，且重新运行安装命令会将其恢复为默认值。
+以下 Helm 参数用于添加例外，设置方法见[Helm 参数](/reference/configuration#helm-values)。面板不提供这些设置。修改后的参数在重新运行安装命令和升级后继续生效。
 
 | 参数 | 作用 |
 | --- | --- |
@@ -100,17 +102,17 @@ chart 默认启用网络策略（Helm 参数 `networkPolicies.enabled`），各�
 1. 玩家连接 `<服务器>.<root_domain>` 或根域名。游戏代理以 online-mode 运行，通过内部接口的会话验证向 Mojang 及已配置的认证源确认玩家身份。
 2. 游戏代理按[玩家进入策略](/guide/player-entry#entry-policy)决定去向。要求绑定面板账户时，新连接首先进入登录空间；尚未绑定的玩家在那里取得绑定码，并在面板完成绑定。
 3. 绑定完成后，登录空间请求放行；游戏代理再次确认绑定状态，把玩家送往正式大厅或之前记住的目标服务器。
-4. 目标服务器休眠时，游戏代理调用内部接口唤醒它，玩家在大厅等待；服务器就绪后，代理把玩家传送过去，并上报进服事件。
+4. 目标服务器休眠时，游戏代理调用内部接口唤醒它，玩家在正式大厅或登录空间等待；服务器就绪后，代理把玩家传送过去，并上报进服事件。
 
 各步骤的消息顺序见[时序图](/reference/sequence-diagrams)，插件的行为见[服务端插件](/reference/plugins#velocity-routing)。
 
 ### 平台任务 {#platform-tasks}
 
-所有者在面板中执行的平台任务（访问方式、根域名、上传存储、系统服务器补全、工作节点的批准与隔离）按以下方式执行：
+所有者在面板中执行的平台任务（例如访问方式、根域名、凭据轮换、数据库备份、异地副本、健康检查、工作节点的批准与隔离）按以下方式执行：
 
 1. 面板以所有者的登录会话调用 `owner` 等级的平台任务接口。
-2. felis-api 只接受固定的操作列表并校验参数，在自身进程中执行任务，通过其 ServiceAccount 获准的 Kubernetes 权限修改 Secret `felis-config`、Service、Deployment 和节点。
-3. 同一时刻只运行一项任务。更改访问方式、根域名或上传存储的任务在完成后重启 felis-api，使新配置生效。
+2. felis-api 只接受固定的操作列表并校验参数，通过其 ServiceAccount 获准的 Kubernetes 权限修改 Secret `felis-config`、Service、Deployment 和节点。数据库的备份、校验、删除与恢复，以及异地副本的同步、读取、接管与重建，在 felis-api 创建的 Job 中执行；其余任务由 felis-api 自身的进程执行。
+3. 同一时刻只运行一项任务。更改访问方式、根域名、上传存储或轮换凭据（转发密钥除外）的任务在完成后重启 felis-api，使新配置生效；重启完成之前不接受新的任务。恢复数据库和从异地副本重建平台时，felis-api 与 felis-operator 在数据库恢复期间停止运行，面板随之不可用；felis-api 重新启动后继续跟踪该任务。
 4. 已完成任务的状态和日志保存在 `felis` 命名空间的 ConfigMap 中，重启后仍可查看；每项任务记入审计日志。
 
 完整的操作列表见[面板中执行的操作](/operations/#panel-host-operations)，接口说明见[平台任务接口](/reference/api#platform-tasks)。

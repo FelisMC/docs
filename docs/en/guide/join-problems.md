@@ -53,10 +53,10 @@ The message is "Connection timed out" or "Connection refused", or the server lis
 | You're not allowed to start « X ». | The autostart policy of the server does not let this player start it. | Start the server in the panel, or change the [autostart policy](/en/guide/server-power#autostart). |
 | « X » is under maintenance (restore, backup or file edit). Please try again shortly. | A backup, restore or file change is in progress. | Try again later. |
 | The cluster is at capacity right now — « X » can't start. Please try again later. | The number of running servers has reached its limit. | Stop other servers, or change the [running server limit](/en/guide/platform-settings#wake-policy). |
-| « X » failed to start and its automatic retries are spent. | The server failed to start several times. | See [Server does not start](/en/guide/server-problems). |
+| « X » failed to start or stopped after crashing, and is no longer started automatically. The owner can check its log in the panel and start it again. | The server failed to start several times, or stopped after repeated crashes. | See [Server does not start](/en/guide/server-problems). |
 | « X » sat idle too long and its world is being archived, so it can't start. | Nobody joined the server for a long time, and its world is being moved to the archive. | See [Servers nobody joins](/en/guide/delete-server#idle-removal). |
 | « X » has been given up or is being deleted, so it can't be started. | The owner gave the server up, or an admin is deleting it. | Until it is processed, this can be [undone](/en/guide/delete-server#give-up-or-delete) on the server page. |
-| Automatic startup was refused. Contact the administrator to check permissions, maintenance and capacity. | The player connected directly to this server, and it could not start for one of the reasons above. | Check the autostart policy, any running backup or restore, and the running server limit, in this order. |
+| The node that runs « X » is offline, so it can't start right now. Please try again later. | In a distributed deployment, the node that runs the server has lost its connection to the platform. | Bring the node back online. If it cannot be recovered, perform a [manual failover](/en/guide/distributed#manual-failover). |
 | Couldn't start « X » right now. Try again shortly. | The start failed for another reason. | Try again later. If it continues, check the status of the server in the panel. |
 
 ## Waiting for a start {#waiting}
@@ -67,8 +67,16 @@ These messages mean that the server is starting. Stay connected:
 - "Waiting for « X » to start. Connection proceeds automatically when ready."
 - "« X » is still starting (N min so far); you'll be moved in when it's ready."
 - "« X » timed out starting; retrying automatically (attempt N)…"
+- "« X » was started not long ago. It starts again once the start cooldown ends, and you'll be moved in when it's ready."
+- "« X » is still in its start cooldown. It starts once the cooldown ends, and you'll be moved in when it's ready."
+- "Couldn't reach « X »; trying again shortly…"
+- "Felis is temporarily unavailable. You're still waiting for « X » and will be moved in when it's ready."
 
-By default, one start may take up to 5 minutes; the [start time limit](/en/guide/server-settings#change-settings) can be changed on the **Settings** tab of the server. After a timeout, it is retried automatically, up to 3 times. After "Timed out waiting for « X »." or "« X » is taking longer than expected to start. Reconnect later.", check the status of the server in the panel; see [Server does not start](/en/guide/server-problems).
+The platform Owner sets the length of the start cooldown; see [Startup and wake policy](/en/guide/platform-settings#wake-policy).
+
+"« X » was stopped, so you're no longer waiting for it." means that the server was stopped during the wait. Reconnecting requests a start again.
+
+By default, one start may take up to 5 minutes; the [start time limit](/en/guide/server-settings#change-settings) can be changed on the **Settings** tab of the server. After a timeout, it is retried automatically, up to 3 times. After "Timed out waiting for « X »." or "« X » is taking longer than expected to start. …", check the status of the server in the panel; see [Server does not start](/en/guide/server-problems).
 
 ## Held in the login space {#login-space}
 
@@ -79,13 +87,15 @@ By default, one start may take up to 5 minutes; the [start time limit](/en/guide
 | Login service unavailable, please reconnect shortly. | Reconnect later. If it continues, see [Players cannot join](/en/operations/troubleshooting#players-cannot-join). |
 | Could not reach the lobby. Please reconnect. | Reconnect. If it continues, confirm under **Admin → Login & lobby** that the lobby is running. |
 | Finish signing in before joining a server. | Complete the [first web sign-in](/en/guide/players#first-sign-in). |
+| Login verification is temporarily unavailable. Please wait and try again. | The Felis control plane does not respond. Try again later. |
+| The player entry settings have just changed. Please reconnect. | The [player entry policy](/en/guide/player-entry#entry-policy) was changed during the sign-in. Reconnect. |
 | Your account is no longer linked. Reconnect to sign in again. | The link between the game identity and the panel account was removed. Reconnect and sign in again. |
 
 Messages during the web sign-in:
 
 | Message | Solution |
 | --- | --- |
-| The binding code is invalid or expired. Obtain a new code. | Reconnect to the server, or run `/link` in the game to get a new code. |
+| The code is invalid or has expired. Obtain a new one. | The binding code was entered incorrectly, has been used or has expired. Reconnect to the server, or run `/link` in the game to get a new code. |
 | The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel. | The account may not sign in to the panel. Playing is not affected. An account that needs to manage a server can be [added as a collaborator](/en/guide/collaborators). |
 | This is a staff account — use Operator sign-in instead. | Admins and the Owner sign in on the admin console; see [Sign-in for the Owner and admins](/en/guide/administration#staff-sign-in). |
 
@@ -97,7 +107,7 @@ If the sign-in page does not open and its address starts with `10.`, `172.16`–
 | --- | --- |
 | Couldn't connect you to « X ». Reason: … | The text after "Reason" comes from the game server. Use the table below. |
 | « X » disconnected you. Reason: … | Same as above. |
-| « X » has stopped. | The server was stopped, or hibernated because nobody was online. Join again. |
+| « X » has stopped. | The server was stopped, or is no longer started automatically after repeated crashes or failed starts. If it was stopped, joining again requests a start; for the other two cases, see [Server does not start](/en/guide/server-problems). |
 | Lost the connection to « X »; you'll be moved back in once it's up again. | Stay connected. |
 
 | Reason given | Solution |

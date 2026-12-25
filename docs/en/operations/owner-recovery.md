@@ -34,15 +34,16 @@ This requires root access to the host, and the panel service and the database mu
 5. Under **Owner username**, enter the username of the existing Owner (`owner` by default). Leave **Owner email** empty to keep the current address. If that address can no longer be used, or someone else may control it, enter a new one.
 6. Copy the sign-in link shown at the end and open it in a browser. It is valid for 30 minutes and can be used once. If it contains a private address on a cloud server, replace that address with the public IP address.
 
-Press Esc at any time to quit without changing anything.
+While the console asks for the code or for `OVERRIDE`, Esc returns to the username step; at any other step, Esc quits. Quitting before the sign-in link is shown changes nothing. The console closes after 30 minutes without a key press.
 
 ### Settings after the recovery {#after-recovery}
 
-The recovery removes the password and the TOTP authenticator of the Owner. Passkeys are kept. After signing in, complete these steps on the **Account** page:
+The recovery removes the password and the TOTP authenticator of the Owner. Passkeys are kept. It also ends every session of the Owner and revokes the Owner's API keys and remembered devices. After signing in, complete these steps on the **Account** page:
 
 1. Under **Authenticator and password**, configure TOTP again and set a password.
 2. Under **Passkeys**, delete the passkeys that no longer work. As long as the account has a passkey for the current domain, e-mail codes cannot be used.
 3. If the e-mail address has changed, verify it again under **Email Verification**.
+4. If automation uses an API key of the Owner, create a new key for it.
 
 ## Preventing another lockout {#prevention}
 
@@ -57,7 +58,7 @@ The recovery removes the password and the TOTP authenticator of the Owner. Passk
 | Item | Effect |
 | --- | --- |
 | Add an Operator account | Creates an admin account and shows its sign-in link |
-| Halt a running server | Stops a running server |
+| Halt a running server | Stops a running server after a confirmation |
 | Back up a world now (Sync) | Backs up a world immediately |
 
 ### If the command does not run {#break-glass-unavailable}
@@ -66,4 +67,4 @@ If the command reports that the panel service is not running, restore the servic
 
 ### Audit records {#recovery-audit}
 
-Emergency actions are recorded in the audit log: a recovery with a code as `break_glass.recovery`, a recovery with `OVERRIDE` as `break_glass.root_override`, and a new admin as `break_glass.operator_create`. For `OVERRIDE`, the field `otp_skipped` in the record states why no code was used.
+Emergency actions are recorded in the audit log: a recovery with a code as `break_glass.recovery`, a recovery with `OVERRIDE` as `break_glass.root_override`, a new admin as `break_glass.operator_create`, and a stopped server as `break_glass.halt`. For `OVERRIDE`, the field `otp_skipped` in the record states why no code was used.

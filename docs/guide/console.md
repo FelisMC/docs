@@ -24,7 +24,9 @@ description: 查看服务器日志、发送命令、查看停止后的日志与�
 | `time set day` | 将时间设为白天 |
 | `save-all` | 立即保存世界 |
 
-更多命令见[游戏命令](/guide/game-settings#commands)。操作员级别的协作者不能执行 `op`、`deop`、`lp` 等权限命令。
+更多命令见[游戏命令](/guide/game-settings#commands)。操作员级别的协作者不能执行 `op`、`deop`、`lp` 等权限命令，也不能通过 `execute` 间接执行。
+
+`stop` 与 `restart` 的效果与「停止」和「重启」按钮相同，见[启动、停止与休眠](/guide/server-power#stop)。备份正在复制世界时，`stop` 以外的命令会被拒绝，复制完成后可重新发送。
 
 发送后连接中断时，面板保留输入的内容并提示结果不确定。请先在日志中确认命令是否已经执行，再决定是否重新发送。
 

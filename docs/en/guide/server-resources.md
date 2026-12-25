@@ -20,6 +20,8 @@ The **Monitoring** tab shows the current CPU, memory and disk usage, and charts 
 | Memory | Usage and limit of the whole server process, including memory outside the Java heap. It is therefore higher than the value shown by plugins. |
 | Disk usage | Space used, the quota, and the time of the last measurement. |
 
+After **Memory** or **CPU Limit** is changed, usage is shown against the limits currently in force until the server is restarted.
+
 **Activity** lists recent starts, stops and crashes with their causes. The charts start over after the platform restarts.
 
 ## Memory {#memory}
@@ -50,18 +52,22 @@ If all servers on the platform lag, the host is usually overloaded. If only some
 
 - Usage covers worlds, plugins, configuration, logs and temporary files, and is still measured after the server stops. Backups do not count towards this quota.
 - The platform measures about once a minute. With many servers or large files, updates may be delayed, so usage may exceed the quota for a short time.
-- After 3 failed measurements in a row, the platform treats the quota as full.
-- Before uploading, extracting or copying files, the platform checks the remaining space and refuses the operation if there is not enough.
+- One measurement covers up to 5 minutes and 10 million files and folders. A measurement that reaches a limit is incomplete, and the usage shown is a lower bound.
+- After 3 failed or incomplete measurements in a row, a running server is not affected while the known usage is below the quota. If the known usage is at least 90% of the quota, or no usage has been determined yet, starting and restarting are blocked until a measurement succeeds.
+- Before uploading, extracting or copying files, the platform checks the remaining space and refuses the operation if there is not enough. If the space runs out during packing, the operation is cancelled and an existing archive of the same name is kept.
+- A file operation interrupted by a power loss or similar leaves temporary files behind. The platform removes them after a few hours.
 - If the disk of the host is full, writes may fail even when the quota has space left.
 - If the cluster uses a storage class that enforces volume sizes, the quota should not exceed the size of the world volume at creation.
 
 ### Disk full {#disk-full}
 
-At 90% of the disk quota, the panel shows a warning. At 100%, the server stops and cannot start until usage goes down:
+At 90% of the disk quota, the panel shows a warning. At 100%, the server stops and cannot start until usage goes down; the message that refuses a start names the last measured usage and the quota. To solve this:
 
 1. Increase **Storage** under **Settings → Resources** and save; or open the **Files** tab and delete files that are not needed, for example old logs in `logs`, old worlds left after renaming, and archives that have been extracted. The file manager works while the server is stopped.
 2. Wait a few minutes until **Disk usage** on the **Monitoring** tab shows a new sample time and the usage is below the quota.
 3. Select **Wake**. The server does not start again by itself.
+
+While the **Monitoring** tab shows "Measuring the disk usage failed 3 times in a row", the server cannot be started or restarted; a running server is not affected. The usual cause is too many files: on the **Files** tab, pack folders that contain many small files, then delete the original folders. The restriction ends after a successful measurement below the quota.
 
 If the panel keeps showing "Current disk usage is unavailable", [check the state of the platform](/en/operations/troubleshooting#check-status) on the host.
 
@@ -76,3 +82,5 @@ The platform Owner can limit how many servers each account owns and their total 
 All servers count towards the quota, including stopped ones. Lowering a quota does not affect existing servers.
 
 If the account has a CPU quota, every server must have a **CPU Limit** before its memory or storage can be increased.
+
+On a server without an owner, managers can only reduce the memory, storage and CPU limit; only a platform administrator can raise them.

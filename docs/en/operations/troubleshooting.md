@@ -38,9 +38,9 @@ Two kinds of problems can be examined in the panel first: for messages shown by 
 | A server cannot be stopped | [A server does not stop](#server-wont-stop) |
 | A server keeps running with nobody online | [An idle server does not hibernate or stop](#idle-stop) |
 | An idle server stops instead of hibernating | [An idle server stops instead of hibernating](#hibernate-fallback) |
-| The panel shows "Resume is waiting for memory" | [Resume is waiting for memory](#wake-waiting-memory) |
+| The panel shows "Resume is waiting for memory" or "Resume is waiting for CPU" | [Resume is waiting for memory or CPU](#wake-waiting-memory) |
 | The panel shows "The world is undergoing restoration, backup, …" | [The world is in use](#world-busy) |
-| The panel shows "The server stopped after reaching its disk quota" | [Disk full](/en/guide/server-resources#disk-full) |
+| The panel shows "The server was stopped by its disk quota" | [Disk full](/en/guide/server-resources#disk-full) |
 | The login space or the lobby does not exist | [A system server is missing](#system-servers-missing) |
 
 ### Disk, backups and host {#index-host}
@@ -101,7 +101,7 @@ The command checks the platform item by item. Items marked `✗` or `!` include 
 | Starting and stopping of servers (operator) | `sudo felis logs operator` |
 | Database | `sudo felis logs postgres` |
 | Image registry | `sudo felis logs registry` |
-| Game proxy | `sudo k3s kubectl -n felis logs deploy/felis-velocity --tail=200` |
+| Game proxy | `sudo felis logs velocity` |
 | A game server | `sudo k3s kubectl -n minecraft logs <server>-0 --tail=200` |
 | Login space, lobby | `sudo k3s kubectl -n minecraft logs login-0 --tail=200`, or `lobby-0` |
 | Watchdog | `sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=watchdog` |
@@ -157,6 +157,13 @@ The install command can be run repeatedly. Solve the problem shown in the last l
 | `could not pull the Felis chart` | The host cannot reach `ghcr.io`. Check the network and try again |
 | `Helm deployment of … failed` | Read the Helm error above this line |
 | `felis-api did not become Ready in time` | Images may still be downloading. Check with `sudo felis status`, and run the install command again after a few minutes |
+| `another run of the Felis installer or uninstaller is in progress on this host` | An installation or uninstallation is already running on the host. Wait until it has finished |
+| `the maintenance window … has not opened yet` | The maintenance window set in the panel has not started. Wait for it, or upgrade with the command under [Maintenance window](/en/operations/upgrade#update-window) |
+| `the running kernel … lacks the netfilter modules k3s needs` | This occurs on systems with dnf (Rocky, AlmaLinux, CentOS, RHEL). Run `sudo dnf install -y kernel-modules-extra && sudo reboot`, then run the install command again; see [Requirements](/en/guide/requirements#red-hat-family) |
+| `the namespace … already holds what Felis did not create` | The namespace contains other software, and the installer has changed nothing in it. Add `FELIS_NAMESPACE=<another name>` after `sudo` in the command; see [Installer options](/en/guide/deployment#installer-variables) |
+| `this cluster already has a namespace minecraft …` (or `felis-build`) | Felis needs this namespace. Move its content to another namespace and delete it |
+| `Felis is installed in the namespace …` | Felis is already installed in another namespace. Add the `FELIS_NAMESPACE=…` shown in the message after `sudo` in the command |
+| `Felis on this cluster was installed without --ha …` | Felis on this cluster was not installed with `--ha`, so no controller can be added. Run the two commands in the message in the given order to remove the host from the cluster. For an installation with several controllers, see [Controller high availability](/en/guide/distributed#controller-ha) |
 
 The following `WARNING` messages mean that the firewall of the host must be configured manually; see [Ports](/en/guide/requirements#ports). The platform cannot start until the ranges `10.42.0.0/16` and `10.43.0.0/16` are allowed.
 
@@ -253,6 +260,8 @@ sudo systemctl restart k3s
 sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
 ```
 
+With [controller high availability](/en/guide/distributed#controller-ha), replace `deploy/felis-velocity` in the command with `daemonset/felis-velocity`.
+
 **Switch to the new address**:
 
 1. Run the install command again on the controller; see [Upgrade steps](/en/operations/upgrade#update). This may also upgrade Felis.
@@ -311,7 +320,7 @@ To see which address the limit is based on:
 sudo k3s kubectl -n felis logs deploy/felis-api | grep 'sign-in rate limit keys on'
 ```
 
-Each address can make 20 sign-in requests per minute, and one sign-in takes three to four. Against large numbers of sign-in requests, a rate limiting rule for `/api/v1/auth/` can be added in Cloudflare.
+Each address can make 20 sign-in requests per minute, and one sign-in takes two to three. Users behind the same public address also share one allowance for sign-in code e-mails, which rises with the **Hourly mail cap**. Against large numbers of sign-in requests, a rate limiting rule for `/api/v1/auth/` can be added in Cloudflare.
 
 ### E-mail codes are locked {#email-code-locked}
 
@@ -408,7 +417,7 @@ If only some players cannot join, look up the message shown by the client; see [
 
    ```bash
    sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=velocity -o wide
-   sudo k3s kubectl -n felis logs deploy/felis-velocity --tail=200
+   sudo felis logs velocity --tail=200
    ```
 
    | Symptom | What to do |
@@ -416,28 +425,31 @@ If only some players cannot join, look up the message shown by the client; see [
    | The Pod is `Pending` and reports a port conflict | Another program uses port 25565. Stop that program |
    | The log shows `OutOfMemoryError` | Increase the memory under **Platform settings → Access and security → Game proxy**. The proxy restarts and disconnects all players |
    | The log shows `server list refresh failed` | The proxy cannot reach the panel; see [Internal interface errors](#internal-api-errors) |
-   | The log shows no errors, but players still cannot connect | Run `sudo k3s kubectl -n felis rollout restart deploy/felis-velocity` |
+   | The log shows no errors, but players still cannot connect | Run `sudo k3s kubectl -n felis rollout restart deploy/felis-velocity`. With [controller high availability](/en/guide/distributed#controller-ha), the target is `daemonset/felis-velocity` |
 
 4. **Check the login space and the lobby**: open **Admin → Login & lobby**. Both should be **Running**. If they do not exist, see [A system server is missing](#system-servers-missing).
 5. **Check the entry policy** under **Platform settings → Player entry**; see [Options of the player entry policy](/en/guide/player-entry#entry-policy). Changes take effect within 15 seconds.
 
 ### A server is not started when a player joins {#wake-refused}
 
+"« X » was started not long ago" means that the start cooldown of the server has not ended. The player stays in the queue, and the server starts by itself after the cooldown. No action is needed. The following messages end the wait:
+
 | Message in the game | What to do |
 | --- | --- |
 | You're not allowed to start « X ». | Change [autostart](/en/guide/server-power#autostart) in the **Settings** of the server, or add the player to the wake list |
 | « X » is under maintenance (restore, backup or file edit). | Wait until the operation has finished; see [The world is in use](#world-busy) |
 | The cluster is at capacity right now — « X » can't start. | Stop other servers, or raise **Running server limit** under **Platform settings → Player entry → Startup and wake policy** |
-| « X » failed to start and its automatic retries are spent. | The server failed to start or kept crashing; see [A server failed to start](#server-failed) and [A server was stopped after crashes](#server-crash-stopped) |
+| The node that runs « X » is offline, so it can't start right now. | Bring the node back, or restore the server on another node; see [Failover](/en/guide/distributed#failover) |
+| « X » failed to start or stopped after crashing, and is no longer started automatically. | Check the log, solve the problem, and start the server again in the panel; see [A server failed to start](#server-failed) and [A server was stopped after crashes](#server-crash-stopped) |
 | « X » sat idle too long and its world is being archived, so it can't start. | Wait until the world has been archived, then restore it; see [Archives of deleted servers](/en/operations/backup#archives) |
 | « X » has been given up or is being deleted, so it can't be started. | Select **Cancel request** in the panel |
-| Couldn't start « X » right now. | Check whether the server has reached its [disk quota](/en/guide/server-resources#disk-full), then run `sudo k3s kubectl -n felis logs deploy/felis-velocity` to see the reason |
+| Couldn't start « X » right now. | Check whether the server has reached its [disk quota](/en/guide/server-resources#disk-full), then run `sudo felis logs velocity` to see the reason |
 
 ### <span id="account-linking"></span>Linking or claiming fails {#account-link-errors}
 
 | Message in the panel | What to do |
 | --- | --- |
-| The binding code is invalid or expired. Obtain a new code. | Run `/link` in the game again and enter the new code on the **Account** page within 10 minutes |
+| The code is invalid or has expired. Obtain a new one. | Run `/link` in the game again and enter the new code on the **Account** page within 10 minutes |
 | That Minecraft account is already linked to another user. | Sign in with the account it is linked to, or have the Owner check it on the **Users** page; see [Handling user accounts](/en/guide/administration#user-details) |
 | Link your Minecraft account before claiming | [Link the account](/en/guide/account#account-linking) first, then claim the server |
 | This exceeds the quota (servers, CPU, memory or storage). | The Owner raises the [quota](/en/guide/administration#quotas) |
@@ -448,7 +460,7 @@ If `/link` has no effect in the game, see [Internal interface errors](#internal-
 
 ### <span id="internal-api"></span>Internal interface errors {#internal-api-errors}
 
-The game proxy and the login space communicate with the panel through an interface inside the cluster. If this communication is interrupted, players see "Login verification is temporarily unavailable. Please try again shortly.", and the proxy log shows `server list refresh failed`.
+The game proxy and the login space communicate with the panel through an interface inside the cluster. If this communication is interrupted, players see "Login verification is temporarily unavailable. Please wait and try again.", and the proxy log shows `server list refresh failed`.
 
 1. Make sure that the panel is running; see [A platform service is down](#services-down).
 2. Make sure that the internal interface exists:
@@ -464,6 +476,8 @@ The game proxy and the login space communicate with the panel through an interfa
    sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
    sudo k3s kubectl -n minecraft delete pod login-0
    ```
+
+   With [controller high availability](/en/guide/distributed#controller-ha), replace `deploy/felis-velocity` in the command with `daemonset/felis-velocity`.
 
 | Log | Meaning |
 | --- | --- |
@@ -492,7 +506,7 @@ A server usually starts within 5 minutes. The first start and large modpacks tak
    | Content | What to do |
    | --- | --- |
    | `Insufficient memory`, "Insufficient schedulable memory" | Reduce the memory of the server, or stop other servers |
-   | `Insufficient cpu` | Reduce the CPU limit of the server, or stop other servers |
+   | `Insufficient cpu` | Stop other servers, or add CPU cores to the host |
    | The server software could not be installed | [The server software cannot be installed](#software-install) |
    | `ImagePullBackOff`, `ErrImagePull` | For servers that use server software, see [The Java runtime is unavailable](#runtime-unavailable). For custom images, see [Image registry errors](#registry-errors) |
    | Errors from plugins, mods or configuration files in the log | See [Repeated crashes](/en/guide/server-problems#crash) |
@@ -624,22 +638,22 @@ When a server hibernates, its memory is moved to the swap space of the host. If 
    | `HibernateSkipped` | The world cannot be saved. Make sure that RCON is enabled on the server; see [An idle server does not hibernate or stop](#idle-stop) |
    | `incomplete` | The swap space cannot hold all of the memory. Add swap space |
 
-### Resume is waiting for memory {#wake-waiting-memory}
+### Resume is waiting for memory or CPU {#wake-waiting-memory}
 
-While the server was hibernated, its memory was given to other servers. Once other servers have been stopped, it resumes automatically without any further action. If its running state does not have to be kept, the server can also be stopped and started again. The world has already been saved.
+While the server was hibernated, its memory and CPU were given to other servers. Once other servers have been stopped, it resumes automatically without any further action. If the server is waiting for memory and its running state does not have to be kept, it can also be stopped and started again, which requests resources with the current settings. The world has already been saved.
 
 ### The world is in use {#world-busy}
 
 During a backup, a restore, a file change or a download, the server cannot be started and no other operation can use the world. If the panel shows "Stop the server completely before performing this operation.", the server is still shutting down.
 
-1. Check for running operations under **Recent operations** on the **Backups** tab of the server and on its **Files** tab, and wait until they have finished. For a download, wait until the browser has received the whole file, or cancel it.
+1. Check for running operations under **Recent operations** on the **Backups** tab of the server and on its **Files** tab, and wait until they have finished. For a download, wait until the browser has received the whole file, or select **End download** under **Recent operations**. After a failed migration to another node, an admin has to [retry or abandon it](/en/guide/distributed#migrate-server); the steps below do not apply.
 2. If an operation does not finish, look at the jobs on the host:
 
    ```bash
    sudo k3s kubectl -n minecraft get jobs -l felis.lolicon.best/server=<server>
    ```
 
-3. After confirming that a job is stuck, delete it. Anything it was writing is lost:
+3. After confirming that a job is stuck, delete it. Anything it was writing is lost. If it was a restore, [restore a backup](/en/operations/backup#restore-worlds) again before the server can start:
 
    ```bash
    sudo k3s kubectl -n minecraft delete job <job name>
@@ -748,6 +762,10 @@ Read the reason under **Recent operations** on the **Backups** tab of the server
 | Message or error code | What to do |
 | --- | --- |
 | `not enough free disk for the archive` | [Freeing disk space](/en/operations/storage#free-space). A running server needs more space, so you can also stop it before the backup; see [Space required](/en/operations/backup#backup-contents) |
+| `not enough free disk to restore` | The restore was not started and the world has not been changed. [Free disk space](/en/operations/storage#free-space) and try again |
+| Copying the world took longer than 5 minutes. No backup was made. | Stop the server, then back it up |
+| The server stopped or restarted while its world was being copied. No backup was made. | Create the backup again |
+| `the last restore into … did not finish` | The last restore did not finish. The world may be part old and part new, so it cannot be backed up. Restore a backup again. To keep the current world instead, delete `.felis-restore-incomplete` under **Files** |
 | `backup_store_full` | The total size of the backups has reached the cap. Delete backups you do not need, or raise the [backup store cap](/en/guide/platform-settings#retention) |
 | `backup_cooldown` | The last manual backup was too recent. Wait and try again |
 | `live_backup_console` | The running game cannot be reached. Try again later, or stop the server and back it up |
@@ -773,7 +791,7 @@ sudo k3s kubectl -n minecraft logs job/<job name>
 | `backup_corrupt` | The backup is damaged. Choose another one |
 | `no such export` | The panel restarted during the download. Download again |
 
-If an interrupted export still keeps the world in use, release it on the host:
+If an interrupted file download still keeps the world in use, select **End download** under **Recent operations** on the **Backups** tab. If the panel is unavailable, release the world on the host:
 
 ```bash
 sudo k3s kubectl -n minecraft delete job -l app.kubernetes.io/managed-by=felis-export,felis.lolicon.best/server=<server>
@@ -797,12 +815,13 @@ The summary at the end of the log counts the results:
 | `verify_failed`, `expire_failed` | Backups that could not be read or deleted. They are tried again in the next run. Check whether the disk works correctly |
 | `store_full` | The backup store is full, and the worlds are kept for now. Free space or raise the cap |
 | `awaiting_stop` | Servers that are waiting to be stopped. If this lasts for days, check whether such a server is started again and again |
+| `awaiting_node` | Servers whose world is on a lost node. The world is kept until the node returns or the Owner confirms the loss on the server page. This count does not make the job fail |
 
 If a world that is in use is treated as idle, check whether joins are reported correctly; see [Internal interface errors](#internal-api-errors).
 
 ### The database backup is overdue {#database-backup-overdue}
 
-**Overdue** or **Never backed up** in **Control-plane database backup** means that the daily backup has not succeeded for more than 26 hours. If an upgrade reports `pre-upgrade hooks failed`, the cause is the same.
+**Overdue** or **Never backed up** in red in **Control-plane database backup** means that the daily backup has not succeeded for more than 26 hours. **Never backed up** in grey means that the platform was installed less than 26 hours ago and the first daily backup has not run yet; no action is needed. If an upgrade reports `pre-upgrade hooks failed`, the cause is the same.
 
 1. Find the reason:
 
@@ -884,6 +903,7 @@ Read the message under **Maintenance & Backups → Off-site copy**:
 | --- | --- |
 | `endpoint unreachable or credentials rejected` | The endpoint or the access key is wrong. Select **Change bucket**, correct it, and select **Save and check** |
 | `bucket … does not exist` | Create the bucket at the storage service |
+| `the credentials cannot write to the bucket`, `the credentials cannot delete … from the bucket` | The access key lacks permissions. Grant it read, write and delete permission at the storage service |
 | The bucket's objects are sealed with a different key than this host's. | See [Encryption key](/en/operations/offsite#offsite-key) |
 | This host stands by and does not copy. | This host was rebuilt from the bucket. If it is to replace the original host, select **Take over the bucket** |
 | Host … has taken this bucket over. | Another host writes to the bucket. If that host was only a rehearsal, select **Take over the bucket** on this host |
@@ -906,7 +926,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=offsite --tail=100
    | Message or error code | What to do |
    | --- | --- |
    | `smtp_unreachable`, `smtp_tls`, `smtp_auth`, `smtp_auth_unencrypted`, `smtp_sender_refused`, `smtp_recipient_refused`, `smtp_failed` | See the error codes under [Mail relay](/en/operations/monitoring#mail-relay) |
-   | `mail_rate_limited` | The hourly limit has been reached (120 by default). Try again later, or raise the **Hourly mail cap** |
+   | `mail_rate_limited` | The hourly limit has been reached (120 by default), or the sign-in codes requested from one network have used up their share. Try again later, or raise the **Hourly mail cap** |
    | `mail_undeliverable` | The mail server refused the message. Look for the reason in the log |
    | `mail_settings_changed` | Someone else has changed the settings. Reload the page and enter them again |
 
@@ -931,15 +951,20 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep -i smtp
 | `volume_full` | The server has reached its disk quota. Delete files or increase the storage; see [Disk full](/en/guide/server-resources#disk-full) |
 | `upload_staging_full` | Less than 10% of the disk of the host is free; see [Freeing disk space](/en/operations/storage#free-space) |
 | `too_large` | Files larger than 5 MiB cannot be edited in the panel. Download the file, change it and upload it again |
-| `bad_path` | The file is managed by the platform and cannot be moved, renamed or read, for example `config/paper-global.yml` |
+| `path_protected` | `server.properties`, `config` and `config/paper-global.yml` are managed by the platform and cannot be moved or renamed |
+| `bad_path` | The path is invalid, or the file cannot be read, for example `config/paper-global.yml` |
 | `archive_unsafe`, `archive_symlink` | The archive contains links or files that point outside the directory. Extract it on your computer and pack it again |
 | `archive_invalid` | The archive is damaged. Pack it again |
+| `archive_encrypted` | The archive is protected with a password. Pack it again without a password and upload it |
 | `type_conflict` | A file and a directory have the same name. Delete or rename one of them first |
 | `bad_url`, `download_failed` | The address is not a public HTTP(S) address, or the download failed. Check the address |
+| `proxy_dns` | The DNS of the host resolves the name to a placeholder address of proxy software (`198.18.0.0/15`). Turn off the fake-IP mode of that software, or give the host a regular DNS server |
+| `too_many_file_ops` | Too many file operations are running. Wait until one has finished and try again |
 | `too_many_uploads` | More than 4 large uploads are in progress. Wait until one has finished |
 | `upload_not_found` | The upload was cancelled or interrupted for more than 6 hours. Upload again |
 | `export_busy` | Too many downloads are running. Each user can run 4 at a time and 120 per hour, and the whole platform can run 8 at a time |
 | `files_timeout` | The operation may still be running. Wait about two minutes and select **Refresh** to see the result |
+| `files_interrupted` | The operation ended early and may be only partly done. Select **Refresh**, check the result, and try again |
 | `files_no_room` | The host is short of memory or CPU. Try again later, or stop other servers |
 | `rollback_incomplete` | Extracting or copying was interrupted, and the original content is in the directory named in the message. Check this directory before you try again |
 
@@ -956,15 +981,15 @@ The **Schedules** tab shows the latest result and its details:
 
 | Result | Details | What to do |
 | --- | --- | --- |
-| Skipped | `the server was not running`, `already stopped`, `already running`, `has no world yet` | The server was not in the required state at that time. No action is needed |
-| Skipped | `has a new owner since this schedule was saved`, `lost access to the server` | The account that saved the schedule may no longer manage the server, so the schedule was turned off. The current owner checks it and saves it again |
-| Missed | `felis-api was not running at the scheduled time` | The panel was not running at that time. The next run takes place as planned. Schedules that run only once must be set again |
-| Failed | `felis-api stopped in the middle of this run` | The panel restarted during the run. Check the state of the server |
-| Failed | `did not stop within 15 minutes` | [A server does not stop](#server-wont-stop) |
-| Failed | `another operation kept the world busy` | [The world is in use](#world-busy) |
-| Failed | `the backup failed`, `the backup did not finish`, `the backup store is full` | [A world backup fails](#backup-failures) |
-| Failed | `could not start the server`, `did not become ready`, `failed to start` | [A server failed to start](#server-failed) |
-| Failed | `console could not be reached`, `the command failed` | RCON is not enabled on the server, or the command is wrong |
+| Skipped | "The server was not running.", "The server was already stopped.", "The server was already running.", "The server has no world save." | The server was not in the required state at that time. No action is needed |
+| Skipped | "The server owner has changed and the task was disabled automatically. …", "The account that last saved this task can no longer manage the server, and the task was disabled automatically. …" | The current owner or an account with access checks the schedule and saves it again |
+| Missed | "The platform service was not running at the scheduled time." | The next run takes place as planned. Schedules that run only once must be set again |
+| Failed | "The platform service stopped in the middle of this run." | The panel restarted during the run. Check the state of the server |
+| Failed | "The server did not stop within 15 minutes." | [A server does not stop](#server-wont-stop) |
+| Failed | "Another operation kept the world busy for 15 minutes.", "The server or its node was busy or not ready for 2 hours. The step was not run." | [The world is in use](#world-busy). If the node is offline, see [Failover](/en/guide/distributed#failover) |
+| Failed | "The backup failed: …", "The backup did not finish within 45 minutes.", "The backup store is full. Ask an administrator to free space." | [A world backup fails](#backup-failures) |
+| Failed | "The server could not be started: …", "The server was not ready within the waiting limit.", "The server failed to start." | [A server failed to start](#server-failed) |
+| Failed | "The server console could not be reached." or `the command failed: …` | RCON is not enabled on the server, or the command is wrong |
 
 If a schedule runs at an unexpected time, check its time zone; see [Scheduled tasks](/en/guide/schedules).
 

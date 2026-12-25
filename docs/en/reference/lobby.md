@@ -19,12 +19,14 @@ The lobby provides the `/menu` server menu; see [Lobby menu](/en/reference/plugi
 connect → login (login space, the authentication gate) → lobby (/menu) → target server
 ```
 
-A player reaches the lobby only after the login space has authenticated and released them. The lobby must never be a fallback or waiting target, because a new connection would then bypass authentication. Felis keeps this rule at every layer:
+When web sign-in is required, a player reaches the lobby only after the login space has authenticated and released them. Felis keeps this rule at every layer:
 
 - The login space has no fallback; when the gate is down, connections are refused.
-- The lobby and every user server fall back to `login`, never to the lobby.
+- The fallback server of the lobby and of every user server is `login`.
 - Felis refuses to create a system server whose fallback is `lobby`.
-- The game proxy's default landing and waiting targets both point at `login`.
+- The game proxy sends new connections to `login` by default.
+
+Authenticated players wait in the lobby while their target server starts, and return to it when the server they are on stops; see [When the destination is offline](/en/guide/player-entry#entry-offline).
 
 The [player entry policy](/en/guide/player-entry#entry-policy) can change where players go after authentication, for example straight to a main server; with such a policy the lobby can be stopped.
 
@@ -57,7 +59,7 @@ The form has these parts:
 | Player behavior & protection | Default game mode, return to world spawn on join, prevent regular players from breaking and building, invulnerable players, disable hunger, return to spawn after falling into the void |
 | World environment | Difficulty, frozen world time and its value (0–23999), clear weather, PvP, natural mob spawning, mob griefing, TNT explosions, keep inventory on death, immediate respawn, advancement messages |
 
-Text fields hold up to 512 characters. The settings are stored in `/data/felis-experience.json` on the lobby's world volume, independently of the image; saving keeps unknown keys in the file. When the file is damaged, the game uses defaults for the parts it cannot read, the panel reports it, and saving again repairs the file.
+Text fields hold up to 512 characters. The settings are stored in `/data/felis-experience.json` on the lobby's world volume, independently of the image; saving keeps unknown keys in the file. When the file has changed since the page was opened, saving reports **File content changed**: **Load latest** discards the current edits, and **Overwrite anyway** writes only the settings changed in the form and keeps the latest values of all others. When the file is damaged, the game uses defaults for the parts it cannot read, the panel reports it, and saving again repairs the file.
 
 The **Content & maintenance** part provides:
 

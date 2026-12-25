@@ -19,11 +19,13 @@ By default, one start may take up to 5 minutes; the limit is changed with [Start
 
 Select **Stop**. If players are online, the server first sends an in-game notice, then disconnects them after 30 seconds, saves the world and shuts down. During the countdown, **Cancel stop** keeps the server running. After the countdown, wait until the status is **Stopped** before starting the server again.
 
-Entering `stop` in the console has the same effect.
+Entering `stop` in the console has the same effect. When `/stop` is run in the game or a plugin shuts the server down, the server saves and stops at once, without this notice.
 
 ## Restarting {#restart}
 
 Select **Restart** and confirm. The server saves the world and starts again; online players are disconnected. Changes to plugins, mods and most settings take effect after a restart.
+
+Entering `restart` in the console has the same effect. A restart issued by a plugin or an in-game command, such as Spigot's `/restart`, stops the server and does not start it again.
 
 Regular restarts are set up as [scheduled tasks](/en/guide/schedules).
 
@@ -60,9 +62,9 @@ In Community hosting, keeping a server running does not prevent its removal when
 | --- | --- |
 | Resume, stop, change settings, edit the wake list, back up now | Files, plugins and mods, whitelist and bans, console commands |
 
-The world is saved in full before hibernation, so stopping a hibernated server loses nothing that was saved. After a host restart, a hibernated server becomes **Stopped**, and its world is as saved before hibernation. If the host is short of memory, resuming shows **Resume is waiting for memory** and continues once memory is free.
+The world is saved in full before hibernation, so stopping a hibernated server loses nothing that was saved. After a host restart, a hibernated server becomes **Stopped**, and its world is as saved before hibernation. If the host is short of memory or CPU, resuming shows **Resume is waiting for memory** or **Resume is waiting for CPU** and continues once the resource is free.
 
-For servers that hibernate, the game's own lag watchdog is turned off (`max-tick-time` is set to `-1`) and the platform checks instead: a server that does not respond for 90 seconds in a row is treated as crashed.
+For servers that hibernate, the game's own lag watchdog is turned off (`max-tick-time` is set to `-1`) and the platform checks instead: a server that does not respond for 90 seconds in a row, or whose process still runs 5 minutes after its game port closed, is treated as [crashed](#crash-restart).
 
 ## Autostart policy {#autostart}
 
@@ -86,7 +88,7 @@ When a server is given up, the list is cleared and the policy returns to **Owner
 
 ### Restart after a crash {#crash-restart}
 
-By default, the platform restarts a server after a crash, including when it was killed for lack of memory. After more than 3 crashes in a row, the server stops and the **Console** tab shows the reason. Fix the problem, then select **Wake**. A server that stopped because of crashes does not start when a player connects.
+By default, the platform restarts a server after a crash, including when it was killed for lack of memory or when its process exited before the start was complete. After more than 3 crashes in a row, the server stops and the **Console** tab shows the reason. Fix the problem, then select **Wake**. A server that stopped because of crashes does not start when a player connects.
 
 The settings are under **Settings → Start and run**:
 
@@ -94,6 +96,8 @@ The settings are under **Settings → Start and run**:
 | --- | --- | --- |
 | Restart after a crash | On | When off, the server stops after a crash. |
 | Restart at most | 3 times in a row | 1 to 20. The count starts over after an hour without a crash. |
+
+When the Java heap is exhausted (`OutOfMemoryError`), the server process exits at once and is treated as crashed. Adding `-XX:-ExitOnOutOfMemoryError` to the [JVM options](/en/guide/server-settings#startup-settings) turns this off. For servers that run from an image, the startup options of the image decide.
 
 **Activity** on the **Monitoring** tab lists recent starts, stops and crashes with their causes.
 
@@ -112,6 +116,8 @@ If a normal stop does not finish, select **Force stop** under **Settings → Dan
 ::: warning
 Force stop ends the process immediately without saving the world. Changes made since the last save may be lost.
 :::
+
+Until the process has exited, the panel shows **Stopping**, and the server cannot be started, restored from a backup or have its files changed.
 
 ### Emergency stop {#emergency-stop}
 

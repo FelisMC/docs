@@ -76,7 +76,7 @@ npm run build
 | 控制面 | `Dockerfile` | 面板与 `felis` 二进制，基于 distroless 镜像，二进制位于 `/usr/local/bin/felis` |
 | 登录空间 | `deploy/limbo/Dockerfile` | LOOHP/Limbo 与 Felis 登录插件，见[登录空间镜像](/reference/limbo#build) |
 | 正式大厅 | `deploy/lobby/Dockerfile` | Paper、Felis 大厅插件与 LuckPerms，见[大厅镜像](/reference/lobby#build) |
-| 通用 Paper | `deploy/paper/Dockerfile` | 不含 Felis 插件的 Paper 服务器，作为平台推荐镜像供用户创建服务器 |
+| 通用 Paper | `deploy/paper/Dockerfile` | 不含 Felis 插件的 Paper 服务器，用作自定义镜像的示例；不随平台发布 |
 
 构建控制面镜像：
 
@@ -149,7 +149,7 @@ promtool check rules charts/felis/files/felis-alerts.yaml
 **面板**：在 `panel/` 目录执行。
 
 ```bash
-npm test                # 配置文件读写的单元测试（Vitest）
+npm test                # 单元测试（Vitest）
 npm run typecheck       # TypeScript 类型检查
 npm run lint            # ESLint，不允许警告
 ```

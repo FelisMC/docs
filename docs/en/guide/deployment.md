@@ -32,7 +32,7 @@ Felis is in early development, and an update may bring incompatible changes or d
 3. Copy the setup link near the end of the output.
 4. Read the line after the link that starts with `open to the internet`, and make sure that the ports it lists are allowed in the security group and the firewall.
 
-If the installer stops partway, solve the error it reports and run the same command again. Running it again does not lose data or saved settings. For each error message, see [The installer stops](/en/operations/troubleshooting#installer-stops).
+If the installer stops partway, solve the error it reports and run the same command again. Running it again does not lose data or saved settings. Only one run of the installer or the uninstall script is possible on a host at a time. For each error message, see [The installer stops](/en/operations/troubleshooting#installer-stops).
 
 ## Opening the setup link {#setup-link}
 
@@ -150,7 +150,8 @@ Environment variables are written between `sudo` and `bash`, for example `sudo F
 | `FELIS_PUBLIC_IP` | None | Same as `--public-ip` |
 | `FELIS_NO_SWAP` | `false` | `true` is the same as `--no-swap` |
 | `FELIS_CLI_SHA256` | None | Same as `--cli-sha256` |
-| `FELIS_NAMESPACE` | `felis` | Namespace of the control plane |
+| `FELIS_NAMESPACE` | `felis` | Namespace of the control plane. It is recorded on the host at installation and need not be given for upgrades. Give the same value when reinstalling after an [uninstall that kept the data](/en/operations/uninstall#reinstall), and when the install command first runs on another controller. With another name, replace `-n felis` with it in the commands of this documentation. |
+| `FELIS_IGNORE_MAINTENANCE_WINDOW` | `0` | `1` runs the install command even before the maintenance window set in the panel has started; see [Maintenance window](/en/operations/upgrade#update-window) |
 | `INSTALL_K3S_VERSION` | Version built into the installer | When changing it, also provide the checksum of the k3s install script in `FELIS_K3S_INSTALL_SHA256` |
 | `HELM_VERSION` | Version built into the installer | When changing it, also provide the checksum of the archive in `FELIS_HELM_SHA256` |
 | `FELIS_CHART_OCI` | `oci://ghcr.io/felismc/charts/felis` | Address of the Helm chart, for a self-hosted mirror |
@@ -162,7 +163,9 @@ Environment variables are written between `sudo` and `bash`, for example `sudo F
 | --- | --- |
 | Docker | Runs alongside Felis. Docker networks must not overlap with those of k3s; see [Host firewall](/en/guide/requirements#firewall). |
 | A program that listens on 30443/tcp or 25565/tcp | A first installation stops and prints the name and process ID of the program. Stop the program or change its port, then install again. |
-| A k3s server (`k3s.service`) | Uses the existing k3s, keeps its start options and enabled components, and deploys Felis in it. If k3s is stopped, it is started first; if its program files are missing, they are downloaded again. With `--worker`, the installer stops, because a worker node must be another host. |
+| A k3s server (`k3s.service`) | Uses the existing k3s, keeps its start options and enabled components, and deploys Felis in it. If k3s is stopped, it is started first; if its program files are missing, they are downloaded again. With `--worker`, the installer stops, because a worker node must be another host. With `--ha` or `--join-controller`, it stops if this k3s was not installed with controller high availability. |
+| A namespace named `minecraft` or `felis-build` in k3s | A first installation stops and leaves the namespace unchanged. Move its contents to another namespace, delete it, then install again. |
+| Workloads or volumes of other software in the `felis` namespace of k3s | A first installation stops and leaves the namespace unchanged. Choose another name with `FELIS_NAMESPACE`; see [Installer options](#installer-variables). |
 | A k3s worker node (`k3s-agent.service`) | Installing a controller stops. Remove the worker node first with `sudo /usr/local/bin/k3s-agent-uninstall.sh`. |
 | Helm | Version 3.14 or later, including Helm 4, is used as it is. With an older version, the installer stops before it changes the host; upgrade or remove that Helm. |
 | `/etc/rancher/k3s/registries.yaml` with other registries | Keeps the file unchanged and asks for `registry.felis.svc:5000` to be added. Until it has been added and k3s restarted, game servers cannot start. |

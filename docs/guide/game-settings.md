@@ -17,11 +17,15 @@ searchWords:
 
 服务器须处于运行中或已停止状态；已休眠的服务器须先唤醒或停止。
 
+::: warning 注意
+在运行中的服务器上保存后，请先重启，再执行 `whitelist on`、`whitelist off` 或 `setidletimeout` 命令。这些命令会使游戏按内存中的旧值重写整个文件，尚未生效的修改随之丢失。
+:::
+
 ## 常用设置 {#common-settings}
 
 | 分组 | 设置项 | 键 | 说明 |
 | --- | --- | --- | --- |
-| 游戏规则 | 难度 | `difficulty` | 和平、简单、普通、困难 |
+| 游戏规则 | 难度 | `difficulty` | 和平、简单、普通、困难。Paper 与 Purpur 仅在生成世界时读取，已有的世界使用 [`difficulty` 命令](#commands)修改 |
 | 游戏规则 | 默认游戏模式 | `gamemode` | 仅对新玩家生效；启用「强制默认游戏模式」后对所有玩家生效 |
 | 游戏规则 | 允许飞行 | `allow-flight` | 使用飞行类插件或模组时启用，避免玩家被踢出 |
 | 玩家 | 最大玩家数 | `max-players` | Felis 不设上限，实际人数取决于内存与 CPU |
@@ -40,8 +44,9 @@ searchWords:
 
 | 键 | 说明 |
 | --- | --- |
-| `server-port` | 玩家统一通过游戏代理的 25565 端口连接 |
+| `server-ip`、`server-port` | 玩家统一通过游戏代理的 25565 端口连接；`server-ip` 固定为空 |
 | `online-mode` | 固定为 `false`，玩家身份由游戏代理验证。服务器并未因此接受离线账号 |
+| `enable-status` | 固定为 `true`，供游戏代理读取服务器的协议版本 |
 | `enable-rcon`、`rcon.port`、`rcon.password`、`broadcast-rcon-to-ops` | 供面板的控制台与在线人数使用 |
 | `max-tick-time` | 仅在空闲处理方式为休眠时固定为 `-1`，不在表单中显示 |
 
@@ -53,7 +58,7 @@ searchWords:
 
 | 命令 | 作用 |
 | --- | --- |
-| `difficulty hard` | 修改难度 |
+| `difficulty hard` | 修改难度。原版服务器重启后恢复为 `server.properties` 中的难度，需要同时修改该文件 |
 | `gamemode creative <玩家>` | 修改玩家的游戏模式 |
 | `gamerule keep_inventory true` | 死亡后保留物品；1.21.10 及更早版本使用 `keepInventory` |
 | `gamerule pvp false` | 关闭玩家之间的战斗；适用于 1.21.9 及以上版本 |

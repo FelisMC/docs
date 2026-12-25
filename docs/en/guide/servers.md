@@ -39,7 +39,7 @@ Tags group servers. On the **Settings** tab of a server, type a tag in the **Tag
 
 - A server can have up to 6 tags. A tag has 1 to 20 characters and cannot contain commas or control characters.
 - Tags that differ only in letter case are the same tag, and the first spelling is kept.
-- Tags are visible to the server owner, collaborators and admins. They are cleared when the server is given up, and kept when it is assigned to another account.
+- Tags are visible to the server owner, collaborators and admins, and are edited by accounts that can [change settings](#permissions). They are cleared when the server is given up, and kept when it is assigned to another account.
 - System services such as the login space and the lobby cannot have tags.
 
 ### Start, stop or restart several servers {#batch}
@@ -57,16 +57,16 @@ Each server has one owner: the account that created it, claimed it or was assign
 | Action | Operator | Manager | Server owner | Admin |
 | --- | :---: | :---: | :---: | :---: |
 | Start, stop, restart, resume | ✓ | ✓ | ✓ | ✓ |
-| View logs and monitoring | ✓ | ✓ | ✓ | ✓ |
+| View logs, monitoring and disk usage | ✓ | ✓ | ✓ | ✓ |
 | Send console commands | ✓ (except `op`, `lp` and other permission commands) | ✓ | ✓ | ✓ |
 | Kick and ban players, manage the whitelist and the wake list | ✓ | ✓ | ✓ | ✓ |
 | View the list of backups, back up now | ✓ | ✓ | ✓ | ✓ |
 | Restore, download, export and delete backups | — | ✓ | ✓ | ✓ |
 | Files, plugins and mods, schedules, LuckPerms | — | ✓ | ✓ | ✓ |
-| Change settings, force stop | — | ✓ | ✓ | ✓ |
+| View and change settings (including startup arguments and environment variables), force stop | — | ✓ | ✓ | ✓ |
 | Give up the server (Community hosting) | — | — | ✓ | ✓ |
 | Add or remove collaborators, delete the server | — | — | — | ✓ |
 
-The platform Owner has every admin permission and is the only one who can assign a server to another account (Community hosting only), turn on **Protected server**, use [Emergency stop](/en/guide/server-power#emergency-stop) and change the [forwarding mode](/en/guide/server-settings#forwarding-mode).
+The platform Owner has every admin permission and is the only one who can assign a server to another account (Community hosting only), turn on **Protected server**, use [Emergency stop](/en/guide/server-power#emergency-stop) and change the [forwarding mode](/en/guide/server-settings#forwarding-mode). A server cannot be assigned while it is being restored, backed up or migrated.
 
-While **Protected server** is on, only the platform Owner, the owner of the server and its collaborators can manage it, and other admins can only view its status. A protected server cannot be claimed, given up by its owner or deleted by admins.
+While **Protected server** is on, only the platform Owner, the owner of the server and its collaborators can manage it, and other admins can only view its status. A protected server cannot be claimed or given up, admins cannot delete it, and it is not removed when [nobody joins for a long time](/en/guide/delete-server#idle-removal). Turning protection on withdraws a pending request to give up or delete the server.

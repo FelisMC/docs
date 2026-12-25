@@ -13,9 +13,18 @@ This feature is off by default. The Owner must first turn on **Custom container 
 
 Before regular users can submit, the Owner must also turn on **Allow member submissions**.
 
-1. Prepare a `.tar.gz` archive that contains a `Dockerfile` and the files it needs.
+1. Prepare a `.tar.gz` archive with the `Dockerfile` at its top level and every file the build needs. The archive must not contain symbolic links, hard links or other special files. An archive that does not meet these requirements is refused at the end of the upload.
 2. Open **My Submissions**. Under **Submit New Modpack**, enter a **Display Name** and choose the archive.
-3. Select **Submit**. If the upload is interrupted, select **Continue upload** to resume it.
+3. Select **Submit**. If the upload is interrupted, select **Continue upload** to resume it. A submission marked **File not uploaded** in the list can be completed with **Continue upload** as well.
+
+Builds have no internet access, so `RUN` instructions in the `Dockerfile` cannot download packages or files. The base image must come from the internal registry. The platform provides these Java runtime images:
+
+| Java version | Base image |
+| --- | --- |
+| 8 | `registry.felis.svc:5000/mirror/eclipse-temurin:8-jre` |
+| 17 | `registry.felis.svc:5000/mirror/eclipse-temurin:17-jre` |
+| 21 | `registry.felis.svc:5000/mirror/eclipse-temurin:21-jre` |
+| 25 | `registry.felis.svc:5000/mirror/eclipse-temurin:25-jre` |
 
 The submission then waits for review by an admin. After approval it is built automatically, and the finished image can be chosen when a server is created. Until it has been reviewed, a submission can be withdrawn with **Withdraw**, which deletes the uploaded file.
 
@@ -25,6 +34,7 @@ The submission then waits for review by an admin. After approval it is built aut
 | --- | --- |
 | Submissions waiting for review, per user | 5 |
 | Size of one archive | 1 GiB |
+| Contents of one archive after extraction | 4 GiB, 200,000 files and folders |
 | Total uploads per user | 2 GiB |
 | Total uploads of all users | 4 GiB |
 
@@ -43,12 +53,12 @@ If the submitter uploads the file again during the review, **Approve** is refuse
 **Admin → Images & builds → Build pipeline** lists all builds:
 
 - **See the progress or the reason for a failure**: select **Scan & logs**. For common reasons, see [Image builds fail](/en/operations/troubleshooting#build-failures).
-- **Stop a build**: select **Cancel**.
+- **Stop a build**: select **Cancel**. If the image has already been pushed to the registry, the build is recorded as succeeded, the image is added to the whitelist, and the panel reports that the build has already finished.
 - **Download the scan results**: download the **Trivy report** or the **SBOM** under **Scan & logs**.
 
 An image that was built successfully and passed the scan is added to the whitelist automatically. An image is blocked if the scan finds a vulnerability of severity CRITICAL for which a fixed version exists.
 
-By default, at most two builds run at the same time, and further builds wait. The number of parallel builds and the scan rules are set in the `[registry]` section of `felis.toml`:
+By default, at most two builds run at the same time, and further builds wait. A build also waits while the cluster cannot create its job, and starts automatically once this is resolved. The number of parallel builds and the scan rules are set in the `[registry]` section of `felis.toml`:
 
 | Key | Description |
 | --- | --- |
@@ -70,7 +80,7 @@ The build uses the `Dockerfile` in the archive. The **Dockerfile Content** field
 
 Servers that use an image can only choose enabled images from the whitelist. Manage it under **Admin → Images & builds → Whitelist**:
 
-- **Add an external image**: select **Add Image** and enter the image reference including the registry host, for example `ghcr.io/example/server:1.21`. A tag, the wildcard `:*` or an image digest can be used.
+- **Add an external image**: select **Add Image** and enter the image reference including the registry host, for example `ghcr.io/example/server:1.21`. A tag, the wildcard `:*` or an image digest can be used. An entry that ends in `:*` allows any tag, and the **Image tag** must be entered when a server is created.
 - **Remove an image**: select the delete icon to the right of the image, then **Remove image**. New servers can no longer choose it.
 
 The sources in the list have the following meanings:
@@ -79,6 +89,5 @@ The sources in the list have the following meanings:
 | --- | --- |
 | Platform build | Created by the build pipeline |
 | External | Added by an admin |
-| Recommended | Provided by Felis, and shown first when a server is created |
 
 For the requirements that an image must meet, see [Using images](/en/guide/create-server#images-versions).

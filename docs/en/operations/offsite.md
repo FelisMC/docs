@@ -13,7 +13,7 @@ By default, the backups of the platform are stored on the same disk as the origi
 
 The bucket can come from any object storage service that is compatible with S3 (V4 signatures), for example AWS S3, Cloudflare R2, Backblaze B2 or a self-hosted MinIO. It should be located outside the Felis host and be used only for Felis.
 
-1. At the object storage service, create a bucket and an access key that can read and write only this bucket.
+1. At the object storage service, create a bucket and an access key that is limited to this bucket. The key needs permission to read, write and delete.
 2. Open **Maintenance & Backups → Off-site copy** and select **Configure**.
 3. Fill in the fields:
 
@@ -24,12 +24,12 @@ The bucket can come from any object storage service that is compatible with S3 (
    | Region | Needed only if the storage service requires it | `auto` |
    | Key prefix | Optional. If several Felis installations share a bucket, use a different prefix for each | Empty |
    | Access key ID, Secret access key | The access key created in step 1 | Access Key ID and Secret Access Key of the R2 API token |
-   | Database backups kept in the bucket | 30 by default | 30 |
+   | Database backups of each kind kept in the bucket | 30 by default. Each [kind](/en/operations/backup#bundle-contents), such as daily and manual, is counted separately | 30 |
    | Encryption key (optional) | Leave empty the first time; Felis then creates one | Empty |
 
-4. Select **Save and check**. This only checks that the bucket exists and can be reached.
+4. Select **Save and check**. Felis checks that the bucket can be reached and that the encryption key matches the copies already in it, then writes and deletes a test object. The configuration is saved only when every check passes. If a check fails, the previous configuration stays in place and the reason is shown in the task log.
 5. Select **Show key** or **Copy key**, and store the encryption key outside the host, for example in a password manager.
-6. Select **Copy now** and make sure that the state changes to **Copying normally**. The first successful copy proves that the bucket is writable.
+6. Select **Copy now** and wait until the state changes from **Copying** to **Copying normally**.
 
 ::: danger The encryption key must be kept
 Without the encryption key, the copies in the bucket cannot be read or restored.
@@ -54,8 +54,10 @@ The **Off-site copy** card shows the time of the last successful copy and any er
 | State | Meaning |
 | --- | --- |
 | Not configured | No bucket has been set |
+| Waiting for the first copy | Nothing has been copied to the current bucket yet |
+| Copying | A copy is running |
 | Copying normally | The last copy succeeded |
-| Needs attention | The copy failed. The card shows the reason; see [The off-site copy has stopped](/en/operations/troubleshooting#offsite-stopped) |
+| Needs attention | The copy failed or has stopped. The card shows the reason; see [The off-site copy has stopped](/en/operations/troubleshooting#offsite-stopped) |
 
 The copy runs automatically at minute 17 of every hour. If it has not succeeded for more than 12 hours, an alert e-mail is sent to the Owner.
 
@@ -79,7 +81,9 @@ If the original host can no longer be used, restore the platform on a new host a
 5. The panel is unavailable while the database is restored. When it is back, sign in with an **account of the original host** and follow the progress in the task. The account created during the setup has been replaced.
 6. Complete the remaining settings as described in [After the rebuild](#rebuild-checks).
 
-If the rebuild fails, solve the cause shown in the log and select **Start rebuild** again. Steps that have already been completed are not repeated.
+If the rebuild fails, solve the cause shown in the log and select **Start rebuild** again. Steps that have already been completed are not repeated. Before it restores the worlds, the task waits up to 10 minutes for all restored servers to stop.
+
+If [custom container images](/en/guide/images) are turned on, copying the build tools starts automatically after the rebuild. Images cannot be built until it has finished.
 
 ### After the rebuild {#rebuild-checks}
 
@@ -116,7 +120,7 @@ Without a domain, the IP address of the new host is the new server address and m
 Regular rehearsals on another host are recommended. They show that the copies can be restored, without affecting the running platform:
 
 1. Install Felis on a separate host and complete the setup. Do not use the domain or the tunnel token of the original platform.
-2. Follow the [rebuild steps](#rebuild-steps), but turn **Take over the bucket afterwards** **off**. The rehearsal host is then on standby. It only reads the copies, and does not write or delete anything.
+2. Follow the [rebuild steps](#rebuild-steps), but turn **Take over the bucket afterwards** **off**. The rehearsal host is then on standby. It only reads the copies, and does not add or delete any.
 3. Sign in with TOTP or the password of the Owner from the original platform, start a server and check its world.
 4. Shut down and delete the rehearsal host afterwards. The restored database contains the mail settings of the original platform, so a host that keeps running may send duplicate alerts.
 
@@ -134,6 +138,12 @@ If the card shows "The bucket's objects are sealed with a different key than thi
 - Use an empty bucket, or a key prefix that has not been used yet.
 
 **Check key** tests whether the key of this host can read the content of the bucket.
+
+### Changing the bucket {#change-bucket}
+
+After the endpoint, the bucket or the key prefix has been changed, all world backups of this host are copied again to the new location. The copies at the previous location are kept.
+
+These three fields cannot be changed while a copy is running. Wait until the copy has ended and save again. If the copy does not end, run the command shown in the task log on the host to end it, then save again.
 
 ### The host that writes to the bucket {#take-over}
 

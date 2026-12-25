@@ -22,18 +22,18 @@ sudo felis status    # Whether each component is running
 sudo felis doctor    # Runs all checks and shows where to look next
 ```
 
-Both commands only read the state. They change nothing and send no e-mail. In the output of `felis doctor`, `✓` means normal, `!` a warning, `✗` critical, and `-` not checked. If it finds a problem, the exit code is 1, which can be used in scripts. `felis doctor` cannot run while the panel service is down; use `felis status` and `felis logs` instead.
+Both commands only read the state. They change nothing and send no e-mail. In the output of `felis doctor`, `✓` means normal, `!` a warning, `✗` critical, and `-` not checked. If it finds a problem, the exit code is 1, which can be used in scripts. Without a mail service, alerting is listed as not checked and does not affect the exit code. `felis doctor` cannot run while the panel service is down; use `felis status` and `felis logs` instead.
 
 ## Receiving alert e-mails {#alerts}
 
 ::: warning No alerts are sent after installation by default
-Until the two steps below are complete, alerts are only written to the log and nobody is notified.
+Until the two steps below are complete, alerts are only written to the log and shown in the panel, and no e-mails are sent.
 :::
 
 1. Set up the [mail service](/en/guide/platform-settings#mail-relay).
 2. The Owner verifies their e-mail address under **Account → Email Verification**.
 
-Then select **Send test message** under **Platform settings → Notifications and retention → Mail delivery**, and make sure that it arrives.
+Then select **Send test message** under **Platform settings → Notifications and retention → Mail delivery**, and make sure that it arrives. Problems that are still open are sent at the next check. Problems that ended before that, and failed jobs whose records have been removed, are not sent.
 
 Alerts are sent only to an Owner with a verified e-mail address. Admins do not receive them. Each check sends at most one e-mail, which contains new problems, daily reminders of open problems, and problems that have been solved. Problems that disappear by themselves within the [waiting time](#watchdog) below are not sent.
 
@@ -43,7 +43,7 @@ Notifications about crashes and failed starts are set for each server separately
 
 Open **Maintenance & Backups → Status → Watchdog alerts**:
 
-- **Planned maintenance**: hold alert e-mails for 1, 4 or 24 hours. Checks continue, and alerts are still shown in the panel. Select **Resume alert mail** to end the hold early.
+- **Planned maintenance**: hold alert e-mails for 1, 4 or 24 hours. Checks continue, and alerts are still shown in the panel. Select **Resume alert mail** to end the hold early. After the hold, an e-mail reports the problems that are still open and the jobs that failed during the hold.
 - **Known problem**: select **Ignore** to stop the e-mails for this alert. Select **Restore alerts** to undo this.
 
 ## External heartbeat {#heartbeat}
@@ -107,15 +107,15 @@ An e-mail is sent when a problem has lasted for the waiting time in the table:
 | --- | --- | --- |
 | The database is unavailable | 3 minutes | Critical |
 | The panel, database, operator or image registry is not running | 5 minutes | Critical |
-| The game proxy is not running | 5 minutes | Critical |
+| The game proxy is not running (with [controller high availability](/en/guide/distributed#controller-ha), not running on some of the controllers) | 5 minutes | Critical (warning) |
 | The Kubernetes API is unavailable | 5 minutes | Critical |
 | The login space is not running | 10 minutes | Critical |
 | The lobby is not running | 10 minutes | Warning |
 | A server of a user has failed to start | 5 minutes | Warning |
-| The disk usage of a server cannot be measured, so its [disk quota](/en/guide/server-resources#disk-quota) is not enforced | 15 minutes | Warning |
-| A backup, restore or world cleanup job has failed | Immediately | Warning |
+| The disk usage of a running server has not been measured completely, so its [disk quota](/en/guide/server-resources#disk-quota) cannot be checked | 15 minutes | Warning |
+| A backup, restore or world cleanup job has failed. This includes a scheduled backup or [failover replica](/en/guide/distributed#world-replicas) of a running server that was given up because copying the world took longer than 5 minutes. The alert ends when a later run of the same scheduled job succeeds | Immediately | Warning |
 | World cleanup has not succeeded for more than 26 hours | Immediately | Warning |
-| The daily database backup has not succeeded for more than 26 hours | 10 minutes | Critical |
+| The daily database backup has not succeeded for more than 26 hours (checked from 26 hours after the installation) | 10 minutes | Critical |
 | The [off-site copy](/en/operations/offsite#offsite-status) has not succeeded for more than 12 hours | 10 minutes | Warning |
 | Free disk space is below 15% (below 5%) | 15 minutes (5 minutes) | Warning (critical) |
 | Available memory is below 10% | 15 minutes | Warning |
@@ -135,13 +135,13 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=watchdog --tail=40
 sudo k3s kubectl -n felis create job felis-watchdog-$(date +%s) --from=cronjob/felis-watchdog
 ```
 
-The interval is set by the Helm value `cronjobs.watchdog.schedule`.
+The interval is set by the Helm value `cronjobs.watchdog.schedule`. The host memory and disk figures in the panel come from the last run of the watchdog and are hidden once that run is more than 2 hours old.
 
 ### If the watchdog itself fails {#watchdog-failures}
 
 If the watchdog cannot run, it cannot send e-mails. With an [external heartbeat](#heartbeat), the heartbeat stops and the monitoring service sends a notification. `sudo felis doctor` reports whether the watchdog is suspended, has never run, or failed the last time.
 
-If the database is unavailable, the watchdog uses the mail settings and recipients saved during its last successful run, and can still send alerts.
+If the database is unavailable, the watchdog uses the mail settings and recipients saved during its last successful run, and can still send alerts. With [controller high availability](/en/guide/distributed#controller-ha), the watchdog keeps running on the other controllers after any one of them is lost.
 
 ## Metrics and alert rules {#metrics}
 
@@ -212,7 +212,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep 'msg=request' | grep 'sta
 The game proxy logs statistics of its communication with the API every 10 minutes. If `no answer` increases, the connection between the proxy and the API is interrupted. If `busy refusals` is greater than 0, the API responds too slowly:
 
 ```bash
-sudo k3s kubectl -n felis logs deploy/felis-velocity | grep 'Felis: last 10 min'
+sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=velocity --tail=-1 | grep 'Felis: last 10 min'
 ```
 
 ### CPU and memory data of servers {#server-resource-metrics}

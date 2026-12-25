@@ -30,18 +30,19 @@ Felis 的配置分为四层：
 | `access.publicAddress` | 空 | 未设置域名时，面板链接使用的公网 IPv4 地址，由安装选项 `--public-ip` 设置。填写 `none` 时使用节点地址。 |
 | `access.detectedAddress` | 空 | 安装器从云服务商读取的公网地址，`access.publicAddress` 为空时使用，见[公网地址](/guide/requirements#public-address)。每次运行安装器时更新，无需手动设置；使用[主控高可用](/guide/distributed#controller-ha)时，安装器不更新该值。 |
 | `storageClassName` | 空 | 持久卷使用的 StorageClass，留空时使用集群默认值（k3s 为 `local-path`）。 |
-| `postgres.storageSize` | `10Gi` | 数据库卷申请的容量。 |
+| `postgres.storageSize` | `10Gi` | 数据库卷申请的容量。本表中各卷的容量在首次安装时生效，见[卷容量](/operations/storage#volume-sizes)。 |
 | `postgres.upgradeFrom` | PostgreSQL 17 的镜像 | 各个较早大版本的镜像，按大版本号索引。数据库迁移到新大版本前，以对应镜像导出数据，见[PostgreSQL 大版本](/operations/upgrade#postgresql-major)。 |
 | `registry.storageSize` | `20Gi` | 镜像仓库卷申请的容量。 |
 | `uploads.enabled`、`uploads.storageSize` | `true`、`5Gi` | 是否创建上传卷，以及其申请的容量。 |
 | `backups.enabled`、`backups.storageSize` | `true`、`20Gi` | 是否创建备份卷。数据库备份卷与世界归档卷各申请该容量。 |
-| `artifacts.enabled`、`artifacts.storageGi` | `true`、`10` | 是否部署服务端软件下载缓存 `felis-artifacts`，以及其卷申请的容量（GiB）。缓存占用达到容量的 90% 时淘汰最久未用的文件；缓存不可用时，服务器直接从上游下载。 |
+| `artifacts.enabled`、`artifacts.storageGi` | `true`、`10` | 是否部署服务端软件下载缓存 `felis-artifacts`，以及其卷申请的容量（GiB）。缓存不可用时，服务器直接从上游下载。 |
+| `artifacts.cacheGi` | 空 | 下载缓存可以使用的空间（GiB），留空时与 `artifacts.storageGi` 相同，可以随时更改。占用达到该值的 90% 时淘汰最久未用的文件。 |
 | `velocity.enabled` | `true` | 是否部署游戏代理、登录空间与正式大厅。 |
 | `velocity.gamePort` | `25565` | 游戏代理在节点上监听的端口。 |
 | `velocity.image`、`velocity.loginImage`、`velocity.lobbyImage` | 空 | 游戏代理、登录空间与正式大厅的镜像。留空时使用与 Felis 版本对应的官方镜像。felis-api 启动时把仍使用 Felis 镜像的登录空间与正式大厅切换到此处的镜像；在面板中改用其他镜像的保持该镜像。 |
 | `velocity.xmx` | `512M` | 游戏代理的堆内存上限。在面板中设置过内存上限后以面板的值为准，见[调整游戏代理内存](/guide/requirements#proxy-heap)。 |
 | `velocity.lobbyEula` | `false` | 同意 Minecraft EULA 并在安装时启动正式大厅，等同于安装命令的 `--accept-eula`。 |
-| `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper`、`offsite` 的开关与 cron 表达式。在面板中设置过数据库每日备份时间后，`cronjobs.dbBackup.schedule` 不再生效，见[修改备份时间与份数](/operations/backup#daily-schedule)。 |
+| `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper`、`offsite` 的开关与 cron 表达式。`dbBackup` 还须开启 `backups.enabled`。在面板中设置过数据库每日备份时间后，`cronjobs.dbBackup.schedule` 不再生效，见[修改备份时间与份数](/operations/backup#daily-schedule)。 |
 | `networkPolicies.serverEgressAllowCIDRs` | 空 | 允许游戏服务器访问的额外网段，见[网络隔离](/reference/architecture#network-isolation)。 |
 | `networkPolicies.velocityCIDRs` | 空 | 允许访问游戏服务器端口 25565 的额外网段，例如集群外的代理。 |
 | `networkPolicies.packageSourceCIDRs` | 空 | 构建 Pod 可以访问的外部软件源网段。为空时构建 Pod 无法访问外网。 |
@@ -156,13 +157,13 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `local_path` | `/backups` | 世界归档卷在备份任务中的挂载路径，由 chart 写入。 |
+| `local_path` | `/backups` | 世界归档卷在备份任务中的挂载路径，由 chart 写入。缺少该项或留空时同样使用默认值。 |
 | `retention` | `90d` | 已移除世界（因空闲被回收、被释放或被删除）的归档保留时长。 |
 | `warn_before` | `["3d", "1d"]` | 空闲世界被回收前多久向其所有者发送提醒邮件。世界在空闲 15 天后被回收。 |
 | `max_local_bytes` | 无上限 | 备份存储的软上限，例如 `"50Gi"`。达到上限时，所有者备份和定时恢复点暂停，reaper 提前移除最早的所有者备份。 |
 | `manual_retention` | `30d` | 所有者备份的保留时长。 |
 | `manual_keep` | `5` | 每台服务器保留的所有者备份数量，超出时先删除最早的。 |
-| `manual_cooldown` | `10m` | 同一台服务器两次所有者备份之间的最短间隔。管理员不受此限制。 |
+| `manual_cooldown` | `10m` | 同一台服务器两次所有者备份之间的最短间隔。失败的备份不计入，管理员不受此限制。 |
 | `scheduled_every` | `1d` | 为自上次恢复点以来有人游玩的世界创建恢复点的间隔。`"0s"` 表示关闭。 |
 | `scheduled_keep` | `7` | 每台服务器保留的恢复点数量。 |
 | `scheduled_retention` | `90d` | 每个恢复点的保留时长。 |
@@ -224,7 +225,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `[server]` | `root_domain` | 根域名。在面板中更换，见[设置或更换根域名](/operations/access#change-domain)。 |
 | `[database]` | `url` | 连接地址，包含数据库密码。`minecraft` 命名空间中的副本使用 `felis_jobs` 角色的登录。 |
 | `[k8s]` | `namespace` | `minecraft`，游戏服务器所在的命名空间。 |
-| `[velocity]` | `game_port` | Helm 参数 `velocity.gamePort`。 |
+| `[velocity]` | `game_port` | 游戏代理监听的端口。使用 Helm 部署时以 Helm 参数 `velocity.gamePort` 为准。 |
 | `[velocity]` | `lobby_enabled` | 安装时同意 EULA 则为 `true`，否则为 `false`：此时正式大厅创建为停止状态，可在面板中启用。 |
 | `[velocity]` | `login_image`、`lobby_image` | chart 生成的文件不含这两项；登录空间与正式大厅的镜像由 Helm 参数 `velocity.loginImage`、`velocity.lobbyImage` 决定。 |
 | `[velocity]` | `game_version` | 可选。登录空间与大厅镜像对应的 Minecraft Java 版版本，面板据此显示玩家所需的客户端版本。未设置时使用当前 Felis 版本的登录空间与大厅镜像所对应的版本。 |

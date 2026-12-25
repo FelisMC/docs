@@ -7,7 +7,7 @@ searchWords:
 
 # Collaborators {#collaborators}
 
-A collaborator is a panel account that may manage one particular server. Each server has one owner and can have several collaborators. Collaborators are added by an admin or the platform Owner.
+A collaborator is a panel account that may manage one particular server. Each server has one owner and can have several collaborators. Collaborators are added by an admin or the platform Owner. On a [protected server](/en/guide/servers#permissions), only the platform Owner can add and remove them.
 
 The permissions of a collaborator are independent of [operator status](/en/guide/server-players#op) inside the game. For running commands in the game only, operator status is enough.
 
@@ -18,7 +18,7 @@ The permissions of a collaborator are independent of [operator status](/en/guide
 | Operator | Start, stop, restart and resume the server, view logs and monitoring, send ordinary console commands, manage players and lists, back up now |
 | Manager | Everything an operator can do, plus `op` and other permission commands, files, plugins and mods, schedules, LuckPerms, settings, and restoring and downloading backups |
 
-Neither level includes giving up or deleting the server or managing collaborators. The full comparison is in [Permissions](/en/guide/servers#permissions). A **Manager** can read and change all files of the server, so this level should be given only to trusted people.
+Neither level includes giving up or deleting the server or managing collaborators. The full comparison is in [Permissions](/en/guide/servers#permissions). A **Manager** can read and change all files of the server, as well as the startup arguments and environment variables under **Advanced startup settings**, which may contain secrets. This level should be given only to trusted people.
 
 ## Adding a collaborator {#add-collaborator}
 
@@ -34,6 +34,8 @@ If the person has no way to sign in yet, the platform Owner opens the details of
 ## Changing and removing collaborators {#change-collaborator}
 
 - **Changing the level**: choose the new level from the drop-down list in the row of the collaborator.
-- **Removing**: select **Remove**. It takes effect immediately. Scheduled tasks last saved by this collaborator are turned off until someone saves them again.
+- **Removing**: select **Remove**. It takes effect immediately.
+
+When a collaborator is removed or changed to **Operator**, scheduled tasks last saved by this collaborator are turned off until an account with permission saves them again, and the collaborator's unfinished file uploads are cancelled.
 
 When a server is assigned to another account, or is claimed after being given up, all its collaborators are removed.

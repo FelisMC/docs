@@ -32,7 +32,7 @@ Felis 处于早期开发阶段，更新可能带来不兼容的变化或数据�
 3. 复制输出末尾的设置链接。
 4. 查看链接之后以 `open to the internet` 开头的一行，确认其中列出的端口已在安全组与防火墙中放行。
 
-安装器中途停止时，先处理它给出的错误，再重新执行同一条命令。重复执行不会丢失数据或已保存的设置。各错误信息的处理方法见[安装器停止](/operations/troubleshooting#installer-stops)。
+安装器中途停止时，先处理它给出的错误，再重新执行同一条命令。重复执行不会丢失数据或已保存的设置。同一台主机上，安装器与卸载脚本同一时间只能运行一个。各错误信息的处理方法见[安装器停止](/operations/troubleshooting#installer-stops)。
 
 ## 打开设置链接 {#setup-link}
 
@@ -150,7 +150,8 @@ sudo felis setup-link -new-link
 | `FELIS_PUBLIC_IP` | 无 | 等同于 `--public-ip` |
 | `FELIS_NO_SWAP` | `false` | `true` 等同于 `--no-swap` |
 | `FELIS_CLI_SHA256` | 无 | 等同于 `--cli-sha256` |
-| `FELIS_NAMESPACE` | `felis` | 控制面所在的命名空间 |
+| `FELIS_NAMESPACE` | `felis` | 控制面所在的命名空间。安装后记录在主机上，升级时无需再次指定。[保留数据的卸载](/operations/uninstall#reinstall)之后重新安装，以及首次在其他主控上执行安装命令时，须指定相同的值。使用其他名称时，将文档命令中的 `-n felis` 改为该名称。 |
+| `FELIS_IGNORE_MAINTENANCE_WINDOW` | `0` | `1` 表示在面板中设置的维护窗口开始前也执行安装命令，见[维护窗口](/operations/upgrade#update-window) |
 | `INSTALL_K3S_VERSION` | 安装器内置的版本 | 更改时须同时以 `FELIS_K3S_INSTALL_SHA256` 提供 k3s 安装脚本的校验和 |
 | `HELM_VERSION` | 安装器内置的版本 | 更改时须同时以 `FELIS_HELM_SHA256` 提供压缩包的校验和 |
 | `FELIS_CHART_OCI` | `oci://ghcr.io/felismc/charts/felis` | Helm chart 的地址，用于自建镜像源 |
@@ -162,7 +163,9 @@ sudo felis setup-link -new-link
 | --- | --- |
 | Docker | 与 Felis 共存。Docker 网络须避开 k3s 使用的网段，见[主机防火墙](/guide/requirements#firewall)。 |
 | 监听 30443/tcp 或 25565/tcp 的程序 | 首次安装时停止，并给出程序名称与进程号。停止该程序或更换其端口后重新安装。 |
-| k3s 服务器（`k3s.service`） | 沿用该 k3s，保留其启动参数与已启用的组件，将 Felis 部署在其中。k3s 已停止时先启动它，程序文件缺失时重新下载。以 `--worker` 安装时停止，工作节点须使用另一台主机。 |
+| k3s 服务器（`k3s.service`） | 沿用该 k3s，保留其启动参数与已启用的组件，将 Felis 部署在其中。k3s 已停止时先启动它，程序文件缺失时重新下载。以 `--worker` 安装时停止，工作节点须使用另一台主机。k3s 不是以主控高可用方式安装时，附加 `--ha` 或 `--join-controller` 的安装同样停止。 |
+| k3s 中名为 `minecraft` 或 `felis-build` 的命名空间 | 首次安装时停止，命名空间保持不变。将其中的内容移至其他命名空间并删除该命名空间，再重新安装。 |
+| k3s 的 `felis` 命名空间中其他软件的工作负载或存储卷 | 首次安装时停止，命名空间保持不变。使用 `FELIS_NAMESPACE` 指定其他名称，见[安装选项](#installer-variables)。 |
 | k3s 工作节点（`k3s-agent.service`） | 安装控制节点时停止。先执行 `sudo /usr/local/bin/k3s-agent-uninstall.sh` 移除。 |
 | Helm | 3.14 及以上版本（包括 Helm 4）直接使用。版本更早时，在改动主机之前停止，须升级或删除该 Helm。 |
 | 含其他镜像源的 `/etc/rancher/k3s/registries.yaml` | 保持该文件不变，并提示加入 `registry.felis.svc:5000`。加入并重启 k3s 之前，游戏服务器无法启动。 |

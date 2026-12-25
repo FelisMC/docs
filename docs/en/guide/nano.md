@@ -33,7 +33,7 @@ The container runs as UID 65532 and mounts `felis.toml` and the `certs/` directo
 ## Requirements {#requirements}
 
 - A Linux host with Docker Engine and Compose v2, on x86_64 or aarch64. Felis-nano has no memory minimum.
-- The Velocity proxy runs with `online-mode` enabled.
+- The Velocity proxy runs with `online-mode` enabled. Velocity 4 requires Java 25.
 - The proxy's host can reach Felis-nano's internal port.
 - A TLS certificate covering the panel hostnames `console.<root domain>` and `op.console.<root domain>`. Without a trusted certificate, a self-signed one can be used at first; see [Owner setup](#owner).
 
@@ -223,13 +223,30 @@ When `felis.toml` has an `[smtp]` section, the setup page sends a code to the e-
    `migrate` runs the database migrations before the new version starts.
 3. Replace `felis-velocity.jar` on the proxy with the plugin of the same version, then restart the proxy.
 
-To restore the database from a backup:
+### Restoring from a backup {#restore}
 
-```bash
-sudo docker compose stop felis-nano
-sudo docker compose exec -T postgres pg_restore -U felis -d felis --clean --if-exists < ~/felis-nano-<date>.dump
-sudo docker compose start felis-nano
-```
+A restore replaces the whole database with the backup. Every change made after the backup is lost.
+
+1. Check that the backup file is intact. The command reports an error for a damaged file; do not continue in that case:
+
+   ```bash
+   sudo docker compose exec -T postgres pg_restore --list < ~/felis-nano-<date>.dump > /dev/null
+   ```
+
+2. Stop Felis-nano, recreate an empty database, then load the backup:
+
+   ```bash
+   sudo docker compose stop felis-nano
+   sudo docker compose exec -T postgres dropdb -U felis --force felis
+   sudo docker compose exec -T postgres createdb -U felis felis
+   sudo docker compose exec -T postgres pg_restore -U felis -d felis --exit-on-error < ~/felis-nano-<date>.dump
+   ```
+
+3. Start it again. `migrate` upgrades the restored database to the current version:
+
+   ```bash
+   sudo docker compose up -d
+   ```
 
 ## Uninstalling {#uninstall}
 

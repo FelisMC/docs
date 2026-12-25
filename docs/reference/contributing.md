@@ -12,12 +12,12 @@ description: Felis 的仓库结构、本地开发流程、测试与检查、代�
 | 路径 | 内容 |
 | --- | --- |
 | `cmd/felis/` | `felis` 二进制的入口：全部子命令（如 `api`、`operator`、`migrate`、`reaper`、`setup-link`、`manifests`、`db`、`update`） |
-| `charts/felis/` | 部署 Felis 的 Helm chart |
+| `charts/felis/` | 部署 Felis 的 Helm chart，包含告警规则 `files/felis-alerts.yaml` |
 | `internal/` | 后端各包，见下表 |
 | `api/openapi.yaml` | HTTP API 的 OpenAPI 定义，发布在 [/openapi.yaml](/openapi.yaml) |
 | `panel/` | React 与 Vite Web 面板；`panel/dev/` 是本地模拟 API |
 | `plugins/` | Velocity、Limbo、Paper 插件与加载器模组，见[服务端插件](/reference/plugins) |
-| `deploy/` | 安装器 `install.sh`、卸载脚本 `uninstall.sh`、系统服镜像的 Dockerfile（`limbo/`、`lobby/`、`paper/`、`velocity/`）、Felis-nano 的 Compose 部署 `nano/`、游戏组件版本锁 `game-stack.lock`、告警规则 `alerts/`、CRD 定义 `crd/`、发布资产脚本和端到端测试脚本 |
+| `deploy/` | 安装器 `install.sh`、卸载脚本 `uninstall.sh`、系统服镜像的 Dockerfile（`limbo/`、`lobby/`、`paper/`、`velocity/`）、Felis-nano 的 Compose 部署 `nano/`、游戏组件版本锁 `game-stack.lock`、CRD 定义 `crd/`、发布资产脚本和端到端测试脚本 |
 | `assets/` | 品牌图标，见[品牌图标](#brand-icons) |
 | `scripts/` | 开发辅助脚本，例如图标导出脚本 `generate-icons.cjs` |
 | `Dockerfile` | 控制面镜像 |

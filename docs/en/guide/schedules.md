@@ -46,15 +46,21 @@ To pause a task, turn off **Enabled**.
 
 | Step | While the server is running | While the server is stopped |
 | --- | --- | --- |
-| Console command | Runs one single-line command of up to 1,024 bytes | The whole task is skipped |
+| Console command | Runs one single-line command of up to 1,024 bytes. A command that consists only of `restart` is saved as a **Restart** step | The whole task is skipped |
 | Delay | Waits 1 to 3600 seconds | Waits 1 to 3600 seconds |
 | Start | Continues with the next step | Starts the server |
 | Stop | Stops the server | Continues with the next step |
 | Restart | Restarts the server | Continues with the next step |
 | Force stop | Ends the process immediately without saving the world | Continues with the next step |
-| Backup | Backs up while players stay online; if that is not possible, stops the server, backs up and starts it again | Backs up directly |
+| Backup | Backs up while players stay online; for exceptions, see below | Backs up directly |
 
 On a hibernated server, console commands and restarts are passed over and the task continues with the next step; a stop or force stop stops the server, a start resumes it, and a backup runs directly.
+
+If a running server cannot be backed up immediately, the backup step proceeds as follows:
+
+- While another operation uses the world, the node is under maintenance or offline, or the server is still starting, the task waits for up to 2 hours and the server keeps running.
+- If the server failed to start or its console has not responded for about 3 minutes, the task stops the server, backs it up and starts it again, and the result says so.
+- If the backup cannot start for any other reason, the task retries for about 3 minutes, then fails and shows the reason. The server keeps running.
 
 A task has 1 to 10 steps, with at most one backup step, and cannot consist of delays only.
 
@@ -69,16 +75,18 @@ A task has 1 to 10 steps, with at most one backup step, and cannot consist of de
 | Result | Meaning |
 | --- | --- |
 | Succeeded | All steps were completed. |
-| Skipped | The server was not running, so the command could not be run; or the server was already in the target state; or, while the task was waiting for the server to stop, the stop was cancelled or the server was started. The remaining steps are not run. |
-| Failed | A step failed and the remaining steps were not run. A server that the task had stopped is started again. |
+| Skipped | The server was not running, so the command could not be run; or the server was already in the target state; or, during the task, the server was started or stopped manually or the stop was cancelled. The remaining steps are not run. |
+| Failed | A step failed, or the server could not be started, and the remaining steps were not run. A server that the task had stopped is started again; if it is stopped manually before that, it stays stopped and the result remains Failed. While the [disk quota](/en/guide/server-resources#disk-quota) blocks starting, a task that would start the server again after stopping it fails before the stop, and the server keeps running. |
 | Missed | The platform could not run the task within 10 minutes of its time, for example because the host was off. The task runs at its next scheduled time. |
 
 For solutions, see [A schedule did not run](/en/operations/troubleshooting#schedule-errors).
 
 ## Rules {#rules}
 
-- A task starts within about 15 seconds of its scheduled time. While it runs, it cannot be edited, deleted or run again.
+- A task starts within about 15 seconds of its scheduled time. While it runs, it cannot be edited, turned off, deleted or run again. A task that is waiting for other operations and has not stopped the server can be deleted, which also cancels the run.
+- If a task is changed or disabled while it is being edited, saving shows **Task changed**. **Load latest** discards the current edits; **Overwrite anyway** replaces the task with the content shown.
 - If other steps follow a start or restart, the task waits up to 15 minutes for the server to be ready, or up to the [Start time limit](/en/guide/server-settings#change-settings) if that is longer. If other steps follow a stop, it waits until the server has fully stopped.
-- A task runs with the permissions of the account that last saved it. If that account loses its access or is disabled, or the server changes owner, the task is turned off until an account with access saves it again.
-- A time that does not exist because of a daylight saving change runs one hour earlier. A time that occurs twice runs once.
+- The start, stop, restart, force stop and backup steps of all tasks of one server run one after the other. While such a step of another task is still in progress, or while a console command or a backup has to wait for another operation, such as a manual backup, a task shows **Waiting for other operations on this server…** and waits for up to 2 hours, after which it fails. When a server is started or a stopped server is backed up while another operation uses its world, the task waits for up to 15 minutes.
+- A task runs with the permissions of the account that last saved it. If that account loses its access or is disabled, or the server changes owner, the task is turned off until an account with access saves it again. If the task is running at that moment, the remaining steps are not run, and a server that the task had stopped is started again.
+- For a task that runs once a day or one time only, a time that does not exist because of a daylight saving change runs one hour earlier, and a time that occurs twice runs once.
 - Deleting a server deletes its tasks.

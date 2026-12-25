@@ -109,7 +109,7 @@ Step 6 runs the install command again on the controller. If there is a new versi
    sudo felis node join --server https://<controller address>:6443 --token-file /root/worker.token
    ```
 
-   Add `--name` to set the name of the node. Afterwards, delete `/root/worker.token` on the controller and on the worker node. While the file exists, a new token cannot be written to the same path.
+   Add `--name` to set the name of the node. The command waits up to 2 minutes for the node to join. If it fails, it prints the reason; solve the problem and run the same command again. Afterwards, delete `/root/worker.token` on the controller and on the worker node. While the file exists, a new token cannot be written to the same path.
 
 5. **Check that the node has joined.** Run `sudo felis node list` on the controller. The new node should be in the list.
 
@@ -185,11 +185,15 @@ To move a server and its world to another node:
 3. Wait for **Migration complete; start manually after inspection**. Closing the page does not affect the migration.
 4. Start the server and check the world.
 
+A server that has never been started has no world yet. Start it once and stop it before the migration.
+
 The address and owner of the server stay the same. The world on the original node is kept until an admin removes it manually.
 
-If a migration fails, the server stays stopped and the original world is unchanged:
+If the original or the target node goes offline during the migration, the migration waits up to 5 minutes for it to return and then continues. After 5 minutes the migration fails.
 
-- After solving the cause, usually a full disk or a lost target node, select **Retry**.
+If a migration fails, the server stays stopped and cannot be started until a retry succeeds or the migration is abandoned. The original world is unchanged:
+
+- After solving the cause, usually a full disk or a lost target node, select **Retry**. If the archive of the world was damaged, the retry archives the original world again, which requires the original node to be online.
 - If the target node cannot be recovered, select **Abandon migration**. The server stays on its original node and can be used again.
 
 ## Failover {#failover}
@@ -203,7 +207,11 @@ When a worker node is lost, its servers can be restored on another node from the
 3. Choose the target node under **Restore on**.
 4. Enter the name of the node and select **Start failover**.
 
-The platform first isolates the lost node, then restores the servers one by one. Servers that were running before are started again. If the node has already been deleted from the cluster, the list shows **Removed from cluster**; the steps are the same.
+The platform first isolates the lost node, then restores the servers one by one. Servers that were running before are started again. If the node comes back before it has been isolated, the failover is cancelled, and the servers stay on it and return to the state they were in before. If the node has already been deleted from the cluster, the list shows **Removed from cluster**; the steps are the same.
+
+A server whose failover fails stays stopped, and the dialog shows the reason. Solve the cause, then repeat the steps for the node. If the backup was damaged, the next attempt uses the latest intact one of the remaining backups.
+
+Servers without an intact backup cannot be failed over. Once it is certain that the world cannot be recovered, such a server can be deleted; see [Giving up or deleting a server](/en/guide/delete-server#give-up-or-delete).
 
 ### Automatic failover {#automatic-failover}
 
@@ -217,10 +225,10 @@ Under **Platform settings → Distributed → Failover**, set:
 
 When it is on, the platform fails over automatically if both conditions are met:
 
-- Exactly one node is lost, and has been lost for longer than the time set.
+- The node has been lost for longer than the time set, and no other node was lost within one hour before or after it.
 - The controller is online.
 
-Servers are restored on the online node with the fewest user servers. If several nodes are lost at the same time, the cause is usually the network of the controller, and the platform waits for the Owner. Servers whose automatic failover fails stay stopped and are not tried again automatically.
+Servers are restored on the online node with the fewest user servers. If several nodes are lost within one hour of each other, the cause is usually the network of the controller, and the platform waits for the Owner. Nodes that were lost earlier and nodes that have been deleted from the cluster do not affect this condition. Servers on a deleted node are failed over automatically as well. Servers whose automatic failover fails stay stopped and are not tried again automatically.
 
 If the time is set too short, a brief network interruption also triggers a failover.
 
@@ -228,8 +236,9 @@ If the time is set too short, a brief network interruption also triggers a failo
 
 At the interval set, the platform backs up servers that run on worker nodes, for use in a failover. With controller high availability, this includes servers that run on controllers. The backup list marks them as **Failover replica**.
 
-- Each server keeps the latest 2, for up to 48 hours. They do not count towards the number of other backups.
-- The server keeps running while a replica is created; saving pauses briefly. RCON must be enabled on the server.
+- Each server keeps the latest 2, for up to 48 hours. They do not count towards the number of other backups. A replica that is the latest backup of a server is kept until there is a newer one.
+- A running server keeps running while a replica is created; saving pauses briefly. RCON must be enabled on the server.
+- For a stopped or hibernated server, a replica is created only if the world has changed or the current owner has no backup of it yet.
 
 ### When a lost node comes back {#fenced-nodes}
 
@@ -246,23 +255,30 @@ Three or more controllers run the platform together. If any one of them is lost,
 
 - More than half of the controllers must be online for the platform to run. Three controllers tolerate the loss of one.
 - The data of the database, backups, image registry, login space and lobby is stored on three controllers, one copy each.
-- About 30 seconds after a controller is lost, its components are started on another controller.
+- After a controller loses power or its network, its components are started again on another controller. This usually takes about three minutes and at most about four. If the machine still answers while k3s on it has stopped, it takes about 15 minutes.
+- If a controller is cut off from the other controllers but keeps running, changes made through it during that time are lost.
 - Every controller opens the game port 25565. Which controllers the domain points to is up to the administrator, for example with several A records or an external load balancer.
 - The worlds of user servers are still stored only on the machine they run on, and are recovered through [failover](#failover).
 
 ::: warning Only for new installations
-An existing platform cannot be converted directly. Set up an [off-site copy](/en/operations/offsite#offsite-configure) first, install new controllers as described in this section, and then [rebuild from the off-site copy](/en/operations/offsite#rebuild).
+A platform installed without `--ha` cannot be converted directly, and no controller can be added to it. Set up an [off-site copy](/en/operations/offsite#offsite-configure) first, install new controllers as described in this section, and then [rebuild from the off-site copy](/en/operations/offsite#rebuild).
 :::
 
 ### Requirements {#controller-ha-requirements}
 
 - At least three controllers with the same CPU architecture, static addresses and low network latency between them.
 - The following ports are open only to the other controllers: 6443/tcp, 2379–2380/tcp, 10250/tcp and 8472/udp.
-- The disk of each controller can hold a full copy of the platform data, about 90 GiB in total by default, with 30% of the disk kept free in addition.
+- A disk of at least 126 GiB on each controller, with at least 88 GiB and more than 25% of the disk free. Each controller stores a full copy of the platform data, about 88 GiB in total by default. If the disk does not meet this, the installer stops before it changes the system.
+
+If the disk is close to the minimum, the installer does not create a [swap file](/en/guide/requirements#swap). On a host without swap space, idle servers are stopped instead of hibernated.
 
 The installer installs Longhorn and the iSCSI components needed to replicate the data.
 
 ### Installing the controllers {#controller-ha-install}
+
+::: warning Adding a controller runs the install command again
+Step 4 runs the complete install command on the new controller. If there is a new version, this also upgrades Felis and disconnects all players. Choose a quiet time, or keep the current version as described in that step.
+:::
 
 1. **Install the first controller.** Run the install command with `--ha`:
 
@@ -314,6 +330,14 @@ The installer installs Longhorn and the iSCSI components needed to replicate the
      --peer <existing controller address>
    ```
 
+   If the existing controllers run a release, an upgrade can be avoided by using the current version. Look it up with `sudo felis version` on an existing controller, then run this on the new controller:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/vX.Y.Z/deploy/install.sh | sudo bash -s -- \
+     --version vX.Y.Z --join-controller --server https://<existing controller address>:6443 --token-file /root/server.token \
+     --peer <existing controller address>
+   ```
+
    Delete `/root/server.token` afterwards.
 
 5. Repeat steps 2 to 4 until there are at least three controllers.
@@ -348,7 +372,7 @@ The steps are the same as in [Adding worker nodes](#add-workers), with these dif
 
 ### Removing a controller {#controller-ha-remove}
 
-1. Stop k3s on the controller to be removed, or [uninstall k3s](/en/operations/uninstall#uninstall-ha).
+1. [Migrate](#migrate-server) the user servers on the controller to another node. Then stop k3s on the controller, or [uninstall k3s](/en/operations/uninstall#uninstall-ha).
 2. On any other controller, delete the node:
 
    ```bash
@@ -388,5 +412,5 @@ Before production use, carry out these checks in a test environment with at leas
 - A server can be migrated from one worker node to another, with its world complete and its address and owner unchanged.
 - After a worker node has been shut down and the failover completed as shown in the panel, the progress lost matches the time of the backup.
 - After that node starts again, it runs no servers until it is approved.
-- With automatic failover on, a failover is triggered only when a single node is lost.
-- With controller high availability, the panel and the player entry recover within about one minute after one of the controllers is shut down, and no data is lost.
+- With automatic failover on, the loss of a single node triggers a failover, and the loss of two nodes within one hour does not.
+- With controller high availability, the panel and the player entry recover within about four minutes after the power of one of the controllers is cut, and no data is lost.

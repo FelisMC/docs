@@ -11,7 +11,7 @@ This page describes the image the Felis login space (the system server `login`) 
 
 The login space is the always-on authentication gate. Its image combines LOOHP/Limbo and the Felis login plugin (`felis-limbo`). felis-api creates the login space as a system server when it starts: it always stays running (`DesiredState=Running`) and is exempt from idle stop and world cleanup. The Helm value `velocity.loginImage` names the image; when it is empty, the official image matching the Felis version is used.
 
-When the [player entry policy](/en/guide/player-entry#entry-policy) requires a panel account link, every new connection reaches the login space first. It is also the only safe fallback: when a backend stops or is starting, players return to the login space, so authentication is never bypassed. The login plugin does two jobs: the readiness check and the in-game sign-in.
+When the [player entry policy](/en/guide/player-entry#entry-policy) requires a panel account link, every new connection reaches the login space first. The login space can also serve as the waiting place while a server starts; see [When the destination is offline](/en/guide/player-entry#entry-offline). The login plugin does two jobs: the readiness check and the in-game sign-in.
 
 ## Readiness {#readiness}
 
@@ -27,9 +27,9 @@ A player who reaches the login space has had their UUID verified by the game pro
 
 1. Checks the [global blacklist](/en/guide/player-entry#blacklist) and disconnects a barred UUID.
 2. Mints a one-time binding code for the verified UUID through the felis-api internal face.
-3. Opens a login book with a clickable link to the player console and sends the binding code in chat. It tells the player to finish in the system browser: in-app browsers such as those of WeChat and QQ do not support passkeys.
+3. Sends the login notice in chat: the binding code (click to copy), a clickable link to the player console and the instructions. In-app browsers such as those of WeChat and QQ do not support passkeys, so the instructions ask for the system browser. The code is replaced before it expires, and the new one is sent in the same way. When felis-api refuses to replace it, the code already shown stays valid until it expires; the player is then disconnected with the sign-in timeout message and gets a new code by reconnecting.
 4. Checks the link status every second. Once the player has entered the code in the panel, the plugin asks for the player's release over the `felis:control` channel and repeats the request with backoff until the player has left; the game proxy confirms the link again and sends the player to the lobby or to the target server it remembered.
-5. Disconnects the player on a blacklist match, a refused code, an expired sign-in window, or when the player has not left the login space within 120 seconds of the release. Authentication failures never let a player through.
+5. Disconnects the player on a blacklist match, a refused code, an expired sign-in window, or when the player has not reached the lobby within 120 seconds of the release. Without a lobby, the game proxy controls the wait after the release, and the 120 seconds do not apply. Authentication failures never let a player through.
 
 If felis-api is unavailable when a player joins (a connection failure or a `5xx`), the plugin retries with backoff for up to 60 seconds before turning the player away. While it retries, the plugin also asks for the release: the game proxy keeps the link confirmations of the last 10 minutes, so a player who signed in a few minutes earlier still gets through a felis-api restart, and anyone else is refused.
 
@@ -40,6 +40,7 @@ When the player entry policy uses the login space as the waiting place while a s
 | Situation | Message |
 | --- | --- |
 | Link complete | `登录成功，正在进入大厅… / Signed in — sending you to the lobby…` |
+| Link complete, without a lobby | `登录成功，正在进入服务器… / Signed in — sending you to your server…` |
 | felis-api busy, retrying | `登录服务繁忙，正在重试… / The login service is busy — retrying…` |
 | felis-api still unavailable | `登录服务暂不可用，请稍后重连 / Login service unavailable, please reconnect shortly.` |
 | Sign-in window expired | `登录超时，请重连 / Login timed out. Please reconnect.` |
@@ -71,7 +72,7 @@ In a Felis installation this configuration is wired in automatically; you do not
 - **Non-secret variables**: felis-api writes `FELIS_API_BASE_URL`, `FELIS_ROOT_DOMAIN`, `FELIS_PANEL_HOSTNAME` and `FELIS_LOBBY_SERVER` into the environment of the `login` system server. The internal API URL is derived from the namespace felis-api runs in.
 - **Service token**: the login space has its own `limbo` token (Secret `felis-limbo-token`), which can only mint binding codes, read link status, check the blacklist and read the player entry policy. The chart creates this Secret in both the `felis` and `minecraft` namespaces with the same value and keeps it on upgrade. The operator injects `FELIS_SERVICE_TOKEN` only into the login space's Pod, selected by the reserved name `login` together with the label `felis.lolicon.best/system-role=login`, so a user server cannot obtain the token by choosing a name. Without the token, the plugin serves only the readiness check.
 - **Service address**: `FELIS_API_BASE_URL` points at the ClusterIP Service `felis-api-internal` (port `8081`) in the control-plane namespace. It is separate from the external Service `felis-api` (port `443`), so the internal face is never published on a node's external address.
-- **Network policy**: `felis-server-egress` limits outbound traffic in the `minecraft` namespace to DNS and the internet, so game servers cannot reach the internal face by default. `felis-login-to-internal-api` opens only the path from the login space's Pod to felis-api port `8081`, with the same selection as the token injection.
+- **Network policy**: `felis-server-egress` limits outbound traffic in the `minecraft` namespace to DNS, the download cache and the internet, so game servers cannot reach the internal face by default. `felis-login-to-internal-api` opens only the path from the login space's Pod to felis-api port `8081`, with the same selection as the token injection.
 
 ## Customize in the panel {#customize}
 
@@ -83,11 +84,10 @@ While the login space restarts or is stopped, new players cannot join; **Restart
 
 The **Login guidance & waiting** part configures:
 
-- the login book title, login book author, login page heading, login link text and login instructions;
-- opening the login book automatically;
+- the login notice heading, login link text and login instructions;
 - the login timeout (30–3600 seconds). An explicitly set `FELIS_LOGIN_TIMEOUT_SECONDS` environment variable takes precedence over this setting.
 
-The binding code, the login link and the chat prompts are generated by the system and stay enabled; the authentication flow and the release target are maintained by the system and are not customizable. The settings are stored in `/data/felis-experience.json`.
+The binding code, the login link and the chat prompts are generated by the system and stay enabled; the authentication flow and the release target are maintained by the system and are not customizable. The settings are stored in `/data/felis-experience.json`. When that file has changed since the page was opened, saving reports **File content changed**: **Load latest** discards the current edits, and **Overwrite anyway** writes only the settings changed in the form and keeps the latest values of all others.
 
 To change the scene and other content:
 

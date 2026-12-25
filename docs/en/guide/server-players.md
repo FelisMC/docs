@@ -63,7 +63,8 @@ To lift a ban, select **Pardon** in the ban list.
 ## Rules for the lists {#access-lists}
 
 - The whitelist and bans are stored by player UUID. Players with the same name may come from different account sources. With the wrong source, the player is still treated as not listed.
-- If a player from a third-party authentication source has the same name as a player with a Minecraft account, the name has a prefix, for example `LS_Kitty`.
+- On a server marked **Identity not forwarded**, entries are stored by the offline-mode UUID calculated from the player name; see [Player identity](/en/guide/software#identity). For a custom jar with identity forwarding set up by hand, a player must have joined once before entries are stored by the forwarded UUID.
+- If a player from a third-party authentication source has the same name as a player with a Minecraft account or a profile of a third-party source listed earlier, the name has a prefix, for example `LS_Kitty`; see [Adding a third-party authentication site](/en/guide/player-entry#add-auth-source).
 - The lists can be changed while the server is running or fully stopped. While it is hibernated, starting or stopping, wait until it runs or has fully stopped.
 - Changes take effect immediately while the server is running, and at the next start while it is stopped.
 
@@ -73,8 +74,14 @@ If the list of online players cannot be displayed, select **View raw server repl
 
 [LuckPerms](https://luckperms.net/) is a widely used permission plugin that assigns in-game permissions by group. Once LuckPerms is [installed](/en/guide/plugins#install) and running on the server, permissions can be edited on the **LuckPerms** tab:
 
-1. Select an online player, or look up a player by name.
-2. Select **Add Parent Group** or **Remove Parent Group** to change the groups of the player.
+1. Select an online player, or look up a player by name. Lookup by name works only for players who have joined the server since LuckPerms was installed.
+2. Select **Add Parent Group** or **Remove Parent Group** to change the groups of the player. The group must already exist in LuckPerms.
 3. To grant a single permission, enter the permission node (for example `essentials.fly`), its value (grant or deny) and an optional world, and select **Add Permission**.
 
-**Recent Actions History** lists the changes made; **Revert** undoes one. Lookup by name works only for players who have joined the server since LuckPerms was installed.
+Removing a group or permission also removes a temporary entry with the same name. Entries with conditions other than a world (for example `server=survival`) are marked **Console only** and must be changed with `lp` commands on the console.
+
+LuckPerms may not return a complete reply. The panel then states that the lists may be incomplete; select **Query again** to read them once more. A change whose result was not received is marked **Result not confirmed**; query the player again to verify it.
+
+**Recent Actions History** lists the changes made; **Revert** undoes one. **Revert** is offered only when the panel read the player's earlier state completely before the change.
+
+Fabric servers return the permissions without their values, which are then shown as **Unknown**. On these servers, **Revert** is not offered after a permission has been removed or an existing one has been changed.

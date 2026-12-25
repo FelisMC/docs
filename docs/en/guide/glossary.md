@@ -10,7 +10,7 @@ description: The meaning of common terms in the Felis panel and documentation.
 | Term | Meaning |
 | --- | --- |
 | Platform Owner | The person who installed Felis. Has every permission on the platform, including users, domains and platform settings. The panel calls this role **Owner**. |
-| Admin | Appointed by the platform Owner. Can create and manage all servers. |
+| Admin | Appointed by the platform Owner. Can create servers and manage every server that is not [protected](/en/guide/servers#permissions). |
 | Server owner | The account that owns a particular server and can manage it. |
 | Collaborator | An account allowed to help manage a particular server, as an **Operator** or a **Manager**; see [Collaborator levels](/en/guide/collaborators#levels). |
 
@@ -63,7 +63,7 @@ description: The meaning of common terms in the Felis panel and documentation.
 | Term | Meaning |
 | --- | --- |
 | Team operations mode | The default runtime mode. The panel is for admins and collaborators only, and players join the game without signing in on the web. |
-| Community hosting | A runtime mode in which players sign in to the panel and create or claim their own servers within a quota. Servers nobody joins for a long time are archived and removed. |
+| Community hosting | A runtime mode in which players sign in to the panel and create or claim their own servers within a quota. [Servers nobody joins for a long time](/en/guide/delete-server#idle-removal) are archived and released. |
 | Development snapshot | A build made automatically from the latest code, for testing. |
 | Whitelisted image | A container image that an admin has registered for creating servers. Most servers use server software and need no image. |
 | Node | A machine that runs Felis. A single-host installation has one node; in a [multi-node deployment](/en/guide/distributed), the controller runs the platform and worker nodes run game servers. |

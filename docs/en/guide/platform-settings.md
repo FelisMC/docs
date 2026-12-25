@@ -26,7 +26,7 @@ If somebody else has changed the same setting during editing, saving is refused,
 | Regular users can create or claim servers | No | Yes, within their [quotas](/en/guide/administration#quotas) |
 | Submitting modpacks | No | Yes, when **Allow member submissions** is on |
 | [Require panel account linking](/en/guide/player-entry#web-login) | Off by default | On by default |
-| Reclaiming worlds nobody plays | Never | By default, worlds nobody has joined for 15 days are archived and reclaimed; see [World cleanup](/en/operations/backup#world-cleanup) |
+| Reclaiming worlds nobody plays | Never | Servers nobody has joined for 15 days in a row are archived and released, except protected servers; see [World cleanup](/en/operations/backup#world-cleanup) |
 
 To change the mode:
 
@@ -34,7 +34,7 @@ To change the mode:
 2. Select **Save mode & components**.
 3. In the confirmation dialog, keep the preselected options, which adjust the entry requirement to the new mode, and select **Confirm switch**.
 
-The change takes effect immediately. Existing servers, worlds, ownership and quotas are kept. After a switch to Team operations, regular users who have no role on any server can no longer sign in to the panel.
+The change takes effect immediately. Existing servers, worlds, ownership and quotas are kept. After a switch to Team operations, regular users who have no role on any server can no longer sign in to the panel. After a switch to Community hosting, servers that nobody has joined for 15 days are archived and released once the notice period (3 days by default) has passed.
 
 With **Require panel account linking** on in Team operations mode, new players enter the game after they submit the binding code. An account is created for them, but it cannot sign in to the panel.
 

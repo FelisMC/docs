@@ -30,7 +30,7 @@ What happens next depends on the platform settings and the state of the server:
 | Result | Explanation |
 | --- | --- |
 | The player appears in the world | The connection is complete. |
-| A login book opens and the chat shows a binding code | The platform requires a web sign-in; see [First web sign-in](#first-sign-in). |
+| The chat shows a binding code and a login link | The platform requires a web sign-in; see [First web sign-in](#first-sign-in). |
 | "Waiting for « X » to start…" | The server was stopped or hibernated and is starting. Stay connected; the player is moved in when it is ready. |
 | The player appears in a lobby | Run `/menu` and choose a server in the [server menu](#lobby-menu). |
 | The client is disconnected with a message | Look up the message in [Cannot connect to a server](/en/guide/join-problems). |
@@ -41,14 +41,14 @@ The time a server needs to start depends on the host, the size of the world and 
 
 If the platform [requires panel account linking](/en/guide/player-entry#web-login), the identity of a game account is confirmed in a browser on its first connection. No registration or password is needed:
 
-1. Note the 8-character binding code shown in the game (for example `ABCD2345`) and select **Open login page** in the login book. The code is valid for 10 minutes and can be used once.
+1. Press `T` to open the chat, note the 8-character binding code (for example `ABCD2345`; click it to copy), then click **Open login page**. The code is valid for 10 minutes and can be used once.
 2. Open the page in the system browser. The built-in browsers of WeChat and QQ cannot use passkeys. If the browser warns that the certificate is not trusted, check that the address is correct, then choose **Advanced** and continue.
 3. Select **Sign in with a binding code**, enter the code, and select **Verify & Sign In**.
 4. Return to the game. The player enters the server within a few seconds.
 
 In Team operations mode (the default), accounts without access to the panel see **Minecraft account linked** after the check and are not signed in to the panel. Return to the game at this point.
 
-By default, the login space waits for 600 seconds and then disconnects; reconnecting gives a new code. Later connections with the same game account do not require a web sign-in.
+If the sign-in is not complete after 9 minutes, the chat automatically shows a new code. By default, the login space waits for 600 seconds and then disconnects; reconnecting gives another code. Later connections with the same game account do not require a web sign-in.
 
 ## Accounts from third-party authentication sites {#no-premium-account}
 
@@ -63,7 +63,7 @@ The steps for LittleSkin and HMCL are:
 
 For another site, add an authentication server in the launcher and enter the Yggdrasil API address provided by that site. The address of LittleSkin is `https://littleskin.cn/api/yggdrasil`.
 
-If the profile name is the same as that of a player with a Minecraft account, the name in the game has a prefix, for example `LS_Steve`.
+If the profile name is the same as that of a player with a Minecraft account or of a profile on another site, the name in the game may have a prefix, for example `LS_Steve`; see [Adding a third-party authentication site](/en/guide/player-entry#add-auth-source).
 
 ## Client version {#client-version}
 
@@ -89,8 +89,8 @@ If the platform has the [lobby](/en/guide/player-entry#lobby) enabled, `/menu` o
 | **Join** (green) | The server is running. Selecting it enters the server. |
 | **Start** (red) | The server is stopped. Selecting it starts the server and moves the player in when it is ready. |
 | **Resume** (red) | The server is hibernated. Selecting it resumes the server and moves the player in when it is ready. |
-| **Claim & Start** (gold) | The server has no owner. Selecting it claims and starts the server. |
-| **Can't start** (grey) | The player may not start the server. The reason is shown on the tile and in the chat. |
+| **Claim & Start** (gold) | The server has no owner. Selecting it claims and starts the server. Shown only in Community hosting. |
+| **Can't start** (grey) | The player may not start the server, or the server has failed to start several times, has stopped after repeated crashes, has been given up or is being deleted. The reason is shown on the tile and in the chat. |
 
 ## In-game commands {#commands}
 
@@ -105,7 +105,7 @@ These commands work on all servers, except `/menu`, which works only in the lobb
 | `/felis server` | Lists the servers known to the proxy. |
 | `/felis lobby` | Returns to the lobby. |
 | `/felis web` | Shows the address of the panel. |
-| `/felis claim` | Claims the current server. |
+| `/felis claim` | Claims the current server. Works in Community hosting for servers without an owner. Protected servers and servers waiting to be released or deleted cannot be claimed. |
 | `/felis migrate` | Transfers the servers of this account to another account; see [Transfer to another account](/en/guide/account#account-migration). |
 | `/felis web op approve <code>` | Shows a pending operator sign-in request and the confirmation code needed to approve it. Admins and the Owner only. |
 | `/felis` | Shows the state of the proxy and routing. `/felis help` lists all commands. |

@@ -60,8 +60,8 @@ When the disk is full, the panel and sign-in may be unavailable, and servers may
 | Free space | Effect |
 | --- | --- |
 | Below 15% | The watchdog sends a warning e-mail after 15 minutes; k3s starts to delete unused images |
-| Below 10% | Worlds cannot be backed up, and modpacks cannot be uploaded |
-| Below 5% | The watchdog sends a critical alert after 5 minutes; the system may stop the panel and servers to protect the host |
+| Below 10% | Worlds cannot be backed up, modpacks cannot be uploaded, and restores that need more space are refused |
+| Below 5% | The watchdog sends a critical alert after 5 minutes; the system may stop running programs to protect the host, game servers first and the components of the platform last |
 
 Existing worlds and backups are not deleted because of a full disk.
 
@@ -237,7 +237,7 @@ The panel restarts briefly after the change. Existing uploads stay where they ar
 3. Fill in **Endpoint**, **Bucket**, **Region** (if the provider requires it), **Access key ID** and **Secret access key**.
 4. Select **Apply storage** and confirm.
 
-Felis checks the bucket first. If the check fails, the previous setting is kept.
+Felis first writes and deletes a test object in the bucket. If this check fails, the previous setting is kept. The access key needs permission to read, write and delete in the bucket.
 
 ### Bucket credentials {#upload-credentials}
 
@@ -265,7 +265,7 @@ The limits for one modpack and for all users can be changed in [felis.toml](/en/
 | Database | `*_felis_felis-postgres-data` | Tens of MB |
 | Database backups | `*_felis_felis-backups` | A few MB each |
 | Image registry | `*_felis_felis-registry-data` | Grows with the Java versions used by servers and with custom images |
-| Download cache for server software | `*_felis_felis-artifacts` | Up to about 9 GB; the least recently used files are deleted automatically |
+| Download cache for server software | `*_felis_felis-artifacts` | Up to about 9 GB by default; the least recently used files are deleted automatically. For the limit, see [Volume sizes](#volume-sizes) |
 | Uploads | `*_felis_felis-uploads` | Up to the [upload limits](#upload-limits) |
 | Container images | `/var/lib/rancher/k3s/agent/containerd` | A few GB |
 
@@ -283,6 +283,10 @@ The volume sizes in the Helm values are only requests. The default storage does 
 | `felis-artifacts` | `artifacts.storageGi` | 10 (a number without a unit, in GiB) |
 | Both `felis-backups` | `backups.storageSize` | 20Gi each |
 | `felis-watchdog` | Fixed | 64Mi |
+
+Volume sizes take effect at the first installation. With the default storage, changing a size later makes the upgrade fail. The data and the running platform are not affected; restore the old value and upgrade again. With [controller high availability](/en/guide/distributed#controller-ha), sizes can be increased.
+
+The space that the download cache may use is set with `artifacts.cacheGi` (a number without a unit, in GiB). By default it is the same as `artifacts.storageGi`, and it can be changed at any time. When 90% of it is used, the least recently used files are deleted automatically.
 
 ### Automatic cleanup {#disk-monitoring}
 

@@ -62,7 +62,7 @@ Since 26.1, Paper uses nearly the same directory structure as Vanilla. Only a fe
 | Quilt | For Quilt mods. Also supports Fabric mods. | 1.14.4 |
 | Forge | For Forge mods. | 1.12.2 |
 | NeoForge | For NeoForge mods, common in modpacks after 1.20.2. | 1.20.2 |
-| Vanilla | The official server from Mojang. Supports data packs only. | 1.7.10 |
+| Vanilla | The official server from Mojang. Supports data packs only. | 1.8 |
 | Custom jar | For server software that is not listed; see [Using a custom jar](#custom-jar). | — |
 
 After a game version has been chosen, the build or loader version marked "(recommended)" is selected automatically. For Forge, this is the officially recommended build, or the newest one if there is none. For other software, it is the newest stable build. The version list shows only releases by default; select **Show pre-releases and snapshots** to see other versions.
@@ -95,16 +95,17 @@ For an existing server:
 
 The jar must meet these requirements:
 
+- Its game version is 1.8 or later. The game proxy cannot connect to servers of earlier versions, so players cannot enter them.
 - It supports the RCON settings in `server.properties`. The platform uses RCON to find out whether the server is ready, to count online players and to save the world.
 - Its path is inside the server directory, ends in `.jar` and is not under `.felis`.
 
 ## Player identity {#identity}
 
-After the game proxy has verified a player, it forwards the UUID and skin of the account to the server. Some software and versions cannot receive this information, and the panel then shows **Identity not forwarded** on the server page: players can still enter normally, but the server uses offline-mode UUIDs calculated from the player names and does not show skins. When a version is chosen, the panel states whether identities are forwarded.
+After the game proxy has verified a player, it forwards the UUID and skin of the account to the server. Some software and versions cannot receive this information, and **Settings → Server software** then shows **Identity not forwarded**: players can still enter normally, but the server uses offline-mode UUIDs calculated from the player names and does not show skins. When a version is chosen, the panel states whether identities are forwarded.
 
 | Software | Condition for forwarding |
 | --- | --- |
-| Paper, Purpur | 1.13 or later. |
+| Paper, Purpur | 1.13 or later. For older Paper versions, the platform Owner can turn on [legacy forwarding](/en/guide/server-settings#forwarding-mode). |
 | Fabric | FabricProxy-Lite and Fabric API have been released for the game version. |
 | Quilt | FabricProxy-Lite and Quilted Fabric API have been released for the game version. |
 | Forge | 1.15.2 or later, and Proxy Compatible Forge has been released for the game version. |
@@ -114,7 +115,11 @@ After the game proxy has verified a player, it forwards the UUID and skin of the
 
 The platform installs the required components from Modrinth; no manual steps are needed. They are in the `mods` directory, and their file names start with `felis-managed-`. If the owner has added the same component, the platform uses the owner's copy.
 
+Mods such as LuckPerms read player data during login and need the forwarding component to send the identity early. The platform turns this on for Fabric. FabricProxy-Lite does not support it on Quilt, so Fabric is recommended for servers that use LuckPerms.
+
 Offline-mode UUIDs differ from those of Minecraft accounts. Inventories, permissions and whitelists are stored by UUID and are not migrated when changing to a version with forwarding.
+
+Clients of Forge 1.12.2 or earlier that have mods installed cannot join a server through the game proxy.
 
 ::: warning Forge 1.13 to 1.20.1
 With these versions, moving a client from the login space or the waiting space to the server may fail, because it requires the Ambassador plugin on the proxy, which the Felis proxy does not include. Joining a running server directly is not affected. When the server is resumed from hibernation, players may have to reconnect after it has started.
@@ -134,7 +139,18 @@ The first start downloads the server software; for Forge and NeoForge, it also r
 
 Servers download files directly from Mojang, PaperMC, PurpurMC, FabricMC, QuiltMC, MinecraftForge, NeoForged, Modrinth and Maven Central. Game servers therefore need access to the internet; see [Network isolation](/en/reference/architecture#network-isolation). If a download fails, see [The server software cannot be installed](/en/operations/troubleshooting#software-install).
 
-Versions 1.7 to 1.18 are affected by Log4Shell (CVE-2021-44228). The platform starts Vanilla, Fabric and Quilt servers in the way announced by Mojang to avoid the vulnerability. The recommended builds of Paper, Purpur and Forge contain the fix; do not choose older builds.
+### Protection against Log4Shell {#log4shell}
+
+Versions 1.7 to 1.18 are affected by Log4Shell (CVE-2021-44228). The platform adds a matching protection to the launch arguments:
+
+| Software | Protection |
+| --- | --- |
+| Vanilla, Fabric, Quilt | Started in the way announced by Mojang, including the snapshots of these versions. |
+| Paper and Purpur 1.12 to 1.16.5, Forge 1.12.2 | A log filter is added. Log lines that contain `${…}` are written neither to the console nor to the log file. |
+| Paper before 1.12 | Only builds that contain the fix are offered. A server that already has a build without the fix prints a warning on the console at each start; change it to a newer build. |
+| Other affected versions | Variable substitution in Log4j is turned off. |
+
+Custom jars receive none of these protections. Choose a build that contains the fix.
 
 ### Files managed by the platform {#files}
 
@@ -147,6 +163,6 @@ The platform writes the following files. Do not change them:
 | `mods/felis-managed-*.jar` | Identity forwarding components installed by the platform. |
 | `cache/` | Files created by Paper and Purpur at startup. |
 | `eula.txt` | Written according to the confirmation given at creation. |
-| `server-port`, `online-mode` and the RCON settings in `server.properties` | Written again at each start; see [Settings managed by the platform](/en/guide/game-settings#managed). |
+| `server-ip`, `server-port`, `online-mode`, `enable-status` and the RCON settings in `server.properties` | Written again at each start; see [Settings managed by the platform](/en/guide/game-settings#managed). |
 
 World backups contain the whole world volume, including these files. The platform copies the runtime images to the registry in the cluster; for related errors, see [The Java runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).

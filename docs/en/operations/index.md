@@ -38,10 +38,11 @@ A default installation runs on a single machine: the installer installs k3s on t
 | PostgreSQL | Deployment `felis-postgres` | Platform database |
 | Image registry | Deployment `registry` | Stores platform images, Java runtimes and built images |
 | Download cache | Deployment `felis-artifacts` | Caches the server software that servers download |
-| Game proxy (Velocity) | Deployment `felis-velocity` | Accepts player connections and forwards them to the servers |
+| Game proxy (Velocity) | Deployment `felis-velocity`; a DaemonSet with controller high availability | Accepts player connections and forwards them to the servers |
 | Login space and lobby | Servers `login` and `lobby` in the `minecraft` namespace | Where players sign in and wait |
 | Archive service | Deployment `felis-archive` in the `minecraft` namespace | Stores world backups and archives |
 | Node disk sampling | DaemonSet `felis-node-io` | Provides the disk latency shown in the panel |
+| Controller watch | DaemonSet `felis-controller-watch`, only with controller high availability | Releases the volumes held by a lost controller |
 | Game servers | `minecraft` namespace | Servers created by users |
 | Build jobs | `felis-build` namespace | Build server images |
 | Cloudflare connector | Deployment `felis-cloudflared` | Exists only with Cloudflare Tunnel |
@@ -83,8 +84,9 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=5
 Operations such as changing the access method restart the panel, which is then unavailable for a few seconds. An upgrade takes several minutes and disconnects all online players; see [Upgrade steps](/en/operations/upgrade#update). A restart of the host stops all servers. While only the panel restarts:
 
 - Running servers and the players on them are not affected.
-- Players whose account was verified within the last 10 minutes can still join. Other players see "Login verification is temporarily unavailable. Please try again shortly."
+- Players whose account was verified within the last 10 minutes can still join. Other players see "Login verification is temporarily unavailable. Please wait and try again."
 - Players who are signing in within the login space are retried automatically for up to 60 seconds.
+- Players who are waiting for a server to start stay in the queue and are moved in once the panel is back and the server is ready.
 - Starting and stopping servers and `/link` have to wait until the panel is back.
 
 If the panel is unavailable for 5 minutes, the watchdog sends an alert; see [A platform service is down](/en/operations/troubleshooting#services-down).
@@ -137,4 +139,4 @@ The following actions affect users of the platform and are best done at a quiet 
 - Creating a setup link: `felis setup-link`; see [Opening the setup link](/en/guide/deployment#setup-link)
 - Restoring access when the Owner cannot sign in: `felis break-glass`; see [Recovering Owner access](/en/operations/owner-recovery#break-glass)
 - Adding worker nodes: `felis node token` and `felis node join`; see [Adding worker nodes](/en/guide/distributed#add-workers)
-- Changing volume sizes, scheduled jobs and network policies; see [Helm values](/en/reference/configuration#helm-values)
+- Changing scheduled jobs and network policies; see [Helm values](/en/reference/configuration#helm-values)

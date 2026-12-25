@@ -62,7 +62,7 @@ description: 可选的核心与版本，更换核心、游戏版本或 Java 版�
 | Quilt | 安装 Quilt 模组，兼容 Fabric 模组。 | 1.14.4 |
 | Forge | 安装 Forge 模组。 | 1.12.2 |
 | NeoForge | 安装 NeoForge 模组，常见于 1.20.2 之后的模组包。 | 1.20.2 |
-| 原版 | 使用 Mojang 官方服务端，仅支持数据包。 | 1.7.10 |
+| 原版 | 使用 Mojang 官方服务端，仅支持数据包。 | 1.8 |
 | 自定义 jar | 运行列表之外的服务端，见[使用自定义 jar](#custom-jar)。 | — |
 
 选择游戏版本后，标记为「推荐」的构建或加载器版本自动选中：Forge 采用官方推荐构建，没有推荐构建时采用最新构建；其他核心采用最新的稳定构建。版本列表默认只显示正式版本，勾选「显示预发布版本与快照」后显示其他版本。
@@ -95,16 +95,17 @@ description: 可选的核心与版本，更换核心、游戏版本或 Java 版�
 
 jar 须满足以下要求：
 
+- 游戏版本为 1.8 或更高。游戏代理无法连接更早版本的服务器，玩家不能进入。
 - 支持 `server.properties` 中的 RCON 设置。平台通过 RCON 判断服务器是否就绪、读取在线人数并保存世界。
 - 路径位于服务器目录内，以 `.jar` 结尾，且不在 `.felis` 目录下。
 
 ## 玩家身份 {#identity}
 
-游戏代理验证玩家身份后，将正版 UUID 与皮肤转发给服务器。部分核心与版本不能接收转发，面板在服务器页面显示「身份未接入」：玩家仍可正常进入，但服务器使用由玩家名计算的离线模式 UUID，且不显示皮肤。选择版本时，面板说明该版本是否接入。
+游戏代理验证玩家身份后，将正版 UUID 与皮肤转发给服务器。部分核心与版本不能接收转发，「设置 → 服务端」中显示「身份未接入」：玩家仍可正常进入，但服务器使用由玩家名计算的离线模式 UUID，且不显示皮肤。选择版本时，面板说明该版本是否接入。
 
 | 核心 | 接入条件 |
 | --- | --- |
-| Paper、Purpur | 1.13 及以上版本。 |
+| Paper、Purpur | 1.13 及以上版本。更早的 Paper 可由平台所有者改用[传统转发](/guide/server-settings#forwarding-mode)。 |
 | Fabric | FabricProxy-Lite 与 Fabric API 发布了对应的游戏版本。 |
 | Quilt | FabricProxy-Lite 与 Quilted Fabric API 发布了对应的游戏版本。 |
 | Forge | 1.15.2 及以上版本，且 Proxy Compatible Forge 发布了对应的游戏版本。 |
@@ -114,7 +115,11 @@ jar 须满足以下要求：
 
 所需的转发组件由平台从 Modrinth 安装，无需手动操作。组件位于 `mods` 目录，文件名以 `felis-managed-` 开头。所有者自行放入同一组件时，平台使用所有者的副本。
 
+LuckPerms 等模组在登录阶段读取玩家数据，要求转发组件提前发送身份信息。平台已为 Fabric 启用该方式；FabricProxy-Lite 不支持在 Quilt 上使用，因此需要 LuckPerms 时建议选择 Fabric。
+
 离线模式 UUID 与正版 UUID 不同。背包、权限与白名单按 UUID 记录，更换为接入转发的版本后不会自动迁移。
+
+Forge 1.12.2 及更早版本的客户端安装模组后，不能经游戏代理进入服务器。
 
 ::: warning Forge 1.13 至 1.20.1
 这些版本的客户端从登录空间或等待空间转入服务器时可能失败，因为转入需要代理侧的 Ambassador 插件，Felis 的代理未安装该插件。直接加入运行中的服务器不受影响；服务器由休眠唤醒时，玩家可能需要在启动完成后重新连接。
@@ -134,7 +139,18 @@ jar 须满足以下要求：
 
 服务器直接从 Mojang、PaperMC、PurpurMC、FabricMC、QuiltMC、MinecraftForge、NeoForged、Modrinth 与 Maven Central 下载文件，因此游戏服务器须能访问公网，见[网络隔离](/reference/architecture#network-isolation)。下载失败时，见[服务端安装失败](/operations/troubleshooting#software-install)。
 
-1.7 至 1.18 版本受 Log4Shell（CVE-2021-44228）影响。原版、Fabric 与 Quilt 服务器由平台按 Mojang 公告的方式启动，以避免该漏洞；Paper、Purpur 与 Forge 的推荐构建已修复该漏洞，请勿改选较早的构建。
+### Log4Shell 防护 {#log4shell}
+
+1.7 至 1.18 版本受 Log4Shell（CVE-2021-44228）影响，平台在启动参数中加入相应的防护：
+
+| 核心 | 处理方式 |
+| --- | --- |
+| 原版、Fabric、Quilt | 按 Mojang 公告的方式启动，包括对应版本的快照。 |
+| Paper、Purpur 1.12 至 1.16.5，Forge 1.12.2 | 附加日志过滤规则。内容包含 `${…}` 的日志行不写入控制台与日志文件。 |
+| Paper 1.12 以下版本 | 仅提供已修复该漏洞的构建。已安装未修复构建的服务器每次启动时在控制台输出警告，须更换为较新的构建。 |
+| 其他受影响的版本 | 关闭 Log4j 的变量替换。 |
+
+自定义 jar 不附加上述防护，请选用已修复该漏洞的构建。
 
 ### 平台管理的文件 {#files}
 
@@ -147,6 +163,6 @@ jar 须满足以下要求：
 | `mods/felis-managed-*.jar` | 平台安装的身份转发组件。 |
 | `cache/` | Paper 与 Purpur 启动时生成的文件。 |
 | `eula.txt` | 按创建服务器时的确认写入。 |
-| `server.properties` 中的 `server-port`、`online-mode` 与 RCON 设置 | 每次启动时重新写入，见[由平台管理的设置](/guide/game-settings#managed)。 |
+| `server.properties` 中的 `server-ip`、`server-port`、`online-mode`、`enable-status` 与 RCON 设置 | 每次启动时重新写入，见[由平台管理的设置](/guide/game-settings#managed)。 |
 
 世界备份包含整个世界卷，包括上述文件。运行时镜像由平台复制到集群内的镜像仓库，相关错误见[Java 运行时不可用](/operations/troubleshooting#runtime-unavailable)。

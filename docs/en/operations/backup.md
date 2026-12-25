@@ -31,9 +31,9 @@ Back up all worlds before upgrading, enlarging the disk or moving the data:
 
 1. Open **Maintenance & Backups → Backups** and find **Back up worlds now**.
 2. Select **All user servers**, or select **Selected servers** and choose them.
-3. Select **Start backup**. The servers are backed up one by one, and the results are shown in the task log.
+3. Select **Start backup** and confirm if asked. The servers are backed up one by one, and the results are shown in the task log. A backup that has started cannot be cancelled.
 
-Running servers keep running, and players stay connected. Servers that are starting or stopping are skipped. To include them, turn on **Stop running servers first**. All online players are then disconnected, and the servers stay stopped after the backup.
+Running servers keep running, and players stay connected. Stopped and hibernated servers are backed up as well. Servers that are starting or stopping are skipped. To include them, turn on **Stop running servers first**. All online players are then disconnected, and the servers stay stopped after the backup.
 
 Each backup counts as a manual backup of its server. When the limit is exceeded, the oldest one is deleted.
 
@@ -62,7 +62,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=5
 
 ### Checking that backups work {#verify-bundle}
 
-The **Control-plane database backup** card shows the time of the latest backup. If the latest daily backup is older than 26 hours, the card turns red and the Owner receives an alert e-mail. To make sure that a backup is complete and usable, select **Verify** under **Database backups on this host**.
+The **Control-plane database backup** card shows the time of the latest backup. If the latest daily backup is older than 26 hours, the card turns red and the Owner receives an alert e-mail. This alert is not sent during the first 26 hours after the installation; until the first backup has completed, the card shows **Never backed up** in grey. To make sure that a backup is complete and usable, select **Verify** under **Database backups on this host**.
 
 If a backup has failed, look for the reason in the log:
 
@@ -137,12 +137,14 @@ The cleanup job runs every 15 minutes. It deletes expired backups, and archives 
 
 ### Reclaiming idle worlds {#idle-worlds}
 
-In **Community hosting**, servers that nobody has joined for 15 days are archived and removed to free disk space. In Team operations mode, idle worlds are not reclaimed.
+In **Community hosting**, the worlds of servers that nobody has joined for 15 days are archived and removed to free disk space, and the servers are released for other users to claim. In Team operations mode, idle worlds are not reclaimed.
 
+- A removal is announced at least 3 days in advance. From then on, the server list, the console page and the settings page show the removal date.
 - Reminders are sent to the verified e-mail address of the server owner 3 days and 1 day before the removal. Without a mail service, no reminders are sent.
 - The time starts again when a player joins or the server is claimed.
 - The world is archived before it is removed, and the archive is kept for 90 days by default; see [Archives of deleted servers](#archives). If archiving fails, the world is kept.
-- The login space and the lobby are never reclaimed.
+- The login space, the lobby and servers with **Protected server** turned on are never reclaimed.
+- If the cleanup job has not run for more than 2 days, or the clock of the host has changed, existing announcements are withdrawn, and no world is announced or removed for one day. Backups do not expire during this pause. If the clock of the host is not synchronized, the pause ends one day after it has been synchronized.
 
 To keep a world that nobody plays, join it once within 15 days or [download a backup](/en/guide/server-backups#download). The period of 15 days cannot be changed.
 
@@ -170,8 +172,11 @@ For what to do, see [World cleanup fails](/en/operations/troubleshooting#world-c
 | Manual backup | **Back up now**, **Export world**, **Back up worlds now** | 5 per server, 30 days |
 | Scheduled backup | The automatic daily backup, or a backup step in a schedule | 7 per server, 90 days |
 | Pre-restore snapshot | Before a world is restored | 3 per server, 30 days |
+| Node migration backup | During a [stopped-server migration](/en/guide/distributed#migrate-server) | 3 per server, 30 days |
 | Idle archive, Archived when given up or deleted | Before a server is removed | 90 days |
 | Failover replica | [World replicas](/en/guide/distributed#world-replicas) in a multi-node deployment | See that page |
+
+The backup that a server was last restored from is kept until the server has a newer backup.
 
 ### Space required {#backup-contents}
 
@@ -183,7 +188,11 @@ A backup contains all files of the server, so even a new Paper server takes abou
 | The server is running, on an ext4 file system | Twice the size of the world, plus 10% of the total disk size |
 | The server is running, on an XFS or Btrfs file system | The size of the world, plus 10% of the total disk size |
 
-If there is not enough space, the backup fails with `not enough free disk for the archive`. For ways to free space, see [Storage and disks](/en/operations/storage#free-space).
+If there is not enough space, the backup fails with `not enough free disk for the archive`.
+
+A restore that takes additional space must leave at least 10% of the total disk size free. Otherwise it fails with `not enough free disk to restore`, and the existing world is left unchanged.
+
+For ways to free space, see [Storage and disks](/en/operations/storage#free-space).
 
 ### Automatic daily backups {#restore-points}
 
@@ -197,7 +206,7 @@ The shortest time between two manual backups, the number kept and the backup sto
 
 ### How a running server is backed up {#live-backups}
 
-When a running server is backed up, Felis uses RCON to write the data in memory to disk and to pause saving. It copies the world to a temporary location, resumes saving immediately, and creates the backup from the copy. The pause usually lasts a few seconds, and at most 5 minutes.
+When a running server is backed up, Felis uses RCON to write the data in memory to disk and to pause saving. It copies the world to a temporary location, resumes saving immediately, and creates the backup from the copy. The pause usually lasts a few seconds, and at most 5 minutes. If the copy takes longer than 5 minutes, or the server stops or restarts during the copy, the backup fails.
 
 Database files maintained by plugins (SQLite, H2) are saved in the state they have at that moment and may be incomplete. For a fully consistent backup, stop the server first.
 
@@ -212,8 +221,9 @@ If a backup is refused, use the error code:
 ### Restoring and exporting {#restore-worlds}
 
 - A restore replaces all files of the server. For the steps, see [Restoring a backup](/en/guide/server-backups#restore).
-- If a restore fails partway, the world may be incomplete and the server refuses to start. Restore a backup again to solve this.
-- On the whole platform, at most four exports and downloads run at the same time. Each user can run one at a time, and up to twelve per hour.
+- If a restore fails partway, the world may be incomplete, and the server cannot be started or backed up. Restore a backup again to solve this.
+- On the whole platform, at most four world exports and backup downloads run at the same time. Each user can run one at a time, and up to twelve per hour.
+- Downloading files on the **Files** tab occupies the world of the server. Starting the server and backing it up are refused in the meantime. To end it early, select **End download** under **Recent operations** on the **Backups** tab of the server. Downloading a backup does not occupy the world.
 
 ### Deleting world backups {#delete-backup}
 
@@ -221,7 +231,7 @@ A deleted backup disappears from the list immediately, and the cleanup job delet
 
 ### Verification of backups {#store-maintenance}
 
-A SHA-256 checksum is recorded when a backup is created, and the cleanup job checks it again regularly. A backup that does not match is marked **Corrupt** and cannot be restored.
+A SHA-256 checksum is recorded when a backup is created, and the cleanup job checks it again regularly. A backup that does not match is marked **Corrupt** and cannot be restored. A backup whose file is found to be damaged during a restore, a download, a stopped-server migration or a failover is marked **Corrupt** as well.
 
 ### Backup store cap {#retention}
 
