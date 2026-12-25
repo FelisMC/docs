@@ -107,7 +107,7 @@ searchWords:
 | 运行记录 | 说明 |
 | --- | --- |
 | 无人在线，服务器已自动停止 | [空闲自动处理](/guide/server-power#idle)生效。需要持续运行时，将其关闭。 |
-| 服务器进程已正常退出 | 有人在游戏内执行了 `/stop` 或 `/restart`，或插件关闭了服务器。由平台执行的重启见[重启](/guide/server-power#restart)。 |
+| 服务器进程已正常退出 | 有人在游戏内执行了 `/stop`，或者插件、模组关闭了服务器。由插件发起的重启见[重启](/guide/server-power#restart)。 |
 | 因磁盘配额限制而停止 | 见[磁盘已满](/guide/server-resources#disk-full)。 |
 | 主机曾重启，服务器按设置保持停止 | 见[主机重启后恢复运行](/guide/server-power#resume-after-host-restart)。 |
 

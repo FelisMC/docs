@@ -25,7 +25,9 @@ Entering `stop` in the console has the same effect. When `/stop` is run in the g
 
 Select **Restart** and confirm. The server saves the world and starts again; online players are disconnected. Changes to plugins, mods and most settings take effect after a restart.
 
-Entering `restart` in the console has the same effect. A restart issued by a plugin or an in-game command, such as Spigot's `/restart`, stops the server and does not start it again.
+Entering `restart` in the console has the same effect.
+
+On Spigot, Paper and software derived from them, a restart issued by a plugin or by `/restart` in the game also starts the server again. It does not apply changes made in the panel to memory, CPU or version; these take effect the next time the server is restarted or started from the panel. When a plugin or mod only shuts the process down, the server stops and does not start again.
 
 Regular restarts are set up as [scheduled tasks](/en/guide/schedules).
 
@@ -64,7 +66,7 @@ In Community hosting, keeping a server running does not prevent its removal when
 
 The world is saved in full before hibernation, so stopping a hibernated server loses nothing that was saved. After a host restart, a hibernated server becomes **Stopped**, and its world is as saved before hibernation. If the host is short of memory or CPU, resuming shows **Resume is waiting for memory** or **Resume is waiting for CPU** and continues once the resource is free.
 
-For servers that hibernate, the game's own lag watchdog is turned off (`max-tick-time` is set to `-1`) and the platform checks instead: a server that does not respond for 90 seconds in a row, or whose process still runs 5 minutes after its game port closed, is treated as [crashed](#crash-restart).
+For servers that hibernate, the game's own lag watchdog is turned off (`max-tick-time` is set to `-1`) and the platform checks instead: a server that does not respond for 90 seconds in a row, or whose process still runs 5 minutes after its game port closed, is treated as [crashed](#crash-restart). Before starting it again, the platform waits up to 1 minute for the process to save the world and then ends it by force; changes since the last save may be lost.
 
 ## Autostart policy {#autostart}
 

@@ -107,7 +107,7 @@ A backup, restore, export or file transfer has not finished. Check **Recent oper
 | Activity | Explanation |
 | --- | --- |
 | Stopped automatically with no players online | [Idle handling](/en/guide/server-power#idle) stopped it. Turn it off to keep the server running. |
-| The server process exited normally | Someone ran `/stop` or `/restart` in the game, or a plugin shut the server down. For restarts carried out by the platform, see [Restarting](/en/guide/server-power#restart). |
+| The server process exited normally | Someone ran `/stop` in the game, or a plugin or mod shut the server down. For restarts issued by plugins, see [Restarting](/en/guide/server-power#restart). |
 | Stopped by the disk quota | See [Disk full](/en/guide/server-resources#disk-full). |
 | The host restarted; the server stayed stopped as set | See [Resume after a host restart](/en/guide/server-power#resume-after-host-restart). |
 
