@@ -101,7 +101,8 @@ With routing active:
 | Wake check | Calls `POST /api/v1/internal/servers/{name}/wake` with the player's online-mode UUID. `429` means that the server is inside its wake cooldown or about to stop: the player keeps waiting, and the server is started afterwards. Any other refusal is reported to the player and ends the wait, such as `403` (refused by the policy), `503 at_capacity` (the limit of servers running at the same time is reached) and `503 node_unavailable` (the execution node is offline). |
 | Server-list ping | Answers from the cached lifecycle view with a phase MOTD (online, starting, start failed, sleeping) and the cached player counts. The ping is read-only: it never wakes a server and never contacts a backend. |
 | Join report | Reports each real join to a Felis backend through `POST …/join-event`, so world cleanup sees the activity and the player is added to the server's allowlist automatically. |
-| `/felis`, `/felis list` | Shows the operational state: online mode, root domain, lobby, and the known servers with their phase and readiness. |
+| `/felis` | Shows the operational state: online mode, root domain, login space, lobby and the number of servers. |
+| `/felis server` | Lists the known servers with their phase and readiness. |
 | `/felis lobby`, `/felis go <lobby>` | Moves the player back to the lobby from any backend without waking anything; a wait already queued still moves the player when its server is ready. The command lives under `/felis` so that a user server's own `/lobby` or `/hub` is not shadowed. |
 | `/server` | Velocity's built-in `/server` is removed so the command reaches the backend: the server menu in the lobby, a user server's own `/server` elsewhere. A `/server` registered by another proxy plugin is kept. With routing off, the built-in command stays, because it is then the way to switch servers. |
 

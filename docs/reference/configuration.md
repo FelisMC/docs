@@ -140,9 +140,9 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
 | 配置项 | 说明 |
 | --- | --- |
 | `tag` | 该认证源玩家 UUID 的永久命名空间。须唯一，不能包含 `:`，不能为 `mojang`。修改它（包括只改大小写）会使该认证源的所有玩家获得新的 UUID。 |
-| `prefix` | 1–4 个字母或数字，不区分大小写时须唯一。玩家名与某个 Mojang 账户重名时加在名称前，例如 `LS_steve`。 |
+| `prefix` | 1–4 个字母或数字，不区分大小写时须唯一。玩家名与某个 Mojang 账户，或与排在前面的认证源中的角色重名时加在名称前，例如 `LS_steve`。 |
 | `url` | 完整的 `hasJoined` 地址。须使用 `https://`；仅 localhost、回环地址或内网 IP 可使用 `http://`。不能包含查询字符串或片段。 |
-| `api_url` | 可选的 API 根地址，用于 `hasJoined` 路径不标准的认证源，供按名称或 UUID 查询角色时使用。 |
+| `api_url` | 可选的 API 根地址，用于 `hasJoined` 路径不标准的认证源，供按名称或 UUID 查询角色时使用。此类认证源未填写该项时无法查询角色，排在其后的认证源的所有玩家均带有前缀。 |
 
 ```toml
 [[auth_source]]

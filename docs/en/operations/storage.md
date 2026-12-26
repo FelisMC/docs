@@ -10,6 +10,8 @@ searchWords:
 
 All data of Felis is stored under `/var/lib/rancher/k3s` on the host, by default on the same disk as the system. The disk usage of a single server is limited by its [disk quota](/en/guide/server-resources#disk-quota).
 
+With [controller high availability](/en/guide/distributed#controller-ha), the database, the backups, the image registry, the download cache and the uploads are stored under `/var/lib/longhorn` on every controller. Worlds are still stored under `/var/lib/rancher/k3s/storage`.
+
 ## Checking disk usage {#disk-usage}
 
 Run this on the host:

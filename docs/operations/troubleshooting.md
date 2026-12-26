@@ -284,6 +284,8 @@ sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
    sudo felis node join --server https://<主控的新 IP>:6443 --token-file -
    ```
 
+   工作节点最初以 `--name` 指定过名称时，须附加相同的 `--name <节点名>`。名称不一致时，主机会登记为新节点，原节点上的服务器无法启动。节点名称见 `sudo felis node list`。
+
 4. 工作节点的地址变化时，按[开放端口](/guide/distributed#add-worker-steps)一步，在主控上放行工作节点的新地址。然后在工作节点上执行 `sudo systemctl restart k3s-agent`，最后在主控上重新运行安装命令。
 5. 执行 `sudo felis doctor`，确认不再出现 `node/<节点名>/address`。
 
@@ -699,16 +701,33 @@ sudo k3s kubectl -n minecraft logs <服务器>-0 -c install-server
 
 在面板中删除的服务器，由清理任务归档后移除世界。使用 `kubectl` 直接删除服务器时，世界会保留，并继续占用该名称，创建同名服务器时提示 `world_volume_exists`。
 
-- 需要保留世界时，重新创建同名服务器前，先[备份](/operations/backup#backup-now)。
-- 确认不再需要时，删除世界：
+服务器已不存在时，面板与「立即备份世界」均无法备份该世界，须在主机上手动处理：
 
-  ```bash
-  sudo k3s kubectl -n minecraft delete pvc world-<服务器>-0
-  ```
+1. 查询世界所在的卷，记下 `NAME` 与 `VOLUME` 两列的内容：
 
-::: danger 该操作无法撤销
-没有备份时，世界将永久丢失。
-:::
+   ```bash
+   sudo k3s kubectl -n minecraft get pvc -l felis.lolicon.best/server=<服务器>
+   ```
+
+2. 需要保留世界时，将其打包，并确认列出的文件中包含世界目录。多机部署时，在服务器原来所在的节点上执行：
+
+   ```bash
+   sudo tar -czf /root/<服务器>.tar.gz -C /var/lib/rancher/k3s/storage/<VOLUME>_minecraft_<NAME> .
+   sudo tar -tzf /root/<服务器>.tar.gz | head -n 30
+   ```
+
+3. 删除该卷：
+
+   ```bash
+   sudo k3s kubectl -n minecraft delete pvc <NAME>
+   ```
+
+   ::: danger 该操作无法撤销
+   未打包的世界将永久丢失。
+   :::
+
+4. 面板中仍显示该服务器时，将其删除，然后创建同名服务器。
+5. 按[从下载的备份恢复](/guide/server-backups#restore-download)，将压缩包放回新服务器。
 
 ## 磁盘与主机 {#host-problems}
 

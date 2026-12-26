@@ -22,7 +22,7 @@ Binding codes work for all accounts except those of the Owner and admins. The st
 2. Open the panel address in the system browser. If the browser warns that the certificate is not trusted, check that the address is correct, then choose **Advanced** and continue.
 3. Select **Sign in with a binding code**, enter the code, and select **Verify & Sign In**.
 
-In Team operations mode (the default), only admins and the owners and collaborators of servers can sign in to the panel. Other accounts see "The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel." An admin must first [assign a server](/en/guide/administration#assign-server) to the account or [add it as a collaborator](/en/guide/collaborators#add-collaborator). If the [player entry policy](/en/guide/player-entry#entry-policy) requires a linked panel account, these accounts can still enter a binding code to complete the link. The page then shows **Minecraft account linked**, and the player can return to the game and enter the server.
+In Team operations mode (the default), only admins and the owners and collaborators of servers can sign in to the panel. Other accounts see "The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel." An admin must first [add the account as a collaborator](/en/guide/collaborators#add-collaborator) of a server. If the [player entry policy](/en/guide/player-entry#entry-policy) requires a linked panel account, these accounts can still enter a binding code to complete the link. The page then shows **Minecraft account linked**, and the player can return to the game and enter the server.
 
 ### Other sign-in methods {#sign-in-again}
 

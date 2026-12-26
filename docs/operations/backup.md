@@ -95,7 +95,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=5
 
 ### 将备份复制到主机之外 {#copy-off-host}
 
-建议使用[异地副本](/operations/offsite)自动复制。手动复制时，备份位于名称以 `_felis_felis-backups` 结尾的目录中：
+建议使用[异地副本](/operations/offsite)自动复制。使用[主控高可用](/guide/distributed#controller-ha)时，备份保存在 Longhorn 卷中，只能通过异地副本复制。其他部署手动复制时，备份位于名称以 `_felis_felis-backups` 结尾的目录中：
 
 ```bash
 dir="$(sudo sh -c 'ls -d /var/lib/rancher/k3s/storage/*_felis_felis-backups')"

@@ -244,7 +244,7 @@ At the interval set, the platform backs up servers that run on worker nodes, for
 
 A node that comes back stays isolated and does not run servers. How to use it again depends on the node:
 
-- **Worker node**: under **Node operations**, set **Operation** to **Approve existing worker**, enter the node name and select **Execute operation**.
+- **Worker node**: under **Node operations**, enter the node name and select **Execute operation**. If **Operation** is shown, set it to **Approve existing worker**.
 - **Controller**: under **Execution nodes**, select **Return to service** for the controller.
 
 Servers that were failed over stay on their new node, and their original worlds are not removed automatically.
@@ -400,7 +400,7 @@ At least three controllers should remain.
 
 - Game servers cannot reach the address of any node or the local network. After adding a node, run the install command again so that this restriction covers the new node.
 - Game processes run as a non-root user and cannot reach the management interface of the cluster.
-- If the address or firewall of a node changes, stop the servers on it first, then approve the node again with **Approve existing worker** under **Node operations**.
+- If the address or firewall of a node changes, stop the servers on it first, then approve the node again as described for worker nodes in [When a lost node comes back](#fenced-nodes).
 
 To connect nodes across the internet, see the [k3s documentation](https://docs.k3s.io/networking/distributed-multicloud).
 

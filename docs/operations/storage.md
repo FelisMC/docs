@@ -10,6 +10,8 @@ searchWords:
 
 Felis 的全部数据保存在主机的 `/var/lib/rancher/k3s` 目录下，默认与系统共用一块磁盘。单台服务器的磁盘占用由[磁盘配额](/guide/server-resources#disk-quota)限制。
 
+使用[主控高可用](/guide/distributed#controller-ha)时，数据库、备份、镜像仓库、下载缓存与上传内容保存在每台主控的 `/var/lib/longhorn` 目录下，世界仍保存在 `/var/lib/rancher/k3s/storage` 下。
+
 ## 查看磁盘占用 {#disk-usage}
 
 在主机上执行：

@@ -95,7 +95,7 @@ Select **Delete** under **Database backups on this host**. The disk space is rel
 
 ### Copying backups off the host {#copy-off-host}
 
-An [off-site copy](/en/operations/offsite) does this automatically and is recommended. To copy manually, find the backups in the directory whose name ends with `_felis_felis-backups`:
+An [off-site copy](/en/operations/offsite) does this automatically and is recommended. With [controller high availability](/en/guide/distributed#controller-ha), the backups are stored on a Longhorn volume, and an off-site copy is the only way to copy them. To copy manually in other deployments, find the backups in the directory whose name ends with `_felis_felis-backups`:
 
 ```bash
 dir="$(sudo sh -c 'ls -d /var/lib/rancher/k3s/storage/*_felis_felis-backups')"

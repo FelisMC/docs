@@ -140,9 +140,9 @@ Each `[[auth_source]]` table is a third-party Yggdrasil provider. Mojang is buil
 | Key | Description |
 | --- | --- |
 | `tag` | Permanent namespace of the provider's player UUIDs. Must be unique, must not contain `:` and must not be `mojang`. Changing it, even its case, gives every player of the provider a new UUID. |
-| `prefix` | 1–4 letters or digits, unique regardless of case. Added to a player's name when that name belongs to a Mojang account, as in `LS_steve`. |
+| `prefix` | 1–4 letters or digits, unique regardless of case. Added to a player's name when that name belongs to a Mojang account or to a profile of a provider listed earlier, as in `LS_steve`. |
 | `url` | Full `hasJoined` URL. `https://` is required, except `http://` for localhost or a loopback or private IP address. No query string or fragment. |
-| `api_url` | Optional API root, for a provider whose `hasJoined` path is nonstandard; used for name and UUID lookups. |
+| `api_url` | Optional API root, for a provider whose `hasJoined` path is nonstandard; used for name and UUID lookups. Without it, the profiles of such a provider cannot be looked up, and all players of the providers listed after it get the prefix. |
 
 ```toml
 [[auth_source]]

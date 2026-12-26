@@ -284,6 +284,8 @@ With [controller high availability](/en/guide/distributed#controller-ha), replac
    sudo felis node join --server https://<new controller IP>:6443 --token-file -
    ```
 
+   If the worker node was first joined with `--name`, add the same `--name <node name>`. With a different name, the host is registered as a new node, and the servers of the original node cannot start. `sudo felis node list` shows the node names.
+
 4. If the address of a worker node has changed, allow the new address on the controller, as described in the step [Open the ports](/en/guide/distributed#add-worker-steps). Then run `sudo systemctl restart k3s-agent` on the worker node, and finally run the install command again on the controller.
 5. Run `sudo felis doctor` and make sure that `node/<node name>/address` no longer appears.
 
@@ -699,16 +701,33 @@ After a change to a newer Minecraft version, older versions can no longer open t
 
 When a server is deleted in the panel, the cleanup job archives its world and then removes it. If a server is deleted directly with `kubectl`, the world stays and keeps its name in use, and creating a server with the same name fails with `world_volume_exists`.
 
-- To keep the world, [back it up](/en/operations/backup#backup-now) before creating a server with the same name again.
-- If the world is definitely no longer needed, delete it:
+Once the server no longer exists, neither the panel nor **Back up worlds now** can back up its world. Handle it on the host:
 
-  ```bash
-  sudo k3s kubectl -n minecraft delete pvc world-<server>-0
-  ```
+1. Find the volume of the world and note the values in the columns `NAME` and `VOLUME`:
 
-::: danger This cannot be undone
-Without a backup, the world is lost permanently.
-:::
+   ```bash
+   sudo k3s kubectl -n minecraft get pvc -l felis.lolicon.best/server=<server>
+   ```
+
+2. To keep the world, pack it and make sure that the listed files include the world directories. In a multi-node deployment, run this on the node where the server was:
+
+   ```bash
+   sudo tar -czf /root/<server>.tar.gz -C /var/lib/rancher/k3s/storage/<VOLUME>_minecraft_<NAME> .
+   sudo tar -tzf /root/<server>.tar.gz | head -n 30
+   ```
+
+3. Delete the volume:
+
+   ```bash
+   sudo k3s kubectl -n minecraft delete pvc <NAME>
+   ```
+
+   ::: danger This cannot be undone
+   A world that was not packed is lost permanently.
+   :::
+
+4. If the panel still shows the server, delete it there. Then create a server with the same name.
+5. Put the archive back on the new server as described in [Restoring from a downloaded backup](/en/guide/server-backups#restore-download).
 
 ## Disk and host {#host-problems}
 
