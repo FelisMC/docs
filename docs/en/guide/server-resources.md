@@ -50,8 +50,9 @@ If all servers on the platform lag, the host is usually overloaded. If only some
 
 **Storage** is the disk quota of a server. It is entered at creation and can be changed in **Settings**. The new value must be larger than the space already used.
 
-- Usage covers worlds, plugins, configuration, logs and temporary files, and is still measured after the server stops. Backups do not count towards this quota.
-- The platform measures about once a minute. With many servers or large files, updates may be delayed, so usage may exceed the quota for a short time.
+- Usage covers the worlds, plugins, configuration, logs and temporary files in the root directory of the server, and is still measured after the server stops. Backups do not count towards this quota. Every file and folder counts as at least 4 KiB, so with many small files the usage is higher than the sum of the file sizes.
+- Files that a server writes outside its root directory, for example to `/tmp`, do not count towards the quota and are limited to 5 GiB per server. Above this limit, the process is ended immediately, which counts as a [crash](/en/guide/server-power#crash-restart), and these files are deleted.
+- The platform measures about once a minute, and again soon after files were deleted or uploaded or a background file operation ended. With many servers or large files, updates may be delayed by several minutes, so usage may exceed the quota for a short time.
 - One measurement covers up to 5 minutes and 10 million files and folders. A measurement that reaches a limit is incomplete, and the usage shown is a lower bound.
 - After 3 failed or incomplete measurements in a row, a running server is not affected while the known usage is below the quota. If the known usage is at least 90% of the quota, or no usage has been determined yet, starting and restarting are blocked until a measurement succeeds.
 - Before uploading, extracting or copying files, the platform checks the remaining space and refuses the operation if there is not enough. If the space runs out during packing, the operation is cancelled and an existing archive of the same name is kept.

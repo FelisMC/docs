@@ -42,6 +42,7 @@ The internal face authenticates with `Authorization: Bearer <service-token>`. Ea
 | `limbo` | `felis-limbo-token`, with a replica in the `minecraft` namespace | The login space | Binding codes, link status, the blacklist, the player entry policy |
 | `build` | `felis-build-token`, with a replica in the `felis-build` namespace | Image build jobs | A submission's build context |
 | `ops` | `felis-ops-token` | The **Back up worlds now** task that felis-api runs | World backups, world restores |
+| `mod` | `felis-mod-token` | The account link mods of servers outside the cluster | Binding codes; these codes cannot sign in to an existing account |
 
 A missing or invalid token returns `401`; a valid token for a caller the operation does not list returns `403 wrong_caller`. The audit log records internal calls with the source `internal:<caller>`. The chart generates the tokens at first install and keeps them on upgrade; see [Rotating credentials](/en/reference/configuration#rotate-credentials) for replacing them.
 
@@ -113,6 +114,7 @@ The following applies to every operation and is not repeated under each one in t
 
 - **Response headers**: every response carries `X-Request-Id` (a well-formed inbound value is kept), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Content-Security-Policy: default-src 'none'`. `Strict-Transport-Security` is added when the request came through the TLS edge (`X-Forwarded-Proto: https`).
 - **Error format**: error responses use `{"error": {"code": "...", "message": "...", "request_id": "..."}}`. `code` is a stable machine-readable code; `request_id` matches `X-Request-Id` and locates the matching entry in the server log. The details of a `500` error are written only to the server log.
+- **Temporary unavailability**: any operation can return `503 platform_unavailable` while the Kubernetes API or the database does not answer; file operations return `503 node_disk_full` while the disk of the server's node is full. Both carry a `Retry-After` header with the suggested wait. A write that receives `platform_unavailable` may already have taken effect; read the current state before repeating it.
 - **Routing**: a path no operation serves returns `404 not_found`; a path served under other methods returns `405 method_not_allowed` with an `Allow` header.
 - **Cross-site writes**: a POST, PUT, PATCH or DELETE that a browser sends from another site returns `403 cross_site` before authentication. The request counts as cross-site when `Sec-Fetch-Site` is `same-site` or `cross-site`, or when the host in `Origin` differs from the request's host. Callers that send neither header, such as plugins and scripts, are unaffected.
 - **Request bodies**: a JSON body over 1 MiB returns `413 too_large`; an operation that takes a JSON body returns `415 unsupported_media_type` for any other `Content-Type`. A request body must keep arriving: after 30 seconds it has to average 16 KiB/s or the connection is closed.
@@ -162,7 +164,9 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Emergency stop | `POST /api/v1/servers/{name}/emergency-stop` | `owner` | Stop a server immediately |
 | Platform tasks | See [Platform task endpoints](#platform-tasks) | `owner` | Change the access method, root domain and upload storage; backups and restores, the off-site copy, diagnostics, credential rotation, approving and fencing nodes, and more |
 
-Some write endpoints can detect a change made after the data was read: platform settings and user quotas use `revision`, server tags (`PUT /api/v1/servers/{name}/tags`) and startup settings use `base`, and server assignment (`POST /api/v1/servers/{name}/assignment`) uses `expected_owner_id`. When the submitted value does not match what is stored, the request returns `409` and the stored data stays unchanged. The OpenAPI document marks which of these fields are required; omitting an optional one skips the comparison.
+Some write endpoints can detect a change made after the data was read: platform settings, the maintenance window and user quotas use `revision` (a query parameter on the `DELETE` request that clears a user's quotas), server tags (`PUT /api/v1/servers/{name}/tags`) and startup settings use `base`, and server assignment (`POST /api/v1/servers/{name}/assignment`) uses `expected_owner_id`. When the submitted value does not match what is stored, the request returns `409` and the stored data stays unchanged. The OpenAPI document marks which of these fields are required; omitting an optional one skips the comparison.
+
+A request that saves platform settings must contain every field the OpenAPI document marks as required. A player entry policy without `useLobby` or `requireAccountLink`, for example, or a wake policy without `maxRunningServers` or `wakeCooldownSeconds`, returns `400 bad_request`, and the stored settings stay unchanged.
 
 ### Server advanced settings {#server-startup-settings}
 
@@ -176,7 +180,7 @@ Owners and collaborators at the **Manager** level use `PATCH /api/v1/me/servers/
 
 Manager status and owned server-list rows can include `extraPorts`, with `protocol`, `port`, and a confirmed external `nodePort` plus a complete direct `address` when available. `extraPortsPending` indicates that application is not yet confirmed; unconfirmed external ports and addresses are not presented as valid mappings. Public status omits these fields. Addresses use the node's external IP rather than a Cloudflare Tunnel hostname.
 
-When a server is given up or its owner's account is deleted, the extra ports, advanced startup settings, display name and notification settings are cleared, idle stopping returns to its default, the autostart policy returns to `ownerOnly`, and the platform waits for port removal to be confirmed. Incomplete cleanup retains the current ownership; the request that deletes the account returns `409 extra_ports_pending` and can be retried later. Claiming and assigning a server leave these settings unchanged. See [Extra ports](/en/guide/server-settings#extra-ports).
+When a server is given up or its owner's account is deleted, the extra ports, advanced startup settings, display name and notification settings are cleared, automatic stop, the start time limit and the handling of crashes and host restarts return to their defaults, the autostart policy returns to `ownerOnly`, and the platform waits for port removal to be confirmed; until then the server keeps its current ownership. The request that deletes an account does not wait for this cleanup; the cleanup job completes whatever remains. Claiming and assigning a server leave these settings unchanged. See [Extra ports](/en/guide/server-settings#extra-ports).
 
 ### Disk usage {#server-disk-usage}
 
@@ -225,7 +229,7 @@ The request body that starts a task has these fields:
 | `confirmMaintenance` | Must be `true` for operations that disconnect players, restart the panel or replace data |
 | `name` | The node name for node operations |
 | `params` | The operation's own inputs, kept with the task, such as a domain or a mode |
-| `secrets` | Credentials the operation needs, such as bucket keys or a Cloudflare Tunnel token. They are written only to the matching Secret, are never stored with the task and are never returned. The retry endpoint takes no credentials: for a task that requires them it returns `400 bad_request`, and the task has to be started again with the credentials |
+| `secrets` | Credentials the operation needs, such as bucket keys or a Cloudflare Tunnel token. They are written only to the matching Secret, are never stored with the task and are never returned; `secretNames` in the task record lists only which credentials the task was started with. The retry endpoint takes no credentials: for a task that was started with some it returns `400 bad_request`, and the task has to be started again with the credentials |
 
 The supported operations are:
 

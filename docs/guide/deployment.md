@@ -49,6 +49,8 @@ sudo felis setup-link -new-link
 
 未设置域名时，可以附加 `-public-host <公网 IP>`，为本次生成的链接指定地址。所有者已有登录方式时，该命令不生成链接；无法登录时，见[恢复所有者登录](/operations/owner-recovery)。
 
+链接失效而浏览器已登录其他账户时，页面说明链接被拒绝，并提供以当前账户继续的选项；该登录状态不受影响。
+
 页面打不开时，见[面板打不开](/operations/troubleshooting#panel-unreachable)。
 
 ## 完成初始化 {#setup-wizard}
@@ -66,6 +68,8 @@ sudo felis setup-link -new-link
 ::: warning 每个步骤须单独保存
 「下一步」不保存当前步骤的更改。修改设置后，先选择该步骤中的保存按钮：「应用访问方式」「设置域名」「应用存储设置」「保存模式与组件设置」或「检查并保存」。存在未保存的更改时，离开该步骤前会显示确认对话框。
 :::
+
+在「运行模式与组件」中更改运行模式并保存时，须在对话框中确认随之改变的设置，见[选择运行模式](/guide/platform-settings#runtime-mode)。
 
 设置域名或更改访问方式后，面板会重启，并可能改用新的地址。按页面提示继续即可。
 
@@ -152,6 +156,7 @@ sudo felis setup-link -new-link
 | `FELIS_CLI_SHA256` | 无 | 等同于 `--cli-sha256` |
 | `FELIS_NAMESPACE` | `felis` | 控制面所在的命名空间。安装后记录在主机上，升级时无需再次指定。[保留数据的卸载](/operations/uninstall#reinstall)之后重新安装，以及首次在其他主控上执行安装命令时，须指定相同的值。使用其他名称时，将文档命令中的 `-n felis` 改为该名称。 |
 | `FELIS_IGNORE_MAINTENANCE_WINDOW` | `0` | `1` 表示在面板中设置的维护窗口开始前也执行安装命令，见[维护窗口](/operations/upgrade#update-window) |
+| `FELIS_SKIP_VERSION_CHECK` | `0` | `1` 表示无法从 GitHub 取得开发快照与发布版本的先后顺序时仍继续安装。已确定较旧的版本仍会被拒绝 |
 | `INSTALL_K3S_VERSION` | 安装器内置的版本 | 更改时须同时以 `FELIS_K3S_INSTALL_SHA256` 提供 k3s 安装脚本的校验和 |
 | `HELM_VERSION` | 安装器内置的版本 | 更改时须同时以 `FELIS_HELM_SHA256` 提供压缩包的校验和 |
 | `FELIS_CHART_OCI` | `oci://ghcr.io/felismc/charts/felis` | Helm chart 的地址，用于自建镜像源 |

@@ -96,7 +96,7 @@ To change the scene and other content:
 3. Add Limbo-compatible plugins if needed. Paper world ZIPs and Paper plugins do not work in Limbo.
 4. Start the login space.
 
-The page also provides runtime logs, backups and restore, and image and resource settings. Each time felis-api starts, it moves the login space back to the image named by the Helm value `velocity.loginImage`; to keep a custom image, set that value, see [Build the image](#build). Limbo does not support RCON commands, so the console shows logs only; change the configuration through the file manager. A custom image must keep the Felis login plugin and support the forwarding protocol the game proxy uses.
+The page also provides runtime logs, backups and restore, and image and resource settings. An image selected here stays in place when felis-api restarts and when Felis is upgraded; it no longer follows new versions, and the log of felis-api names it. Once the Helm value `velocity.loginImage` names the same image, the login space follows that value again; see [Build the image](#build). Limbo does not support RCON commands, so the console shows logs only; change the configuration through the file manager. A custom image must keep the Felis login plugin and support the forwarding protocol the game proxy uses.
 
 ## Build the image {#build}
 
@@ -132,7 +132,7 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
   --set velocity.loginImage=registry.example.com/felis/limbo:demo
 ```
 
-After felis-api restarts, it moves the login space to the new image. Keep the image in a registry: kubelet has to pull it again after an image garbage collection, and an image only imported into containerd is lost once it is collected. The value stays in effect when the install command runs again and after upgrades.
+After felis-api restarts, it moves the login space to the new image. A login space that runs another image selected in the panel keeps it; select the new image in the panel in that case. Keep the image in a registry: kubelet has to pull it again after an image garbage collection, and an image only imported into containerd is lost once it is collected. The value stays in effect when the install command runs again and after upgrades.
 
 ## Runtime requirements {#runtime-requirements}
 

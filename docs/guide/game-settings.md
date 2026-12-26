@@ -83,4 +83,13 @@ searchWords:
 - 保存时提示文件已被修改的，选择「载入最新内容」重新编辑，或选择「仍然覆盖」。
 - `rcon.password` 与 `forwarding-secrets` 的值被隐藏，保存时无需填写。
 
-`config/paper-global.yml` 包含所有服务器共用的代理转发密钥，只能通过表单修改其中的常用项。该文件或旧版的 `paper.yml` 损坏时，服务器下次启动会将其移至同名的 `.invalid` 文件，并重新生成。
+`config/paper-global.yml` 包含所有服务器共用的代理转发密钥，只能通过表单修改其中的常用项。该文件、旧版的 `paper.yml` 或 `config/proxy-compatible-forge.toml` 损坏时，服务器下次启动会将其移至同名的 `.invalid` 文件，并重新生成。
+
+## 恢复清空或截断的配置 {#recovered-settings}
+
+断电或主机重启可能使正在写入的配置文件变为空文件，或只留下一部分。Felis 在每次启动服务器时保存一份配置副本，下次启动发现以下文件损坏时，恢复为上一次启动时的内容：
+
+- `server.properties`、`bukkit.yml`、`spigot.yml`、`paper.yml`、`purpur.yml`、`config/paper-global.yml` 与 `config/paper-world-defaults.yml` 变为空文件；
+- 白名单、管理员与封禁名单（`whitelist.json`、`ops.json`、`banned-players.json`、`banned-ips.json`）为空文件或内容不完整。残留的内容保留在同名的 `.invalid` 文件中。
+
+需要将某个配置文件恢复为默认值时，停止服务器并删除该文件。在面板的文件管理中清空并保存，或以空文件覆盖的配置，视为有意清空，不会恢复；以其他方式清空的文件会在下次启动时恢复。

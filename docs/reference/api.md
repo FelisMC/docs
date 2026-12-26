@@ -42,6 +42,7 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 | `limbo` | `felis-limbo-token`，副本位于 `minecraft` 命名空间 | 登录空间 | 生成绑定码、查询绑定状态、黑名单、玩家进入策略 |
 | `build` | `felis-build-token`，副本位于 `felis-build` 命名空间 | 镜像构建任务 | 读取投稿的构建上下文 |
 | `ops` | `felis-ops-token` | felis-api 执行的「立即备份世界」任务 | 世界备份、恢复世界 |
+| `mod` | `felis-mod-token` | 集群外服务器上的账号绑定模组 | 生成绑定码；这类绑定码不能用于登录已有账户 |
 
 缺少令牌或令牌无效时返回 `401`；令牌有效但调用方不在该操作的列表中时返回 `403 wrong_caller`。审计日志以 `internal:<caller>` 记录内部调用的来源。令牌由 chart 在首次安装时生成，升级时沿用；替换方法见[轮换凭据](/reference/configuration#rotate-credentials)。
 
@@ -113,6 +114,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 - **响应头**：每个响应都包含 `X-Request-Id`（请求传入的值格式合法时沿用）、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer` 和 `Content-Security-Policy: default-src 'none'`。请求经过 TLS 边缘（`X-Forwarded-Proto: https`）时，还会添加 `Strict-Transport-Security`。
 - **错误格式**：错误响应统一为 `{"error": {"code": "...", "message": "...", "request_id": "..."}}`。`code` 是稳定的机器可读代码；`request_id` 与 `X-Request-Id` 一致，可用于在服务端日志中查找对应记录。`500` 错误的详细信息只写入服务端日志。
+- **暂时不可用**：Kubernetes API 或数据库没有响应时，任何操作都可能返回 `503 platform_unavailable`；服务器所在节点的磁盘已满时，文件操作返回 `503 node_disk_full`。两者都附带 `Retry-After` 响应头，给出建议的重试间隔。写入请求收到 `platform_unavailable` 时，更改可能已经生效，重试之前应先读取当前状态。
 - **路由**：不存在的路径返回 `404 not_found`；路径存在但方法不匹配时返回 `405 method_not_allowed`，并附带 `Allow` 响应头。
 - **跨站写入**：浏览器从其他站点发起的 POST、PUT、PATCH、DELETE 请求在认证之前返回 `403 cross_site`。判定依据是 `Sec-Fetch-Site` 为 `same-site` 或 `cross-site`，或 `Origin` 的主机与请求主机不同。不发送这两个头的调用方（如插件和脚本）不受影响。
 - **请求体**：JSON 请求体超过 1 MiB 时返回 `413 too_large`；需要 JSON 请求体的操作收到其他 `Content-Type` 时返回 `415 unsupported_media_type`。请求体必须持续到达：30 秒后平均速度低于 16 KiB/s 时，连接会被关闭。
@@ -162,7 +164,9 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 紧急停止 | `POST /api/v1/servers/{name}/emergency-stop` | `owner` | 立即停止服务器 |
 | 平台任务 | 见[平台任务接口](#platform-tasks) | `owner` | 更改访问方式、根域名与上传存储，备份与恢复，异地副本，诊断，凭据轮换，批准与隔离节点等 |
 
-部分写入接口可以检测读取之后发生的更改：平台设置与用户配额使用 `revision`，服务器标签（`PUT /api/v1/servers/{name}/tags`）与启动设置使用 `base`，分配服务器（`POST /api/v1/servers/{name}/assignment`）使用 `expected_owner_id`。提交的值与当前保存的内容不一致时返回 `409`，已保存的内容不变。各字段是否必填见 OpenAPI 文档；省略可选字段时不作比较。
+部分写入接口可以检测读取之后发生的更改：平台设置、维护窗口与用户配额使用 `revision`（清除用户配额的 `DELETE` 请求以查询参数传入），服务器标签（`PUT /api/v1/servers/{name}/tags`）与启动设置使用 `base`，分配服务器（`POST /api/v1/servers/{name}/assignment`）使用 `expected_owner_id`。提交的值与当前保存的内容不一致时返回 `409`，已保存的内容不变。各字段是否必填见 OpenAPI 文档；省略可选字段时不作比较。
+
+保存平台设置的请求必须包含 OpenAPI 文档标为必填的全部字段。例如，玩家进入策略缺少 `useLobby` 或 `requireAccountLink`、唤醒策略缺少 `maxRunningServers` 或 `wakeCooldownSeconds` 时返回 `400 bad_request`，已保存的设置不变。
 
 ### 服务器高级启动设置 {#server-startup-settings}
 
@@ -176,7 +180,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 管理者状态与自己的服务器列表可返回 `extraPorts`，每项包含 `protocol`、`port`，以及确认应用后的 `nodePort` 和可用时的完整直连 `address`。`extraPortsPending` 表示尚未确认应用；未确认的外口和地址不会充作有效映射。公共状态不返回这些字段。地址使用节点对外 IP，不使用 Cloudflare Tunnel 域名。
 
-服务器被放弃，或其所有者的账户被删除时，额外端口、高级启动设置、显示名称与通知设置被清空，自动停止恢复为默认值，自动启动策略恢复为 `ownerOnly`，平台随后等待端口撤销确认。清理未完成时保留原所有权，删除账户的请求返回 `409 extra_ports_pending`，稍后可重试。认领与分配服务器不改变这些设置。使用方式见[额外端口](/guide/server-settings#extra-ports)。
+服务器被放弃，或其所有者的账户被删除时，额外端口、高级启动设置、显示名称与通知设置被清空，自动停止、启动时限以及崩溃与主机重启后的处理方式恢复为默认值，自动启动策略恢复为 `ownerOnly`，平台随后等待端口撤销确认，确认之前服务器保留原所有权。删除账户的请求不等待清理完成，未完成的部分由清理任务继续执行。认领与分配服务器不改变这些设置。使用方式见[额外端口](/guide/server-settings#extra-ports)。
 
 ### 磁盘用量 {#server-disk-usage}
 
@@ -225,7 +229,7 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | `confirmMaintenance` | 会断开玩家、重启面板或替换数据的操作必须为 `true` |
 | `name` | 节点操作的节点名称 |
 | `params` | 操作自身的输入，随任务保存，例如域名或模式 |
-| `secrets` | 操作所需的凭据，例如存储桶密钥或 Cloudflare Tunnel 令牌。只写入对应的 Secret，不随任务保存，也不会返回。重试接口不接受凭据：重试必须提供凭据的任务时返回 `400 bad_request`，应重新启动任务并附带凭据 |
+| `secrets` | 操作所需的凭据，例如存储桶密钥或 Cloudflare Tunnel 令牌。只写入对应的 Secret，不随任务保存，也不会返回；任务记录的 `secretNames` 只列出启动时提供了哪些凭据。重试接口不接受凭据：重试启动时提供过凭据的任务返回 `400 bad_request`，应重新启动任务并附带凭据 |
 
 支持的操作：
 

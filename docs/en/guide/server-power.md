@@ -50,7 +50,7 @@ The two actions differ as follows:
 | Hibernate | Resumes quickly and continues from the state before hibernation | A little memory (128 MiB) and swap; no CPU |
 | Stop | Starts again and loads the world, which takes longer | No memory or CPU |
 
-Hibernation requires enough [swap space](/en/guide/requirements#swap) on the host. Without it, the server stops instead. Servers that run from an image always stop.
+Hibernation requires enough [swap space](/en/guide/requirements#swap) on the host and a kernel of Linux 5.19 or later (the kernel of the RHEL 9 family also supports it). Otherwise, the server stops instead. Servers that run from an image always stop.
 
 If the number of players online cannot be read, idle handling pauses and the server keeps running.
 
@@ -106,6 +106,8 @@ When the Java heap is exhausted (`OutOfMemoryError`), the server process exits a
 ### Resume after a host restart {#resume-after-host-restart}
 
 After a power loss or restart of the host, servers that were running start again by default. With **Resume after a host restart** turned off under **Settings → Start and run**, the server stays stopped after the host restarts.
+
+After a sudden power loss, starts, stops and changes to server settings made in the last 30 seconds or so before it may be lost, and the world returns to its last automatic save. Check these changes once the power is back, and repeat them if necessary.
 
 Whether the host itself powers on after an outage depends on the hardware or the virtualisation platform, for example the "Restore on AC Power Loss" setting in the BIOS.
 

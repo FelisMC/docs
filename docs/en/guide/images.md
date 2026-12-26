@@ -80,7 +80,7 @@ The build uses the `Dockerfile` in the archive. The **Dockerfile Content** field
 
 Servers that use an image can only choose enabled images from the whitelist. Manage it under **Admin → Images & builds → Whitelist**:
 
-- **Add an external image**: select **Add Image** and enter the image reference including the registry host, for example `ghcr.io/example/server:1.21`. A tag, the wildcard `:*` or an image digest can be used. An entry that ends in `:*` allows any tag, and the **Image tag** must be entered when a server is created.
+- **Add an external image**: select **Add Image** and enter the image reference including the registry host, for example `ghcr.io/example/server:1.21`. A tag, the wildcard `:*` or an image digest can be used. A server can use an image by digest only if the whitelist contains the same digest reference or a tag that currently points to this digest. An entry that ends in `:*` allows any tag, and the **Image tag** must be entered when a server is created.
 - **Remove an image**: select the delete icon to the right of the image, then **Remove image**. New servers can no longer choose it.
 
 The sources in the list have the following meanings:

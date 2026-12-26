@@ -26,6 +26,8 @@ To shut a server down for a while, **Stop** is enough. A stopped server uses no 
 
 Until the platform starts removing the world, the request can be undone with **Cancel request** on the server page. A deletion requested by an admin can only be cancelled by an admin. After cancelling, the server stays stopped and must be started manually. Once the removal has started, it cannot be cancelled; the world can be [recovered](#recover) from its archive after the removal has finished.
 
+Giving up a server clears its display name, extra ports, advanced startup settings and notification settings, and resets its autostart policy, automatic stop, start time limit and handling of crashes and host restarts to the defaults; the next owner sets them again. A server whose creation was interrupted and that has no world yet can also be given up or deleted, which makes its name available again.
+
 A [protected server](/en/guide/servers#permissions) cannot be given up, and only the platform Owner can delete it. Enabling protection withdraws a pending request to give up or delete the server.
 
 A server used by the [player entry policy](/en/guide/player-entry#entry-policy) cannot be deleted. The platform Owner must first choose another server under **Platform settings → Player entry**.
@@ -34,7 +36,7 @@ In a [multi-node deployment](/en/guide/distributed), a world on a lost node cann
 
 ## Recovering a removed world {#recover}
 
-1. Prepare a server to receive the world: [claim](/en/guide/create-server#claim) the original server again, or [create a new one](/en/guide/create-server#create-server). Use the same server software and game version as the original server.
+1. Prepare a server to receive the world: [claim](/en/guide/create-server#claim) the original server again, or [create a new one](/en/guide/create-server#create-server). Use the same server software and game version as the original server; the name may differ.
 2. Open **Archives** in the sidebar of the panel and find the archive by the name of the original server. Users see the archives of servers they owned; admins see all archives.
 3. Select **Restore**, choose the receiving server under **Restore into**, and select **Confirm restore**.
 

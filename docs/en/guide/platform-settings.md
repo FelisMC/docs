@@ -32,7 +32,11 @@ To change the mode:
 
 1. Open **Platform settings → General** and choose the mode under **Runtime mode and optional components**.
 2. Select **Save mode & components**.
-3. In the confirmation dialog, keep the preselected options, which adjust the entry requirement to the new mode, and select **Confirm switch**.
+3. In the confirmation dialog, keep the preselected options, which adjust the entry requirement to the new mode, and select **Confirm switch**. If the option is cleared, **Require panel account linking** keeps its present setting.
+
+::: warning Before switching to Community hosting
+After the switch, any player with a linked Minecraft account can claim a server that has no owner. The claimant takes over the world, files and console of the server; previous collaborators are removed and scheduled tasks are turned off. [Turn on protection](/en/guide/servers#permissions) before the switch for servers that must stay with the admins.
+:::
 
 The change takes effect immediately. Existing servers, worlds, ownership and quotas are kept. After a switch to Team operations, regular users who have no role on any server can no longer sign in to the panel. After a switch to Community hosting, servers that nobody has joined for 15 days are archived and released once the notice period (3 days by default) has passed.
 
@@ -59,7 +63,7 @@ The mail service sends sign-in codes, alert e-mails and [server notifications](/
    | Port | 587 (recommended), 465, 25 or 2525 |
    | Sender address | An address that the provider allows for this account, without a display name |
    | User name, Password | The SMTP account. When other settings are changed later, an empty password field keeps the saved password |
-   | Hourly mail cap | At or below the limit of the provider. 120 messages if left empty |
+   | Hourly mail cap | At or below the limit of the provider. 120 messages if left empty. Codes, account notices and server notifications are counted together |
    | Require an encrypted connection | Keep this on. Turn it off only for a mail server in a trusted internal network |
 
 3. Select **Check and save**. The system sends a test message to the sender address. When it has been sent, the settings are saved and take effect immediately.
@@ -123,7 +127,7 @@ How a change affects existing backups:
 
 - A shorter number of days applies only to backups created afterwards. A longer one also extends existing backups.
 - After the number of backups kept has been lowered, each server deletes its surplus backups when it creates the next backup of the same kind.
-- Setting a backup store cap does not delete existing backups. When the cap is reached, manual backups of regular users and scheduled restore points are paused. The cap is divided equally among the owners who have backups; admins are not limited.
+- Setting a backup store cap does not delete existing backups. When the cap is reached, manual backups of regular users are paused, and a scheduled restore point is created only for a server that already has its full number, where it replaces the oldest one. The cap is divided equally among the users who own a server or have backups; admins are not limited.
 
 To free disk space immediately, see [Freeing disk space](/en/operations/storage#free-space).
 
@@ -189,7 +193,9 @@ Common actions:
 | Changes to platform settings | `platform.`; `smtp.` for the mail service, `auth_sources.` for authentication sources |
 | Refused sign-ins | `auth.` |
 
-Select a record to see the client address, the browser and the parameters. Records of changes show the values before and after.
+Select a record to see the client address, the browser and the parameters. Records of changes show the values before and after. The time of a record is the time of the action.
+
+In the records of file operations, the parameter `state` describes the result: `started` means that a background operation was started, whose result is shown under **Background operations** on the **Files** tab; `unknown` means that the result could not be determined and the files may have changed. Records of downloads from a URL contain the address without its query and fragment.
 
 ### Export and retention {#audit-export}
 

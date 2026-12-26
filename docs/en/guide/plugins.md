@@ -28,7 +28,7 @@ If the server software does not fit, [change it](/en/guide/software#change) firs
 
 If a plugin or mod depends on other components, upload those as well; its download page lists them. Fabric API (Quilted Fabric API on Quilt) is usually installed by the platform already and does not need to be uploaded; see [Player identity](/en/guide/software#identity).
 
-The server must be running or stopped. If it is hibernated, select **Resume** or **Stop** first.
+The server must be running or stopped. If it is hibernated, select **Resume** or **Stop** first; if it failed to start, select **Stop** first. Only the platform Owner can change the plugins of the [login space](/en/guide/player-entry#customize-login-lobby); admins can view them.
 
 ## Managing installed files {#extensions}
 

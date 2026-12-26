@@ -45,7 +45,9 @@ Without the encryption key, the copies in the bucket cannot be read or restored.
 | Worlds without a backup, and changes made since the latest backup | No |
 | Domain, access method, tunnel token and custom certificate | No; they must be set again after a rebuild |
 
-World backups that are deleted or expire on the host are deleted from the bucket at the next copy.
+World backups that are deleted or expire on the host are deleted from the bucket at the next copy. The newest database backups of each kind are kept. An older one beyond that number is deleted only after newer ones have been written to the bucket.
+
+The checksums of world backups are checked while they are copied. If a file on the host does not match its checksum, the backup is marked **Corrupt**, is not copied again and cannot be restored. An intact copy in the bucket is left unchanged.
 
 ## Checking the state {#offsite-status}
 
@@ -59,7 +61,7 @@ The **Off-site copy** card shows the time of the last successful copy and any er
 | Copying normally | The last copy succeeded |
 | Needs attention | The copy failed or has stopped. The card shows the reason; see [The off-site copy has stopped](/en/operations/troubleshooting#offsite-stopped) |
 
-The copy runs automatically at minute 17 of every hour. If it has not succeeded for more than 12 hours, an alert e-mail is sent to the Owner.
+The copy runs automatically at minute 17 of every hour. If the previous copy is still running, the new one ends immediately. A copy has no overall time limit; the first copy of large worlds can take several hours. **Last successful copy** shows the time at which the copy ended. An alert e-mail is sent to the Owner if no copy has succeeded for more than 12 hours, or if the first copy has not been completed 12 hours after the configuration.
 
 ## Rebuilding from the off-site copy {#rebuild}
 
@@ -81,9 +83,27 @@ If the original host can no longer be used, restore the platform on a new host a
 5. The panel is unavailable while the database is restored. When it is back, sign in with an **account of the original host** and follow the progress in the task. The account created during the setup has been replaced.
 6. Complete the remaining settings as described in [After the rebuild](#rebuild-checks).
 
-If the rebuild fails, solve the cause shown in the log and select **Start rebuild** again. Steps that have already been completed are not repeated. Before it restores the worlds, the task waits up to 10 minutes for all restored servers to stop.
+A rebuild cannot start while an off-site copy is running. The message contains the name of the job and the command that ends it. Before it restores the worlds, the task waits up to 10 minutes for all restored servers to stop.
 
-If [custom container images](/en/guide/images) are turned on, copying the build tools starts automatically after the rebuild. Images cannot be built until it has finished.
+All worlds are first restored on a controller. If there are several hosts and the worlds are larger than the disk of the controller, complete one rebuild, [migrate](/en/guide/distributed#migrate-server) the restored servers to worker nodes, and select **Start rebuild** again to restore the remaining servers. If a server cannot be restored, restore an older backup on its page after the task has ended. When **Start rebuild** is selected again to finish an incomplete rebuild, the world of that server is left unchanged.
+
+If [custom container images](/en/guide/images) are turned on, copying the build tools starts automatically after the rebuild, even if some copies were missing. Images cannot be built until it has finished.
+
+### If the rebuild did not finish {#rebuild-incomplete}
+
+Solve the cause shown in the log and select **Start rebuild** again. Steps that have already been completed are not repeated, and only the servers that could not be restored are retried. If the pod of the rebuild is lost, the task continues automatically in a new pod. A single rebuild run lasts at most 12 hours and then ends as failed; select **Start rebuild** again to continue. World archives that have already been fetched are not downloaded again.
+
+| Case | What to do |
+| --- | --- |
+| It failed before the database was restored | Start it again. Each start uses the newest database backup in the bucket |
+| It failed after the database was restored, and the bucket now holds a newer database backup | Enter the name of the backup given in the log under **Database backup (optional)** to continue from it, or turn on **Overwrite existing servers** to start over from the newest backup |
+| The newest database backup contains no server definitions | Select **List bucket contents** on the **Off-site copy** card and enter a backup that contains them. If the name of the backup itself is entered, only the database is restored; create each server again under its old name, then restore its world backup |
+| Some copies in the bucket are missing or damaged | Everything else is restored, the task ends as failed, and the log lists the missing copies. World backups without a copy in the bucket are only listed in the log and do not change the result of the task. To fetch them again, enter the name of the backup given in the log under **Database backup (optional)** and start the rebuild again |
+| The panel does not open for several minutes after an interrupted rebuild | Run the command below on the host, then start the rebuild again once the panel is back |
+
+```bash
+sudo k3s kubectl -n felis scale deploy/felis-api deploy/felis-operator --replicas=1
+```
 
 ### After the rebuild {#rebuild-checks}
 
@@ -91,6 +111,7 @@ If [custom container images](/en/guide/images) are turned on, copying the build 
 2. **DNS**: point the domain to the public IP address of the new host.
 3. **Domain and access method**: set the root domain and the access method again under **Platform settings → Access and security**; see [Domains and HTTPS](/en/operations/access). For Cloudflare Tunnel, enter the token again. Install a custom certificate again.
 4. **Start the servers**: all restored servers are stopped. Check that their worlds are complete and start them one by one. Servers that could not be restored are listed in the task log.
+5. **Lobby**: the lobby is the server created by the installation on the new host, and it is started or stopped as the restored setting says. Files and settings that were changed in the previous lobby must be set up again.
 
 ### Sign-in after a rebuild {#rebuild-sign-in}
 
@@ -139,6 +160,8 @@ If the card shows "The bucket's objects are sealed with a different key than thi
 
 **Check key** tests whether the key of this host can read the content of the bucket.
 
+If a change of the bucket or its credentials is interrupted, the platform returns to the previous credentials within a minute.
+
 ### Changing the bucket {#change-bucket}
 
 After the endpoint, the bucket or the key prefix has been changed, all world backups of this host are copied again to the new location. The copies at the previous location are kept.
@@ -147,7 +170,7 @@ These three fields cannot be changed while a copy is running. Wait until the cop
 
 ### The host that writes to the bucket {#take-over}
 
-Only one host at a time writes to a bucket or key prefix. A rebuilt host is on standby by default, so that a rehearsal host cannot delete the backups of the production platform. After **Take over the bucket** has been selected, this host becomes the writer and starts copying immediately. At its next copy, the original host shows that the bucket has been taken over and stops writing.
+Only one host at a time writes to a bucket or key prefix. A rebuilt host is on standby by default, so that a rehearsal host cannot delete the backups of the production platform. After **Take over the bucket** has been selected, this host becomes the writer and starts copying immediately. At its next copy, the original host shows that the bucket has been taken over and stops writing. While a copy is running on the original host, it checks before each step and at least every 15 minutes, and stops once the bucket has been taken over.
 
 ### Turning off the off-site copy {#offsite-disable}
 
@@ -156,3 +179,5 @@ Select **Turn off** to stop copying. The copies in the bucket and the encryption
 ### Rebuilding again {#rebuild-again}
 
 Selecting **Start rebuild** after a completed rebuild starts a new rebuild from the beginning. To switch to another database backup after the database has been restored, turn on **Overwrite existing servers**. If the only change is that **Take over the bucket afterwards** is turned on, only the takeover is carried out.
+
+Each world is restored from the newest world backup recorded in the selected database backup. World backups made on this host before that for the same servers stay in the backup list without an owner, and the platform Owner can restore them manually.

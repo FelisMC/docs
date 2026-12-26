@@ -53,6 +53,7 @@ Two kinds of problems can be examined in the panel first: for messages shown by 
 | A world backup failed | [A world backup fails](#backup-failures) |
 | A backup download or world export failed | [A backup or world download fails](#download-failures) |
 | The database backup shows **Overdue** or **Never backed up** | [The database backup is overdue](#database-backup-overdue) |
+| The database does not start, and its log reports damaged files | [The platform database is damaged](#database-damaged) |
 | The off-site copy shows **Needs attention** | [The off-site copy has stopped](#offsite-stopped) |
 | The host is damaged or has to be replaced | [Off-site copies and moving hosts](/en/operations/offsite) |
 | Alert about expiring k3s certificates | [k3s certificates are about to expire](#k3s-certificates) |
@@ -115,7 +116,7 @@ The command checks the platform item by item. Items marked `✗` or `!` include 
 
 ### Information for support requests {#collect-info}
 
-1. Open **Maintenance & Backups → Diagnostics**, select **Create support bundle** under **Support bundle**, and download it when it is ready. It contains the platform status, the results of the health check and the logs of the components. Keys have been removed.
+1. Open **Maintenance & Backups → Diagnostics**, select **Create support bundle** under **Support bundle**, and download it when it is ready. It contains the platform status, the results of the health check, the logs of the components, and the logs of jobs on worlds such as backups and restores. Keys and e-mail addresses have been removed. The logs of file manager jobs may contain file content and are never included.
 2. State when the problem occurred (with the time zone), the complete message and the request ID shown in the panel, and what was changed before the problem appeared.
 3. If the problem concerns a server, add the name of the server and its log.
 
@@ -154,6 +155,9 @@ The install command can be run repeatedly. Solve the problem shown in the last l
 | `this host is a k3s worker` | The host is a worker node of another cluster. Use another host, or run `sudo /usr/local/bin/k3s-agent-uninstall.sh` if you are sure that it is no longer needed |
 | `this host runs a k3s server …, which a worker cannot share` | A k3s controller is installed on the host, so it cannot become a worker node. Use another host |
 | `k3s node did not become Ready in time`, `could not start k3s` | Run `sudo journalctl -u k3s -n 50` to see the reason. It is often a lack of memory, or a damaged k3s left on the host |
+| `k3s runs on this host without /etc/rancher/k3s/k3s.yaml …` | The k3s already on the host has not written this file. If its kubeconfig is set to another path, run `sudo ln -s <actual path> /etc/rancher/k3s/k3s.yaml`; if the path was never changed, run `sudo systemctl restart k3s`. Then run the install command again |
+| `this controller is cordoned …` | The controller accepts no new Pods. Run `sudo k3s kubectl uncordon <node name>`, then run the install command again |
+| `the cluster already has a node named … on another host` | The cluster has another node with the same name. Change the name of this host with `sudo hostnamectl set-hostname <new name>` and run the command again with the same options |
 | `could not pull the Felis chart` | The host cannot reach `ghcr.io`. Check the network and try again |
 | `Helm deployment of … failed` | Read the Helm error above this line |
 | `felis-api did not become Ready in time` | Images may still be downloading. Check with `sudo felis status`, and run the install command again after a few minutes |
@@ -168,7 +172,7 @@ The install command can be run repeatedly. Solve the problem shown in the last l
 The following `WARNING` messages mean that the firewall of the host must be configured manually; see [Ports](/en/guide/requirements#ports). The platform cannot start until the ranges `10.42.0.0/16` and `10.43.0.0/16` are allowed.
 
 - `ufw is active …`: run each `sudo ufw allow …` command listed below the message.
-- `iptables on this host rejects connections …`: allow the listed ports and ranges in the firewall rules of the host.
+- `the iptables or nftables rules of this host reject connections …`: allow the listed ports and ranges in the firewall rules of the host.
 
 ### The panel does not open {#panel-unreachable}
 
@@ -193,6 +197,8 @@ If the panel or the setup link does not open after installation, check the follo
 
    :::
 
+   <span id="firewalld-zone"></span>The firewalld commands act on the default zone. If the network interface belongs to another zone, the port must be allowed in that zone: run `sudo firewall-cmd --get-zone-of-interface=<interface>` to see the zone, and add `--zone=<zone>` to the `--add-port` command.
+
 6. **Service**: run this on the host:
 
    ```bash
@@ -209,7 +215,8 @@ Other cases:
 | The command reports `already has a sign-in method` | The Owner has already set a sign-in method. Sign in directly. If that is not possible, see [Recovering Owner access](/en/operations/owner-recovery) |
 | The command prints only `Owner account is already configured` | Run it again with `-new-link` |
 | "Owner account not initialized; sign-in unavailable" | Run `sudo felis setup-link` and open the link it prints |
-| "Initialization failed to start" | The link is still valid. Select **Retry** |
+| "Initialization failed to start" | Select **Retry**. If the link is then refused, run `sudo felis setup-link -new-link` to get a new link |
+| "The platform has no domain yet, so its administration pages open only by IP address. …" | Replace the host name in the setup link with the IP address of the host, and open it again. The link has not been used yet |
 | The panel opens by IP address but not by domain | The DNS record is wrong or not active yet; see [Domain](/en/guide/requirements#dns) |
 | `:30443` no longer opens after switching to Cloudflare Tunnel | This access method closes port 30443. Use the domain |
 
@@ -249,6 +256,8 @@ After the host restarts, the platform recovers by itself, usually within a few m
    | `felis-postgres` is not ready, or `felis-api` stays at `Init:` | [The database is unavailable](#database-unavailable) |
    | `CreateContainerConfigError` | A key is missing. Run the [install command](/en/operations/upgrade#update) again to create it |
 
+Running the install command again also repairs the platform while the database is down. The only exception is an interrupted `felis db recover`: that command must be completed first; see [The platform database is damaged](#database-damaged).
+
 ### The address of the host has changed {#host-address-changed}
 
 After the IP address of the host has changed, the node may show `NotReady`, or new servers may not start. Restoring the previous address is recommended. If that is not possible, switch to the new one.
@@ -284,7 +293,7 @@ With [controller high availability](/en/guide/distributed#controller-ha), replac
    sudo felis node join --server https://<new controller IP>:6443 --token-file -
    ```
 
-   If the worker node was first joined with `--name`, add the same `--name <node name>`. With a different name, the host is registered as a new node, and the servers of the original node cannot start. `sudo felis node list` shows the node names.
+   The worker node keeps its previous name. The command prints the name, which must match the one shown by `sudo felis node list`. If the `felis` command on the worker node is older and prints no name, add `--name <node name>`; with a different name, the host is registered as a new node, and the servers of the original node cannot start.
 
 4. If the address of a worker node has changed, allow the new address on the controller, as described in the step [Open the ports](/en/guide/distributed#add-worker-steps). Then run `sudo systemctl restart k3s-agent` on the worker node, and finally run the install command again on the controller.
 5. Run `sudo felis doctor` and make sure that `node/<node name>/address` no longer appears.
@@ -375,7 +384,21 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 Administration functions can be used only in the admin console. If an Owner or admin sees "The current account is not authorized to perform this operation.":
 
 1. Check the address bar of the browser. The domain must be the same as **Admin console hostname** under **Platform settings → Access and security**. The default is `op.console.<root domain>`, or `op-console.<root domain>` with Cloudflare Tunnel.
-2. Access to `127.0.0.1` through an SSH tunnel is refused as well. Point the admin console hostname to the tunnel address in the hosts file of your computer, and open the panel with this hostname.
+2. If no domain has been set yet, administration works only when the panel is opened by the IP address of the host. Replace the host name in the address bar with the IP address.
+3. If the admin console hostname does not resolve yet, add the line `<public IP> <admin console hostname>` to the hosts file of your computer, and open the panel with this hostname. `sudo felis setup-link` and `sudo felis break-glass` print this line.
+4. Access to `127.0.0.1` through an SSH tunnel is refused as well. Point the admin console hostname to the tunnel address in the hosts file of your computer, and open the panel with this hostname.
+
+If the admin console answers `access_denied` with `operator console requests require the configured edge access path`, the request did not pass through the configured Cloudflare Access or reverse proxy. The log of the panel gives the reason, at most once every 30 seconds:
+
+```bash
+sudo k3s kubectl -n felis logs deploy/felis-api | grep 'admin console request refused'
+```
+
+| Log | What to do |
+| --- | --- |
+| `… which is no trusted proxy` | The request did not come through a trusted proxy. Use the domain. The address of your own reverse proxy must be entered under **Additional trusted proxy addresses**; see [Choosing an access method](/en/operations/access#access-methods) |
+| `the request carries no Cloudflare Access assertion` | The request did not pass through Cloudflare Access. Check that the Access application covers the admin console hostname |
+| Any other text | The credentials of Access could not be verified. Check that the application audience (AUD) tag matches the panel settings, and that the host can reach Cloudflare to download the signing keys |
 
 ### Errors in the panel {#panel-errors}
 
@@ -386,6 +409,7 @@ Administration functions can be used only in the admin console. If an Owner or a
 | Unable to connect to Felis. Check the network. | Reload the page and sign in again. If you use Cloudflare Access, sign in to Access again |
 | The service is currently unavailable. Retry later. | The panel is restarting, or a component has stopped. If the message persists, see [A platform service is down](#services-down) |
 | The sign-in service is currently unavailable. | [The database is unavailable](#database-unavailable) |
+| Part of the platform is not responding at the moment… | Try again after a few seconds. If a change had been submitted, first check whether it took effect. If the message persists, see [A platform service is down](#services-down) |
 | Node maintenance is running. | Wait until the current platform task has finished. Its progress is shown on the page where it was started |
 | The operation failed because of an internal server error. … Request ID: … | Find the request in the log, as shown below |
 
@@ -413,6 +437,8 @@ If only some players cannot join, look up the message shown by the client; see [
    ```
 
    :::
+
+   With firewalld, add `--zone=<zone>` if the network interface does not belong to the default zone; see [The panel does not open](#firewalld-zone).
 
 2. **Check the address**: the domain must point to the public IP address of the host, and must not be proxied by Cloudflare (orange cloud). To join by IP address when a root domain is set and there are several servers, first [choose a default server](/en/guide/player-entry#single-server); without a root domain, the connection enters the server that was created first.
 3. **Check the game proxy**:
@@ -618,7 +644,7 @@ The following forms of the `/list` output are recognised: `There are 3 of a max 
 
 ### An idle server stops instead of hibernating {#hibernate-fallback}
 
-When a server hibernates, its memory is moved to the swap space of the host. If there is not enough swap space or the world cannot be saved, the platform stops the server normally instead. The world is not affected.
+When a server hibernates, its memory is moved to the swap space of the host. If there is not enough swap space, the kernel of the host does not support it, or the world cannot be saved, the platform stops the server normally instead. The world is not affected.
 
 1. Find the reason:
 
@@ -637,6 +663,7 @@ When a server hibernates, its memory is moved to the swap space of the host. If 
    | Reason | What to do |
    | --- | --- |
    | `insufficient_swap` | [Add swap space](/en/guide/requirements#manual-swap) of at least the total memory of all hibernated servers |
+   | `unsupported_kernel` | The kernel of the host cannot move the memory of a server to swap on request, and more swap space does not help. Upgrade to Linux 5.19 or later |
    | `HibernateSkipped` | The world cannot be saved. Make sure that RCON is enabled on the server; see [An idle server does not hibernate or stop](#idle-stop) |
    | `incomplete` | The swap space cannot hold all of the memory. Add swap space |
 
@@ -699,7 +726,7 @@ After a change to a newer Minecraft version, older versions can no longer open t
 
 ### The world is still there after a server was deleted {#world-volume-kept}
 
-When a server is deleted in the panel, the cleanup job archives its world and then removes it. If a server is deleted directly with `kubectl`, the world stays and keeps its name in use, and creating a server with the same name fails with `world_volume_exists`.
+When a server is deleted in the panel, the cleanup job archives its world and then removes all volumes that belong to the server. If a server is deleted directly with `kubectl`, the world stays and keeps its name in use, and creating a server with the same name fails with `world_volume_exists`. The steps below apply only to the second case.
 
 Once the server no longer exists, neither the panel nor **Back up worlds now** can back up its world. Handle it on the host:
 
@@ -742,7 +769,7 @@ When the disk is full, the system stops some components to protect the host. Typ
    ```
 
 2. Free space as described in [Freeing disk space](/en/operations/storage#free-space).
-3. Wait about 5 minutes for the components to recover, and check with `sudo felis status`.
+3. Wait about 5 minutes for the components to recover, and check with `sudo felis status`. Until then, file operations on this node and changes to the whitelist and ban list of stopped servers are answered with `node_disk_full`.
 4. If a component stays at `ImagePullBackOff`, see [If images are not restored automatically](/en/operations/storage#disk-full-images).
 
 ### k3s certificates are about to expire {#k3s-certificates}
@@ -772,6 +799,16 @@ If the clock is wrong, codes are not accepted, sign-in behaves unexpectedly, and
    The output should contain `System clock synchronized: yes`.
 2. If the clock is still not synchronised, allow outbound 123/udp in the firewall.
 
+In a multi-node deployment, a difference of 90 seconds or more between the clocks of the nodes raises an alert. Follow the steps above on the node whose clock is wrong.
+
+If the clock was ahead for a time, the last run of scheduled jobs such as the daily backup and the world cleanup may be dated in the future, and such a job does not run again before that date. Once the clock is right, the panel corrects the date within 5 minutes. If the panel is not running, correct it manually:
+
+```bash
+sudo k3s kubectl get cronjobs -A
+sudo k3s kubectl -n <namespace> patch cronjob <name> --subresource=status --type=merge \
+  -p '{"status":{"lastScheduleTime":null,"lastSuccessfulTime":null}}'
+```
+
 ## Backups and database {#backups-database}
 
 ### A world backup fails {#backup-failures}
@@ -783,13 +820,16 @@ Read the reason under **Recent operations** on the **Backups** tab of the server
 | `not enough free disk for the archive` | [Freeing disk space](/en/operations/storage#free-space). A running server needs more space, so you can also stop it before the backup; see [Space required](/en/operations/backup#backup-contents) |
 | `not enough free disk to restore` | The restore was not started and the world has not been changed. [Free disk space](/en/operations/storage#free-space) and try again |
 | Copying the world took longer than 5 minutes. No backup was made. | Stop the server, then back it up |
-| The server stopped or restarted while its world was being copied. No backup was made. | Create the backup again |
+| The server stopped or restarted before the copy of its world was confirmed. No backup was made. | Create the backup again |
+| It could not be confirmed that saving stayed off while the world was being copied. No backup was made. | Create the backup again |
 | `the last restore into … did not finish` | The last restore did not finish. The world may be part old and part new, so it cannot be backed up. Restore a backup again. To keep the current world instead, delete `.felis-restore-incomplete` under **Files** |
 | `backup_store_full` | The total size of the backups has reached the cap. Delete backups you do not need, or raise the [backup store cap](/en/guide/platform-settings#retention) |
 | `backup_cooldown` | The last manual backup was too recent. Wait and try again |
 | `live_backup_console` | The running game cannot be reached. Try again later, or stop the server and back it up |
 | `not_stopped` | The server is starting or stopping. Try again later |
 | `maintenance_in_progress` | [The world is in use](#world-busy) |
+| `more than 2000000 files and folders` | The world directory holds more than two million files and folders. Delete files that are not needed, then back up again |
+| The job failed after about 30 minutes and has no log | The job could not start. Run `sudo k3s kubectl -n minecraft describe pod <Pod name>` to see the reason. Common causes are a missing image, an unavailable volume or a node that is offline |
 | `restore_in_progress` | The backup is being restored. Delete it when the restore has finished |
 | The backup is marked **Corrupt** | It cannot be restored. Create a new backup |
 
@@ -836,6 +876,8 @@ The summary at the end of the log counts the results:
 | `awaiting_stop` | Servers that are waiting to be stopped. If this lasts for days, check whether such a server is started again and again |
 | `awaiting_node` | Servers whose world is on a lost node. The world is kept until the node returns or the Owner confirms the loss on the server page. This count does not make the job fail |
 
+If the `[archive]` section of `felis.toml` is invalid, or the retention policy set in the panel cannot be read, the job removes no world and keeps failing until the problem is solved. Correct the configuration, or save the retention settings again under **Platform settings → Notifications and retention**.
+
 If a world that is in use is treated as idle, check whether joins are reported correctly; see [Internal interface errors](#internal-api-errors).
 
 ### The database backup is overdue {#database-backup-overdue}
@@ -865,7 +907,7 @@ If a world that is in use is treated as idle, check whether joins are reported c
 
 ### The database is unavailable {#database-unavailable}
 
-Without the database, sign-in, the panel and server management do not work. Running servers are not affected.
+Without the database, sign-in, the panel and server management do not work. Running servers are not affected. The panel answers requests with 503 and `platform_unavailable`. After a short interruption, try again after a few seconds and check whether changes submitted just before took effect. Audit entries of that time are kept in memory (up to 5000) and written once the database answers.
 
 1. Check the state and the logs:
 
@@ -873,6 +915,7 @@ Without the database, sign-in, the panel and server management do not work. Runn
    sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=postgres
    sudo k3s kubectl -n felis describe deploy/felis-postgres | tail -n 30
    sudo k3s kubectl -n felis logs deploy/felis-postgres --tail=60
+   sudo k3s kubectl -n felis logs deploy/felis-postgres -c upgrade-restore --tail=20
    sudo k3s kubectl -n felis logs deploy/felis-api -c migrate
    ```
 
@@ -887,7 +930,11 @@ Without the database, sign-in, the panel and server management do not work. Runn
    | `database files are incompatible with server` | [PostgreSQL major versions](/en/operations/upgrade#postgresql-major) |
    | `database schema is newer than this felis build` | The current version is older than the version of the database. Run the [install command](/en/operations/upgrade#update) again |
    | A volume is `Pending` | The cluster has no default storage class. Check with `sudo k3s kubectl get storageclass` and [make one of the classes the default](https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/) |
+   | `… holds files and no PG_VERSION …` | The database directory is incomplete, and the platform has not changed its content. See [The platform database is damaged](#database-damaged) |
+   | `invalid page in block`, `could not locate a valid checkpoint record`, `PANIC` | The database files are damaged. See [The platform database is damaged](#database-damaged) |
    | `canceling statement due to statement timeout` | A query is too slow. Use the command below to see it |
+
+   If none of these applies, run the [install command](/en/operations/upgrade#update) again to repair the platform. This also works while the database is down, except after an interrupted `felis db recover`, which must be completed first.
 
 To see the running queries:
 
@@ -896,7 +943,7 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
   "SELECT pid, state, wait_event, left(query, 120) AS query FROM pg_stat_activity;"
 ```
 
-If the data is damaged, [restore a database backup](/en/operations/backup#restore-database).
+If the database runs but its data is wrong, [restore a database backup](/en/operations/backup#restore-database).
 
 #### Recreate the database keys {#recreate-db-secrets}
 
@@ -907,12 +954,52 @@ If the data is damaged, [restore a database backup](/en/operations/backup#restor
   sudo k3s kubectl -n felis get secret felis-config -o jsonpath='{.data.felis\.toml}' | base64 -d | grep 'postgres://'
   ```
 
-  Put the password from the address into this command and run it:
+  Save the password from the address in a file that contains only the password, without a line break at the end. Then run this command and delete the file:
 
   ```bash
-  sudo k3s kubectl -n felis create secret generic felis-db-password --from-literal=password='<password>' \
+  sudo k3s kubectl -n felis create secret generic felis-db-password --from-file=password=<file> \
     --dry-run=client -o yaml | sudo k3s kubectl apply -f -
   ```
+
+### The platform database is damaged {#database-damaged}
+
+A power failure or a disk fault can damage the files of the database so that it no longer starts. The restore function of the panel is then unavailable. `felis db recover` creates a new database from a local database backup and keeps the damaged files.
+
+::: warning Use this only if the database is really damaged
+If the database does not start because the disk is full, an image is missing or a key is missing, follow [The database is unavailable](#database-unavailable) first; no data is lost in these cases. A recovery loses the accounts, ownership changes and settings recorded after the backup. World files are not affected.
+:::
+
+Run the following on the controller:
+
+1. List the available backups and the steps. This changes nothing:
+
+   ```bash
+   sudo felis db recover
+   ```
+
+2. Start the recovery with the name of a listed backup:
+
+   ```bash
+   sudo felis db recover -yes felis-db-<time>-<suffix>.tar
+   ```
+
+   The command verifies the backup, stops the panel, the operator and the database, restores the backup and starts the platform again. Running servers are not affected.
+
+3. If the command is interrupted, run it again with the same backup or another one. Until it succeeds, do not start the components of the platform manually and do not run the install command.
+4. Sign in again and check the servers:
+
+   - All users have to sign in again.
+   - Servers created after the backup still exist. They have **Protected server** turned on and no owner; [assign them](/en/guide/administration#assign-server) again.
+   - World backups created after the database backup do not appear in the list.
+
+5. The damaged files are kept in the directory `pgdata-damaged-<time>` on the database volume and take as much space as the previous database. After confirming that the platform works, delete them:
+
+   ```bash
+   sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- \
+     sh -c 'rm -r /var/lib/postgresql/data/pgdata-damaged-*'
+   ```
+
+An older `felis` command on the controller does not have this function; run the [install command](/en/operations/upgrade#update) again once to update it. If the host has no usable backup, [rebuild from the off-site copy](/en/operations/offsite#rebuild).
 
 ### The off-site copy has stopped {#offsite-stopped}
 
@@ -945,7 +1032,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=offsite --tail=100
    | Message or error code | What to do |
    | --- | --- |
    | `smtp_unreachable`, `smtp_tls`, `smtp_auth`, `smtp_auth_unencrypted`, `smtp_sender_refused`, `smtp_recipient_refused`, `smtp_failed` | See the error codes under [Mail relay](/en/operations/monitoring#mail-relay) |
-   | `mail_rate_limited` | The hourly limit has been reached (120 by default), or the sign-in codes requested from one network have used up their share. Try again later, or raise the **Hourly mail cap** |
+   | `mail_rate_limited` | The hourly limit has been reached (120 by default), or one kind of mail has used up its share. The limit counts all mail, including account and server notices. Sign-in codes and server notices can each use only a part of it, and a small part is reserved for account notices. Try again later, or raise the **Hourly mail cap** |
    | `mail_undeliverable` | The mail server refused the message. Look for the reason in the log |
    | `mail_settings_changed` | Someone else has changed the settings. Reload the page and enter them again |
 
@@ -969,6 +1056,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep -i smtp
 | `file_exists` | A file with this name exists. Use another name, or select **Replace** |
 | `volume_full` | The server has reached its disk quota. Delete files or increase the storage; see [Disk full](/en/guide/server-resources#disk-full) |
 | `upload_staging_full` | Less than 10% of the disk of the host is free; see [Freeing disk space](/en/operations/storage#free-space) |
+| `node_disk_full` | The disk of the server's node is full, or was full a few minutes ago. [Free space on that disk](/en/operations/storage#free-space), and try again about 5 minutes later |
 | `too_large` | Files larger than 5 MiB cannot be edited in the panel. Download the file, change it and upload it again |
 | `path_protected` | `server.properties`, `config` and `config/paper-global.yml` are managed by the platform and cannot be moved or renamed |
 | `bad_path` | The path is invalid, or the file cannot be read, for example `config/paper-global.yml` |
@@ -1002,13 +1090,15 @@ The **Schedules** tab shows the latest result and its details:
 | --- | --- | --- |
 | Skipped | "The server was not running.", "The server was already stopped.", "The server was already running.", "The server has no world save." | The server was not in the required state at that time. No action is needed |
 | Skipped | "The server owner has changed and the task was disabled automatically. …", "The account that last saved this task can no longer manage the server, and the task was disabled automatically. …" | The current owner or an account with access checks the schedule and saves it again |
-| Missed | "The platform service was not running at the scheduled time." | The next run takes place as planned. Schedules that run only once must be set again |
+| Missed | "The platform service was not running at the scheduled time.", "The task could not be started within 10 minutes of its scheduled time." | The next run takes place as planned. Schedules that run only once must be set again |
 | Failed | "The platform service stopped in the middle of this run." | The panel restarted during the run. Check the state of the server |
 | Failed | "The server did not stop within 15 minutes." | [A server does not stop](#server-wont-stop) |
 | Failed | "Another operation kept the world busy for 15 minutes.", "The server or its node was busy or not ready for 2 hours. The step was not run." | [The world is in use](#world-busy). If the node is offline, see [Failover](/en/guide/distributed#failover) |
-| Failed | "The backup failed: …", "The backup did not finish within 45 minutes.", "The backup store is full. Ask an administrator to free space." | [A world backup fails](#backup-failures) |
+| Failed | "The backup failed: …", "The backup did not finish within the waiting limit.", "The backup store is full. Ask an administrator to free space." | [A world backup fails](#backup-failures) |
+| Failed | "The server owner's share of the backup store is used up. …" | Delete older backups of this owner, or raise the [backup store cap](/en/guide/platform-settings#retention) |
 | Failed | "The server could not be started: …", "The server was not ready within the waiting limit.", "The server failed to start." | [A server failed to start](#server-failed) |
 | Failed | "The server console could not be reached." or `the command failed: …` | RCON is not enabled on the server, or the command is wrong |
+| Failed | "The server did not answer the command in time, and the command may have executed. …" | Check the result in the console log before running the command again |
 
 If a schedule runs at an unexpected time, check its time zone; see [Scheduled tasks](/en/guide/schedules).
 
@@ -1029,7 +1119,9 @@ Open the failed build under **Build pipeline** and select **Scan & logs** to see
 | `must target the internal registry` | The image name must point to the internal registry |
 | `push` returns `403` | The target is under the reserved `felis/` or `mirror/`. Use another name |
 | `push` returns `401` | Run the install command again to create the push credentials |
-| `Evicted` | The build used more disk space than `build_disk_limit` (12Gi by default). Raise the value, and make sure that the host has enough space |
+| `the node stopped the build pod: …` | If the message names `build_disk_limit`, the build used more disk space than this value (12Gi by default); raise it, and make sure that the host has enough space. Otherwise, [free disk space on the host](/en/operations/storage#free-space) |
+| `… ran out of memory (build_mem_limit = …)` | The build used more memory than `build_mem_limit`. Raise the value in `[registry]` |
+| `the build ran past its … deadline; …`, `no node could take the pod: …` | The text after the semicolon or colon gives the reason. `ImagePullBackOff` means that the build tools are missing; run `sudo felis mirror-build-tools` |
 | `NetworkPolicy is not enforced` | The cluster does not enforce network policies. Check whether k3s was started with `--disable-network-policy` |
 
 To read the complete log of each step:
@@ -1045,7 +1137,8 @@ For how to change `[registry]` settings, see [Editing by hand](/en/reference/con
 
 | Symptom | What to do |
 | --- | --- |
-| The build stays at **Queued** | The limit of builds at the same time has been reached (2 by default). Wait until other builds have finished |
+| The build stays at **Queued** | The limit of builds at the same time has been reached (2 by default). Wait until other builds have finished. After the panel has restarted, builds also wait for the result of the user namespace check, which is repeated every minute; `sudo felis logs api` shows why it has not passed |
+| `build_not_started` | The submission is approved, but its build was not started. Import the submission in the build form of the **Build Pipeline** and start the build there |
 | `mirror/buildkit` or `mirror/trivy` shows `ImagePullBackOff` | The build tools have not been copied to the image registry yet. Make sure that the host can reach the internet, and run `sudo felis mirror-build-tools` |
 | `failed to download vulnerability DB`, or an alert that the vulnerability database is out of date | Run `sudo felis mirror-build-tools` |
 | `rootlesskit` errors, for example `operation not permitted` | The host does not let regular users create user namespaces; see below |
@@ -1115,7 +1208,7 @@ The two vulnerability databases must be pushed again regularly.
 
    | Symptom | What to do |
    | --- | --- |
-   | The name cannot be resolved when pulling `registry.felis.svc:5000/…`, or the address in `registries.yaml` differs from the address above | Run the install command again to update the file. If the file contains other entries of your own, add `registry.felis.svc:5000` and `http://<address>:5000` manually, then restart k3s |
+   | The name cannot be resolved when pulling `registry.felis.svc:5000/…`, or the address in `registries.yaml` differs from the address above | Run the install command again to update the file. If the file contains other entries of your own, add `registry.felis.svc:5000` and `http://<address>:5000` manually, then restart k3s. For a worker node, run the [install command for worker nodes](/en/guide/distributed#add-worker-steps) again on that node; no new token is needed. After a manual change, restart `k3s-agent` there |
    | A push returns `401` | Run the install command again, then run `sudo k3s kubectl -n felis rollout restart deploy/registry deploy/felis-api` |
    | A push of a large image is interrupted | The registry is short of memory (limit 2Gi). Make the individual layers smaller |
    | All images are gone | Run `sudo felis mirror-build-tools` to restore the Java runtimes and build tools, then build the images of users again from their submissions |

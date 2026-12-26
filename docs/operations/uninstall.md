@@ -46,6 +46,8 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 
 `--purge` 中断后，重新执行同一条命令，脚本会删除剩余的内容。
 
+v0.1.0 与 2026-12-12 之前的开发快照不支持保留数据的卸载，脚本会停止并保持原状。先重新运行[安装命令](/operations/upgrade#update)升级 Felis，再卸载。
+
 ### 选项 {#uninstall-options}
 
 | 选项 | 说明 |
@@ -63,6 +65,13 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 
 附加 `--purge` 时，先删除整个集群中 Felis 的命名空间与存储卷；使用主控高可用时，脚本随后列出其余主控，须在这些主控上逐台执行，见[卸载高可用集群](#uninstall-ha)。
 
+集群中只有一台主控并有工作节点时，在主控上卸载 k3s 后，工作节点失去主控，须在每台工作节点上再执行一次脚本。所需的命令在卸载结束时列出：
+
+- 附加 `--purge`：工作节点上的存储卷先通过集群删除，工作节点上使用 `--purge --remove-k3s`。
+- 不附加 `--purge`：工作节点上的服务器同时停止，世界留在工作节点上，工作节点上使用 `--remove-k3s`。
+
+脚本只处理所在主机的 k3s，环境变量 `KUBECONFIG` 不起作用。
+
 ### 保留与删除的内容 {#kept-data}
 
 | 内容 | 默认 | `--remove-k3s` | `--purge` |
@@ -73,7 +82,9 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 | `/var/lib/felis` | 保留 | 保留 | 删除 |
 | Helm | 保留 | 保留 | 保留 |
 
-各方式都会移除 `felis` 命令、安装器写入的 k3s 配置、安装器在 firewalld 中开放的 30443 与 25565 端口，以及安装器创建的[交换文件](/guide/requirements#swap)。交换文件中的内容超出主机的可用内存时，脚本保留该文件，并输出重启后用于移除它的命令。自行添加的交换空间，以及首次安装前已在 firewalld 中开放的端口保持不变。
+各方式都会移除 `felis` 命令、安装器写入的 k3s 配置、安装器在 firewalld 各区域中为面板与游戏开放的端口（默认为 30443 与 25565），以及安装器创建的[交换文件](/guide/requirements#swap)。交换文件中的内容超出主机的可用内存时，脚本保留该文件，并输出重启后用于移除它的命令。自行添加的交换空间，以及首次安装前已在 firewalld 中开放的端口保持不变。
+
+`--purge` 同时删除先前使用 `--remove-k3s` 时保存在 `/var/lib/felis/retained/` 中的存储卷。仍需要其中的世界时，先将其复制到其他位置。
 
 使用 `--purge` 时，k3s 中存在其他命名空间、Helm 发布，`default` 命名空间中存在用户创建的对象，或集群中有未通过[主控高可用](/guide/distributed#controller-ha)加入的 k3s 服务器，脚本会列出这些内容并保留 k3s。
 
@@ -87,6 +98,13 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/uninstall
 | k3s 无法响应 | 按显示的 k3s 错误修复，或附加 `--remove-k3s` |
 | 提示缺少 Helm | 安装 Helm 3.14 或更高版本后重新执行 |
 | 提示命名空间 `felis` 中存在并非由 Felis 创建的内容 | `--purge` 会删除整个命名空间。先将列出的内容移至其他命名空间，或不附加 `--purge` 卸载 |
+| `this version of Felis cannot be uninstalled with its data kept` | 当前版本不支持保留数据的卸载。重新运行安装命令升级 Felis（没有更新的发布版本时附加 `--dev`）后再卸载，或[保存数据](#before-uninstall)后附加 `--purge` |
+| `game servers in … still run` | 游戏服务器尚未停止，k3s 保留至世界保存完成。检查列出的 Pod，再执行同一条命令。提示中还包含不保存世界而直接结束服务器的命令 |
+| `some volumes are not deleted yet` | 存储卷所在的节点离线。节点恢复后自动删除，使用 `sudo k3s kubectl get pv` 确认 |
+| `k3s still holds what is named above` | 部分命名空间、存储卷或资源定义未能删除。使用提示中的选项重新执行 |
+| `… takes no new Pods now` | 脚本在主机停止接受新的 Pod 之后中止。解决上方显示的错误后执行同一条命令；需要将该主机留在集群中时，执行 `sudo k3s kubectl uncordon <节点名>` |
+| `removing k3s here would leave … controllers running` | 在线的主控须超过半数，否则集群停止运行；正在卸载 k3s 的主控计为离线。先恢复提示中的主控（已停止调度的主控执行 `sudo k3s kubectl uncordon <节点名>`），以 `sudo k3s kubectl delete node <节点名>` 删除不再使用的主控，或先增加一台主控 |
+| `the node … is another host of this cluster` | 集群中另一台主机使用相同的名称，本机从未成功加入。使用 `sudo hostnamectl set-hostname <新名称>` 更改本机名称，以原来的选项重新运行安装命令，然后再卸载 |
 | 提示没有其他在线的主控，`--remove-k3s` 被拒绝 | 存储卷位于 Longhorn，卸载 k3s 后数据无法读取。不附加 `--remove-k3s` 执行，或[保存数据](#before-uninstall)后附加 `--purge` |
 | 提示 `/var/lib/felis` 的可用空间不足 | `--remove-k3s` 须将存储卷复制到另一个文件系统。清理该文件系统，或[保存数据](#before-uninstall)后附加 `--purge` |
 | 提示安装器或卸载脚本正在运行 | 等待其结束后重新执行 |
@@ -164,7 +182,7 @@ sudo ufw delete allow from 10.43.0.0/16
 
 | 目的 | 操作 |
 | --- | --- |
-| 移除一台主控，平台继续运行 | 将该主控上的用户服务器[迁移](/guide/distributed#migrate-server)到其他节点，在该主控上附加 `--remove-k3s` 执行，再[移除主控](/guide/distributed#controller-ha-remove) |
+| 移除一台主控，平台继续运行 | 将该主控上的用户服务器[迁移](/guide/distributed#migrate-server)到其他节点，在该主控上附加 `--remove-k3s` 执行，再[移除主控](/guide/distributed#controller-ha-remove)。其余在线的主控须超过半数。脚本先将平台移至其他主控，再停止 k3s，期间面板可能有数分钟无法使用 |
 | 停用整个平台，保留数据 | 在任意一台主控上执行，不附加选项 |
 | 删除整个平台与全部数据 | 在每台主控上依次附加 `--purge` 执行，最后一台须使用 `--purge --remove-k3s` |
 
@@ -174,5 +192,5 @@ sudo ufw delete allow from 10.43.0.0/16
 
 使用与原来相同的通道，重新运行[安装命令](/guide/deployment#install)。结果取决于卸载方式：
 
-- **默认卸载后**：账户、服务器、世界与设置全部恢复，无需重新初始化。原安装使用 [`FELIS_NAMESPACE`](/guide/deployment#installer-variables) 指定了命名空间时，须指定相同的值。通过 Helm 修改过的参数须[重新设置](/reference/configuration#helm-values)。
+- **默认卸载后**：账户、服务器、世界与设置全部恢复，无需重新初始化。原安装使用 [`FELIS_NAMESPACE`](/guide/deployment#installer-variables) 指定了命名空间时，须指定相同的值。通过 Helm 修改过的参数须[重新设置](/reference/configuration#helm-values)。卸载中途停止后重新运行安装命令，结果相同。平台包含工作节点时，镜像仓库的地址可能改变，安装器会列出须处理的工作节点与命令，在每台工作节点上执行该命令，工作节点无需重新加入；使用主控高可用时，还须在每台主控上重新运行安装命令。
 - **使用 `--purge` 或 `--remove-k3s` 后**：得到一套全新的平台，须重新[完成初始化](/guide/deployment#setup-wizard)。已配置异地副本时，可以[从异地副本重建](/operations/offsite#rebuild)；下载到电脑的世界须重新[导入](/guide/import-world)。

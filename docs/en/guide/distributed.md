@@ -93,15 +93,15 @@ Step 6 runs the install command again on the controller. If there is a new versi
    sudo felis node token --ttl 30m --out /root/worker.token
    ```
 
-   Copy `/root/worker.token` to the worker node with SCP.
+   Copy `/root/worker.token` to the worker node with SCP. When several nodes are added at the same time, create one token for each node. The valid tokens are revoked automatically once as many new nodes are ready.
 
-3. **Install the worker node.** Run this on the worker node:
+3. **Install the worker node.** On the worker node, run the install command printed in step 2, which matches the version of the controller. If the controller runs a development snapshot, it is:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker
+   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker --dev
    ```
 
-   If the controller runs a release, use the install command printed in step 2 instead, so that the versions match. If the host has no swap space, the command also creates a [swap file](/en/guide/requirements#swap).
+   If the host has no swap space, the command also creates a [swap file](/en/guide/requirements#swap).
 
 4. **Join the cluster.** Run this on the worker node:
 
@@ -109,7 +109,7 @@ Step 6 runs the install command again on the controller. If there is a new versi
    sudo felis node join --server https://<controller address>:6443 --token-file /root/worker.token
    ```
 
-   Add `--name` to set the name of the node. The command waits up to 2 minutes for the node to join. If it fails, it prints the reason; solve the problem and run the same command again. Afterwards, delete `/root/worker.token` on the controller and on the worker node. While the file exists, a new token cannot be written to the same path.
+   Add `--name` to set the name of the node; without it, the host name is used. A node that has joined keeps its name, also when the host is renamed. The command waits up to 2 minutes for the node to join. If it fails, it prints the reason; solve the problem and run the same command again. Afterwards, delete `/root/worker.token` on the controller and on the worker node. While the file exists, a new token cannot be written to the same path.
 
 5. **Check that the node has joined.** Run `sudo felis node list` on the controller. The new node should be in the list.
 
@@ -187,14 +187,14 @@ To move a server and its world to another node:
 
 A server that has never been started has no world yet. Start it once and stop it before the migration.
 
-The address and owner of the server stay the same. The world on the original node is kept until an admin removes it manually.
+The address and owner of the server stay the same. The world on the original node is kept for 7 days. It is removed automatically once the server has run on the new node and has a newer intact backup.
 
-If the original or the target node goes offline during the migration, the migration waits up to 5 minutes for it to return and then continues. After 5 minutes the migration fails.
+If the original or the target node goes offline during the migration, the migration waits up to 5 minutes for it to return and then continues. After 5 minutes the migration fails. Once the world has been archived, the migration no longer needs the original node.
 
 If a migration fails, the server stays stopped and cannot be started until a retry succeeds or the migration is abandoned. The original world is unchanged:
 
 - After solving the cause, usually a full disk or a lost target node, select **Retry**. If the archive of the world was damaged, the retry archives the original world again, which requires the original node to be online.
-- If the target node cannot be recovered, select **Abandon migration**. The server stays on its original node and can be used again.
+- If the target node cannot be recovered, select **Abandon migration**; the target node does not have to be online. The server stays on its original node and can be used again.
 
 ## Failover {#failover}
 
@@ -203,13 +203,13 @@ When a worker node is lost, its servers can be restored on another node from the
 ### Manual failover {#manual-failover}
 
 1. Open **Platform settings → Distributed**, find the lost node under **Execution nodes**, and select **Fail over**.
-2. Check the listed servers and the times of their backups. Servers without an intact backup stay on the original node.
+2. Check the listed servers and the times of their backups. Servers without an intact backup, and servers that have only backups older than their last restore, stay on the original node.
 3. Choose the target node under **Restore on**.
 4. Enter the name of the node and select **Start failover**.
 
 The platform first isolates the lost node, then restores the servers one by one. Servers that were running before are started again. If the node comes back before it has been isolated, the failover is cancelled, and the servers stay on it and return to the state they were in before. If the node has already been deleted from the cluster, the list shows **Removed from cluster**; the steps are the same.
 
-A server whose failover fails stays stopped, and the dialog shows the reason. Solve the cause, then repeat the steps for the node. If the backup was damaged, the next attempt uses the latest intact one of the remaining backups.
+A server whose failover fails stays stopped, and the dialog shows the reason. Solve the cause, then repeat the steps for the node. If the backup was damaged, the next attempt uses the latest intact one of the remaining backups. If a failed failover is abandoned, the server stays on the lost node. Automatic failover then leaves it alone, and a manual failover remains possible.
 
 Servers without an intact backup cannot be failed over. Once it is certain that the world cannot be recovered, such a server can be deleted; see [Giving up or deleting a server](/en/guide/delete-server#give-up-or-delete).
 
@@ -228,7 +228,7 @@ When it is on, the platform fails over automatically if both conditions are met:
 - The node has been lost for longer than the time set, and no other node was lost within one hour before or after it.
 - The controller is online.
 
-Servers are restored on the online node with the fewest user servers. If several nodes are lost within one hour of each other, the cause is usually the network of the controller, and the platform waits for the Owner. Nodes that were lost earlier and nodes that have been deleted from the cluster do not affect this condition. Servers on a deleted node are failed over automatically as well. Servers whose automatic failover fails stay stopped and are not tried again automatically.
+Servers are restored on the online node with the fewest user servers. If several nodes are lost within one hour of each other, the cause is usually the network of the controller, and the platform waits for the Owner. Nodes that were lost earlier and nodes that have been deleted from the cluster do not affect this condition. Servers on a deleted node are failed over automatically as well. If the failover of a server cannot begin, for example because the target node is unavailable for a moment, it is tried again every 5 minutes. A server whose failover began and failed stays stopped and is not tried again automatically.
 
 If the time is set too short, a brief network interruption also triggers a failover.
 
@@ -247,7 +247,7 @@ A node that comes back stays isolated and does not run servers. How to use it ag
 - **Worker node**: under **Node operations**, enter the node name and select **Execute operation**. If **Operation** is shown, set it to **Approve existing worker**.
 - **Controller**: under **Execution nodes**, select **Return to service** for the controller.
 
-Servers that were failed over stay on their new node, and their original worlds are not removed automatically.
+Servers that were failed over stay on their new node, and their original worlds are kept until an admin removes them or the server is deleted.
 
 ## Controller high availability {#controller-ha}
 
@@ -257,7 +257,8 @@ Three or more controllers run the platform together. If any one of them is lost,
 - The data of the database, backups, image registry, login space and lobby is stored on three controllers, one copy each.
 - After a controller loses power or its network, its components are started again on another controller. This usually takes about three minutes and at most about four. If the machine still answers while k3s on it has stopped, it takes about 15 minutes.
 - If a controller is cut off from the other controllers but keeps running, changes made through it during that time are lost.
-- Every controller opens the game port 25565. Which controllers the domain points to is up to the administrator, for example with several A records or an external load balancer.
+- Every controller opens the game port 25565. Which controllers the domain points to is up to the administrator, for example with several A records or an external load balancer. `/invite` does not reach players who joined through another controller.
+- When the panel is opened directly at an IP address, only the controller that currently runs the panel API answers on port 30443, and another one takes over after a failure. For a fixed address, place a load balancer with a health check on port 30443 in front of all controllers, or use [Cloudflare Tunnel](/en/operations/access).
 - The worlds of user servers are still stored only on the machine they run on, and are recovered through [failover](#failover).
 
 ::: warning Only for new installations
@@ -266,7 +267,8 @@ A platform installed without `--ha` cannot be converted directly, and no control
 
 ### Requirements {#controller-ha-requirements}
 
-- At least three controllers with the same CPU architecture, static addresses and low network latency between them.
+- A version that includes controller high availability. v0.1.0 does not, so add `--dev` to install a development snapshot. With an unsuitable version, the installer stops before it changes the system.
+- At least three controllers with the same CPU architecture, static addresses, different host names and low network latency between them.
 - The following ports are open only to the other controllers: 6443/tcp, 2379–2380/tcp, 10250/tcp and 8472/udp.
 - A disk of at least 126 GiB on each controller, with at least 88 GiB and more than 25% of the disk free. Each controller stores a full copy of the platform data, about 88 GiB in total by default. If the disk does not meet this, the installer stops before it changes the system.
 
@@ -340,7 +342,17 @@ Step 4 runs the complete install command on the new controller. If there is a ne
 
    Delete `/root/server.token` afterwards.
 
-5. Repeat steps 2 to 4 until there are at least three controllers.
+5. **Allow the new controller on existing worker nodes.** Skip this step if there are none. If a worker node uses firewalld, run its install command again with `--peer <new controller address>`. If it uses ufw, run this on the worker node:
+
+   ::: code-group
+
+   ```bash [Ubuntu and Debian only (ufw)]
+   sudo ufw allow from <new controller address> to any port 8472 proto udp
+   ```
+
+   :::
+
+6. Repeat steps 2 to 5 until there are at least three controllers.
 
 To upgrade, run the [install command](/en/operations/upgrade#update) on each controller in turn, without `--ha`. The command upgrades k3s only on the host it runs on. Wait until it has finished before continuing with the next controller.
 
@@ -353,7 +365,7 @@ The steps are the same as in [Adding worker nodes](#add-workers), with these dif
 
   ```bash
   curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- \
-    --worker --peer <controller 1 address> --peer <controller 2 address> --peer <controller 3 address>
+    --worker --dev --peer <controller 1 address> --peer <controller 2 address> --peer <controller 3 address>
   ```
 
 - If the worker node uses ufw, `--peer` has no effect. On the worker node, allow the internal networks, and 8472/udp once for each controller:
@@ -371,6 +383,8 @@ The steps are the same as in [Adding worker nodes](#add-workers), with these dif
   :::
 
 ### Removing a controller {#controller-ha-remove}
+
+Remove one controller at a time, and delete its node before removing the next one. More than half of the controllers must stay online after the removal; otherwise the uninstall script refuses to run. If a controller is permanently offline, delete its node first as described in step 2.
 
 1. [Migrate](#migrate-server) the user servers on the controller to another node. Then stop k3s on the controller, or [uninstall k3s](/en/operations/uninstall#uninstall-ha).
 2. On any other controller, delete the node:

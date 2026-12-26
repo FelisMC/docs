@@ -24,8 +24,8 @@ The Owner and admins must sign in to the admin console (`https://op.console.<roo
 ## <span id="users"></span>Creating a user {#create-user}
 
 1. Open **Platform → Users** and select **Create User**.
-2. Enter a username and choose the **Role**. The e-mail address is optional. Usernames are unique regardless of upper and lower case, and case is also ignored at sign-in.
-3. Open **Details** of the user. Under **Linked Minecraft Accounts**, select **Link Account**, choose the **Auth Source** and enter the Minecraft UUID. Skip this step if the user will not sign in with a binding code from the game.
+2. Enter a username and choose the **Role**. The e-mail address is optional. A username has 1–32 characters: letters, digits, hyphens, underscores and periods. Usernames are unique regardless of upper and lower case, and case is also ignored at sign-in.
+3. Open **Details** of the user. Under **Linked Minecraft Accounts**, select **Link Account**, choose the **Auth Source** and enter the **Profile name or UUID**. Skip this step if the user will not sign in with a binding code from the game.
 4. Under **Sign-in link**, select **Create link** and send the link to the user. It is valid for 24 hours and can be used once.
 5. Opening the link signs the user in. An account without a sign-in method lands on the **Account** page, where the user adds a passkey or TOTP, or verifies an e-mail address, for later sign-ins. The session ends after 12 hours without activity; if no sign-in method has been added by then, a new link is required.
 
@@ -53,7 +53,7 @@ Select **Details** in the user list, then choose the action for the case:
 | Change the username, e-mail address or role | **Edit Profile → Save Changes**. An e-mail address entered by the Owner must be verified by the user before it can be used. Changing the role signs the user out, revokes all API keys and unused sign-in links, and turns off schedules saved by the user that the new role may not manage. Changing it to **User** also removes Minecraft links that were not confirmed in the game. |
 | Switch to another Minecraft account | Remove the old link under **Linked Minecraft Accounts**, then select **Link Account**. |
 | Block the account for a while | **Danger Zone → Disable User**. Signs the user out immediately and blocks sign-in until **Enable** is selected. All API keys are revoked permanently and must be created again afterwards. Schedules last saved by the user are turned off until an account with permission saves them again. |
-| Delete the account permanently | **Danger Zone → Delete User**. The account is disabled permanently, and its servers are released after their worlds have been archived. A user who owns [protected servers](/en/guide/servers#permissions) cannot be deleted; transfer these servers or turn their protection off first. |
+| Delete the account permanently | **Danger Zone → Delete User**. The account is disabled permanently at once. Its servers are then stopped and released after their worlds have been archived. A user who owns [protected servers](/en/guide/servers#permissions) cannot be deleted; transfer these servers or turn their protection off first. |
 
 ::: warning Deleting a user cannot be undone
 The username cannot be used again. To keep the servers of the user, [assign them to another user](#assign-server) first (Community hosting only).
@@ -66,7 +66,7 @@ If the Owner cannot sign in, access must be restored on the host; see [Recoverin
 In Community hosting, the Owner can give any server to a user:
 
 1. Open the user details, select **Assign server** and choose the server. Alternatively, select **Change owner** under **Settings → General** of the server and choose the user.
-2. Check the previous and the new owner. If the new owner would exceed their quota, select **Assign anyway, exceeding the quota**.
+2. Check the previous and the new owner. If the new owner would exceed their quota, select **Assign anyway, exceeding the quota**. If that quota includes a CPU total, a server without a CPU limit also counts as exceeding it; it is recommended to set a limit in the server settings first.
 3. Select **Assign**.
 
 The settings of the server stay the same. All previous collaborators are removed, and schedules are paused until the new owner saves them again.
@@ -112,7 +112,7 @@ If all fields are empty, no quota applies to the user. Changing back to **Defaul
 
 ### When quotas are checked {#quota-scope}
 
-Quotas are checked when a user creates or claims a server, increases its CPU, memory or storage, or receives servers through an account migration. Lowering a quota does not stop or delete existing servers. It only limits later operations.
+Quotas are checked when a user creates or claims a server, increases its CPU, memory or storage, or receives servers through an account migration. An account whose quota includes a CPU total can claim and receive only servers with a CPU limit. Lowering a quota does not stop or delete existing servers. It only limits later operations.
 
 The number of servers running at the same time on the whole platform is limited by the [startup and wake policy](/en/guide/platform-settings#wake-policy). The disk usage of a single server is limited by its [disk quota](/en/guide/server-resources#disk-quota).
 
@@ -144,6 +144,8 @@ If an admin temporarily has no other way to sign in, another admin or the Owner 
 2. The approver runs the command, `/felis web op approve <request ID>`, in the game and checks the account, the source address and the time.
 3. The approver runs the command `/felis web op approve <request ID> <account name> <confirmation code>` shown in the result of the previous step. The confirmation code is valid for 5 minutes.
 4. The person signing in enters the code from the e-mail to complete the sign-in.
+
+A wrong e-mail code does not end an approved request; the code can be entered again while the request is valid. If the request has already been approved, the command says so, and no second approval is needed.
 
 The Minecraft account of the approver must be confirmed in the game. If the **Account** page shows **Not confirmed in game**, run `/link` in the game with that character and enter the binding code on the **Account** page.
 

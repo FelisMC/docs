@@ -35,7 +35,7 @@ Inside a Felis network, the game proxy's `/link` serves every backend and takes 
 :::
 
 ::: danger The token a mod holds is a real credential
-A mod's token can mint a binding code for any UUID. Anyone who can read that server's files (its operator, any plugin or mod on it, the holder of a copied backup) can bind a not-yet-linked player's account to their own panel account. Install a mod only on a server whose operator you trust with that, and give it the `limbo` token: it opens only the link-code, link-status and blacklist endpoints. The `velocity` token can also approve staff logins and wake or claim servers for any player; keep it in the game proxy. If a token may have leaked, remove the mod and its `felis-link.properties` from that server at once, and replace the login space token under [credential rotation](/en/reference/configuration#rotate-credentials).
+A mod uses the `mod` token, which can only mint binding codes, but for any UUID. Anyone who can read that server's files (its operator, any plugin or mod on it, the holder of a copied backup) can bind a not-yet-linked player's account to their own panel account, or create a panel account for that player's profile. A code minted with this token cannot sign in to an existing account. Install a mod only on a server whose operator you trust with that. The `velocity` token can also approve staff logins and wake or claim servers for any player; keep it in the game proxy. If a token may have leaked, remove the mod and its `felis-link.properties` from that server at once, and replace the link mod token under [credential rotation](/en/reference/configuration#rotate-credentials).
 :::
 
 ## Minecraft versions {#minecraft-versions}
@@ -88,7 +88,7 @@ The game proxy sits on the player-facing edge, outside the cluster. Besides `/li
 Two preconditions gate routing. If either is missing, routing turns off safely and `/link` keeps working:
 
 - **Online mode**: `online-mode=true` in `velocity.toml`. The autostart policy and whitelist checks trust verified UUIDs; in offline mode the plugin refuses to route on spoofable identities and logs an error.
-- **Root domain**: the deployment's root domain, such as `mc.example.net`. This is the only place the root domain enters the proxy, and it is never compiled in; without it, hostname routing has nothing to match and stays off.
+- **Root domain**: the deployment's root domain, such as `mc.example.net`. This is the only place the root domain enters the proxy, and it is never compiled in; without it, hostname routing has nothing to match and stays off. On a platform without a domain, `mode=routing` turns routing on, and players enter the login space, the lobby or the default server by the player entry policy; the platform's own proxy image is set up this way.
 
 With routing active:
 
@@ -112,7 +112,8 @@ Velocity-only configuration keys are read from the same `felis-link.properties` 
 
 | Key | Environment variable | Meaning |
 | --- | --- | --- |
-| `root-domain` | `FELIS_ROOT_DOMAIN` | The root domain routing uses, such as `mc.example.net`. Routing is off when unset |
+| `root-domain` | `FELIS_ROOT_DOMAIN` | The root domain routing uses, such as `mc.example.net`. Routing is off when unset, except with `mode` set to `routing` |
+| `mode` | `FELIS_PROXY_MODE` | How the proxy works. When unset, `root-domain` decides whether it routes; `routing` also routes without a `root-domain`; `nano` handles sign-in only and is meant for Felis-nano. A proxy with neither `mode` nor `root-domain` keeps its own servers and routing, and offers only `/link` and `/felis web op approve` |
 | `login-server` | `FELIS_LOGIN_SERVER` | The authentication gate every new connection passes, default `login` |
 | `lobby-server` | `FELIS_LOBBY_SERVER` | The post-authentication waiting server used while a backend wakes, default `lobby`; it must differ from `login-server` |
 | `panel-hostname` | `FELIS_PANEL_HOSTNAME` | The player console hostname, default `console.<root-domain>` |
@@ -121,7 +122,7 @@ Velocity-only configuration keys are read from the same `felis-link.properties` 
 
 **Load limits**: felis-api calls run on 8 threads with 64 waiting slots. Beyond that a call is refused at once: the player sees a "busy" message, a lobby frame gets a `busy` error, and a dropped join event is logged as a warning. The registry refresh (15 seconds) and the queue poll (2 seconds) skip a run while the previous one is still going. Acting commands (`/link`, `/felis claim`, migration, staff approval) share a per-player budget of 5, then one more every 5 seconds. `felis:control` frames from the lobby are also limited per player, and menu status answers are cached.
 
-**Health log**: every 10-minute window with any activity produces one info line with only that window's counts:
+**Health log**: every 10 minutes, one info line reports the counts of those 10 minutes only; it also appears when there was no activity:
 
 ```text
 Felis: last 10 min: felis-api calls=… (no answer=…, 4xx=…, 5xx=…, retried=…), avg=… ms, max=… ms, busy refusals=…, join-events failed=…, join-events dropped=…, transfers failed=…, server-list refreshes failed=…, waiting now=…
@@ -137,7 +138,7 @@ The `paper/` module provides the lobby's player interface. `/menu` (alias `/serv
 
 **Frames.** The lobby sends `ListRequest`, `WakeRequest`, `ClaimRequest` and `StatusQuery` to the proxy; the proxy sends `ListUpdate`, `StatusUpdate`, `TransferReady` and `Error` to the lobby. The login space asks for a player's release with a `LoginRelease` frame. The proxy accepts `felis:control` frames only from the lobby and the login space, and each only with its own frames.
 
-`/menu` sends a `ListRequest`, and the proxy answers with a `ListUpdate` built from the registry it routes by, naming every user server, so a server created in the panel appears without editing the lobby. The list leads with the player's own servers and carries felis-api's decision for the player on each one: `owner`, `wake`, `owner_only`, `allowlist`, `retiring` or `start_failed`. The decision comes from `GET /api/v1/internal/player/menu-access/{uuid}`, called once per menu open; when felis-api cannot answer, only the server names are sent and the tiles leave the decision to the actual wake request. The menu first paints a grey "loading" tile per server (45 per page, with page arrows in the bottom row), then sends a `StatusQuery` for each server, and the proxy answers with `StatusUpdate` frames that repaint each tile by phase and ownership.
+`/menu` sends a `ListRequest`, and the proxy answers with a `ListUpdate` built from the registry it routes by, naming every user server, so a server created in the panel appears without editing the lobby. The list leads with the player's own servers and carries felis-api's decision for the player on each one: `owner`, `wake`, `link_unconfirmed`, `owner_only`, `allowlist`, `retiring` or `start_failed`. The decision comes from `GET /api/v1/internal/player/menu-access/{uuid}`, called once per menu open; when felis-api cannot answer, only the server names are sent and the tiles leave the decision to the actual wake request. The menu first paints a grey "loading" tile per server (45 per page, with page arrows in the bottom row), then sends a `StatusQuery` for each server, and the proxy answers with `StatusUpdate` frames that repaint each tile by phase and ownership.
 
 **Spoofing protection.** The `player` field in a lobby frame is not trusted. The proxy derives the acting player and UUID from the backend connection the plugin message arrived on, and the server-side autostart policy and ownership checks use that verified identity. The frame's `server` field only names the tile that was clicked. A fully compromised lobby therefore cannot act as another player or reach the API directly.
 
@@ -147,10 +148,10 @@ The `paper/` module provides the lobby's player interface. `/menu` (alias `/serv
 | --- | --- | --- |
 | Ready (`ready`), any decision | **Join** (green) | `WakeRequest{server}` |
 | Claimable (`claimable`): Community hosting, no owner, neither protected nor waiting to be released or deleted | **Claim & Start** (gold) | `ClaimRequest{server}` |
-| `retiring`, `start_failed`, `owner_only`, `allowlist` | **Can't start** (grey, with the reason in the description) | None; the reason goes to chat and the menu stays open |
+| `retiring`, `start_failed`, `link_unconfirmed`, `owner_only`, `allowlist` | **Can't start** (grey, with the reason in the description) | None; the reason goes to chat and the menu stays open |
 | Anything else (`owner`, `wake` or no decision) | **Start** (red) | `WakeRequest{server}` |
 
-The player's own servers are marked ★ and "Your server". The status line shows the phase in the player's language: Running, Starting, Stopping, Stopped, Failed to start or Unknown. "Join" and "Start" send the same `WakeRequest`: when the server is already running, the proxy joins the player directly, and any linked player may join. A refusal comes back as an `Error` frame (for example `not_linked`, `quota_exceeded` or `already_claimed`) and is shown as a readable message; this is where claim, quota and policy failures reach the player. When a claim is refused because the quota is exhausted, the server is already claimed or protected, or the platform does not offer claiming, the proxy still handles the request like "Start", and a player who may join the server continues. When the server is ready, the proxy sends `TransferReady` and then transfers the player.
+The player's own servers are marked ★ and "Your server". The status line shows the phase in the player's language: Running, Starting, Stopping, Stopped, Failed to start or Unknown. "Join" and "Start" send the same `WakeRequest`: when the server is already running, the proxy joins the player directly, and any linked player may join. A refusal comes back as an `Error` frame (for example `not_linked`, `quota_exceeded` or `already_claimed`) and is shown as a readable message; this is where claim, quota and policy failures reach the player. When a claim is refused for one of the following reasons, the proxy still handles the request like "Start", and a player who may join the server continues: the account is not linked or the link is not confirmed in the game, the quota is exhausted, the account has a CPU quota and the server has no CPU limit, the server is already claimed or protected, or the platform does not offer claiming. When the server is ready, the proxy sends `TransferReady` and then transfers the player.
 
 ## Building {#building}
 
@@ -214,12 +215,20 @@ The Velocity, Limbo and Paper plugins are included in the Felis images. The foll
 
 1. Put the matching jar into the server's or proxy's `mods` or `plugins` directory.
 2. Start it once to generate `config/felis-link.properties` (`plugins/felis-link/felis-link.properties` on Velocity).
-3. Set `api-base-url` and `service-token`, or provide the environment variables `FELIS_API_BASE_URL` and `FELIS_SERVICE_TOKEN`, which take precedence.
+3. Set `api-base-url` and `service-token`, or provide the environment variables `FELIS_API_BASE_URL` and `FELIS_SERVICE_TOKEN`, which take precedence. `api-base-url` must be a full address that starts with `http://` or `https://`, such as `http://10.43.0.10:8081`; with any other value, loading fails and the log names the key.
 
-The token is one of felis-api's per-caller internal tokens: the game proxy uses the `velocity` token (Secret `felis/felis-service-token`), the login space the `limbo` token (`felis-limbo-token`), and each token reaches only its own endpoints; on another caller's endpoint it gets `403 wrong_caller`. A loader mod uses the `limbo` token, on a standalone online-mode server only. Treat the token as a secret.
+The address of the internal face is the ClusterIP of the Service `felis-api-internal`, port `8081`. To look it up on the controller:
+
+```bash
+sudo k3s kubectl -n felis get svc felis-api-internal
+```
+
+This address can be reached only from the host that runs felis-api and from permitted Pods, and the platform does not publish the port, so the loader mods are for standalone servers on that host. On Felis-nano, the internal face is `127.0.0.1:8081` by default.
+
+The token is one of felis-api's per-caller internal tokens: the game proxy uses the `velocity` token (Secret `felis/felis-service-token`), the login space the `limbo` token (`felis-limbo-token`), and the loader mods the `mod` token (`felis-mod-token`). Each token reaches only its own endpoints; on another caller's endpoint it gets `403 wrong_caller`. The `limbo` token mints codes only for players who recently joined through the platform, so it does not work for the loader mods; a mod installed earlier with another token must be changed to the `mod` token. Treat the token as a secret.
 
 A token read from the file follows the file: the proxy or mod re-reads the file at most once a second, presents the new `service-token` from its next call to felis-api, logs `service-token reloaded from … (fingerprint …)`, and keeps its connected players. A token from the environment variable `FELIS_SERVICE_TOKEN` stays fixed until the process restarts.
 
-**Velocity**: also set `root-domain` (and optionally `lobby-server`) in the same file, and make sure `velocity.toml` has `online-mode=true`, to turn routing on. Without either, the proxy still serves `/link` but routing stays off; see [Velocity routing](#velocity-routing). The plugin ID is `felis-link`, so the configuration directory is `plugins/felis-link/`. The game proxy in the cluster receives these settings as environment variables, from the ConfigMap `felis-velocity-link` that felis-api maintains and from the chart's Secrets.
+**Velocity**: also set `root-domain` (or `mode=routing` on a platform without a domain) and optionally `lobby-server` in the same file, and make sure `velocity.toml` has `online-mode=true`, to turn routing on. Without either, the proxy still serves `/link` but routing stays off; see [Velocity routing](#velocity-routing). The plugin ID is `felis-link`, so the configuration directory is `plugins/felis-link/`. The game proxy in the cluster receives these settings as environment variables, from the ConfigMap `felis-velocity-link` that felis-api maintains and from the chart's Secrets.
 
 **Paper lobby**: there is no token to set and no server list to maintain. The menu shows the servers the proxy routes, which the proxy sends over `felis:control`; a `servers:` list in `plugins/FelisPaper/config.yml` is ignored, and the plugin says so at startup. The lobby must sit behind the same Velocity proxy as the backends and reaches the control plane only through the proxy, so it needs no `api-base-url` or `service-token` of its own. The plugin is packaged into the lobby image; see [Lobby image](/en/reference/lobby).

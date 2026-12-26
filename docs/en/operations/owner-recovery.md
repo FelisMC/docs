@@ -34,7 +34,9 @@ This requires root access to the host, and the panel service and the database mu
 5. Under **Owner username**, enter the username of the existing Owner (`owner` by default). Leave **Owner email** empty to keep the current address. If that address can no longer be used, or someone else may control it, enter a new one.
 6. Copy the sign-in link shown at the end and open it in a browser. It is valid for 30 minutes and can be used once. If it contains a private address on a cloud server, replace that address with the public IP address.
 
-While the console asks for the code or for `OVERRIDE`, Esc returns to the username step; at any other step, Esc quits. Quitting before the sign-in link is shown changes nothing. The console closes after 30 minutes without a key press.
+While the console asks for the code or for `OVERRIDE`, Esc returns to the username step; at any other step, Esc quits. The console closes after 30 minutes without a key press.
+
+Quitting before the last form is submitted changes nothing. If the console is closed or the SSH connection is lost while the change is being written, the change may have been made completely or in part: run `sudo felis break-glass` again to finish the reset of the Owner. If the interruption occurred while [an admin was being added](#other-operations), check **Users** in the panel first. If the account is listed, the Owner creates a sign-in link for it there; otherwise, repeat the action.
 
 ### Settings after the recovery {#after-recovery}
 

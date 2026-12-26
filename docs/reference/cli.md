@@ -11,7 +11,7 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 
 安装器在主控主机上写入管理员命令 `/usr/local/bin/felis`。它是一个调用 `k3s kubectl` 的脚本，以两种方式执行子命令：
 
-- **在主机上执行**：`status`、`logs`、`mirror-build-tools` 与 `node` 的 `list`、`token`、`allow-peer`、`revoke-peer`、`allow-controller`、`revoke-controller` 直接调用 `k3s kubectl`、`k3s token` 或 `firewall-cmd`。
+- **在主机上执行**：`status`、`logs`、`mirror-build-tools`、`db recover` 与 `node` 的 `list`、`token`、`allow-peer`、`revoke-peer`、`allow-controller`、`revoke-controller` 直接调用 `k3s kubectl`、`k3s token` 或 `firewall-cmd`。
 - **在 felis-api 中执行**：其余子命令通过 `kubectl exec` 在 Deployment `felis-api` 的 `api` 容器中运行同名的 `felis` 子命令。终端可交互时以交互方式运行，因此 `break-glass` 等全屏控制台可以直接使用。这类命令要求 felis-api 正在运行。
 
 `converge`、`domain` 与 `node` 的 `approve`、`fence` 以[平台任务](/operations/#task-rules)的形式交给 felis-api 执行：与面板共用同一个任务位，任务出现在面板的任务记录中，审计记录的执行者为 `command-line`。命令等待任务结束后输出任务日志，任务成功时退出状态为 0，失败时为 1。
@@ -40,6 +40,7 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 | [`felis doctor`](#doctor) | felis-api | 执行一次全部健康检查 | 无 |
 | [`felis update`](#update) | felis-api | 检查 felis-api 的已安装版本与可用版本 | 「维护与备份 → 版本更新」 |
 | [`felis db audit-export`](#audit-export) | felis-api | 导出审计日志 | 「维护与备份 → 备份」 |
+| [`felis db recover`](#db-recover) | 主机 | 数据库损坏时，以备份建立新的数据库 | 无 |
 | [`felis mirror-build-tools`](#mirror-build-tools) | 主机 | 立即运行一次构建工具同步 | 无 |
 | [`felis converge`](#converge) | felis-api | 修复玩家入口，为较早创建的服务器补全默认设置 | 「平台设置 → 访问与安全」→「系统服务器补全」 |
 | [`felis domain`](#domain) | felis-api | 检查或更换根域名 | 「平台设置 → 访问与安全」→「访问方式与域名」→「根域名」 |
@@ -59,7 +60,8 @@ sudo felis setup-link [-new-link] [-public-host <地址>]
 
 - 登录空间和大厅系统服务器不存在时先创建它们；创建失败只输出提示，不影响设置链接。
 - 所有者已存在时只输出面板地址；指定 `-new-link` 时签发新的设置链接。所有者已有任何登录方式（包括密码）时拒绝签发，请使用 [`felis break-glass`](#break-glass)。
-- 未设置根域名时，`-public-host` 指定本次链接使用的 IP 地址或主机名。省略时使用平台记录的[公网地址](/guide/requirements#public-address)，没有公网地址时使用节点地址。
+- 未设置根域名时，`-public-host` 指定本次链接使用的 IP 地址。省略时使用平台记录的[公网地址](/guide/requirements#public-address)，没有公网地址时使用节点地址。此时管理控制台只能通过 IP 地址打开，因此不接受主机名；需要以域名打开时，先运行 `sudo felis domain set <根域名>`。
+- 已设置根域名且不经过反向代理或 Tunnel 时，命令同时输出一行 hosts 文件内容，供域名尚未解析时在浏览器所在的计算机上使用。
 - 安装器在安装结束时运行一次该命令。
 
 **更改内容**：签发新链接时，之前签发的未使用链接失效。
@@ -133,9 +135,9 @@ sudo felis logs [api|operator|postgres|velocity|artifacts|registry] [kubectl log
 sudo felis doctor
 ```
 
-- 按看门狗 CronJob 的参数执行看门狗的全部检查，另外检查该 CronJob 是否被暂停或最近一次运行失败、告警能否送达，以及心跳地址是否可用。
+- 按看门狗 CronJob 的参数执行看门狗的全部检查，另外检查该 CronJob 是否被暂停或最近一次运行失败、告警能否送达，以及是否已设置心跳地址。告警邮件处于暂停状态时，报告给出恢复发送的时间。
 - 不发送邮件，不发送心跳，也不改变看门狗的状态，可随时运行。
-- 退出状态：全部检查通过为 0，发现任何问题为 1。没有配置邮件服务时，告警一项显示为未检查，不影响退出状态。
+- 退出状态：全部检查通过为 0，发现任何问题为 1。没有配置邮件服务时，告警一项显示为未检查，不影响退出状态；无法读取记录的项目同样显示为未检查。
 
 **另见**：[诊断](/operations/monitoring#diagnostics)、[故障排查](/operations/troubleshooting#first-steps)。
 
@@ -152,6 +154,7 @@ sudo felis update [--window-check]
 - 发布版比较已安装版本与最新的稳定发布版；开发快照比较构建所用的提交与 `main` 分支的最新提交。
 - CronJob `felis-update-check` 每天以 `felis update --record` 运行，并保存结果供面板显示。
 - 集群安装通过在主控主机上重新运行安装命令升级。检查结束时会给出这一做法，`--apply` 会被拒绝。
+- 只有 felis-api 有版本检查。以参数选择其他组件（`--all` 选择全部组件）时，命令只说明该组件随安装命令一起升级。`--velocity-jar` 不产生任何作用。
 - `--window-check` 只检查面板中设置的维护窗口：窗口已设置且尚未开始时，退出状态为 1。安装命令在升级前执行该检查。
 
 **面板**：「维护与备份 → 版本更新」的「组件版本」卡片。
@@ -174,15 +177,32 @@ sudo felis db audit-export [-since 日期] [-until 日期] > audit.jsonl
 
 **另见**：[导出审计日志](/operations/monitoring#audit-export)。
 
+### felis db recover {#db-recover}
+
+平台数据库的文件损坏、数据库无法启动时，以本机的数据库备份建立新的数据库。
+
+```bash
+sudo felis db recover [-yes] [备份名称]
+```
+
+- 未指定 `-yes` 时只说明恢复步骤并列出可用的备份，不做任何更改。
+- 指定 `-yes` 与备份名称时，依次校验备份、停止 felis-api、operator 与数据库、保留损坏的文件、恢复备份并重新启动平台。运行中的服务器不受影响。
+- 中途停止时，再次执行同一命令，或改用另一份备份。命令成功之前，平台保持停止。
+- 需要 CronJob `felis-db-backup` 存在。
+
+**更改内容**：备份之后产生的账户、设置与世界备份列表丢失，世界文件保持不变，所有用户须重新登录。
+
+**另见**：[平台数据库损坏](/operations/troubleshooting#database-damaged)。
+
 ### felis mirror-build-tools {#mirror-build-tools}
 
 以 CronJob `felis-build-tools` 为模板立即创建一个 Job，将服务器所需的 Java 运行时、BuildKit、Trivy 及其漏洞库复制到集群内镜像仓库。
 
 ```bash
-sudo felis mirror-build-tools
+sudo felis mirror-build-tools [-only 工具,…]
 ```
 
-命令在创建 Job 后立即返回。查看进度：
+指定 `-only` 时只同步列出的工具，名称以英文逗号分隔。命令在创建 Job 后立即返回。查看进度：
 
 ```bash
 sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50 -f
@@ -242,7 +262,7 @@ felis node fence [-yes] -name <节点>
 | 动词 | 作用 |
 | --- | --- |
 | `list` | 列出集群节点，等同于 `k3s kubectl get nodes -o wide`。 |
-| `token` | 创建一次性工作节点接入令牌。有效期默认 `10m`，最长 `1h`；第一个新节点就绪后或到期时令牌自动撤销。指定 `--out` 时写入新建的仅 root 可读文件，否则输出到终端。 |
+| `token` | 创建一次性工作节点接入令牌。有效期默认 `10m`，最长 `1h`。新增的就绪工作节点数达到尚未使用的令牌数时，或到期时，令牌自动撤销；仅有一个令牌时，第一个新工作节点就绪后即撤销。指定 `--out` 时写入新建的仅 root 可读文件，否则输出到终端。 |
 | `token list` | 列出有效的接入令牌。 |
 | `token revoke` | 撤销一个尚未使用的接入令牌，令牌 ID 为 6 个字符。 |
 | `allow-peer` | 在 firewalld 中允许指定地址访问 k3s API（6443/tcp）与 VXLAN（8472/udp）。 |
@@ -253,6 +273,7 @@ felis node fence [-yes] -name <节点>
 | `fence` | 隔离一个失联的工作节点或主控：设为不可调度，撤销批准，并释放其上的服务器以便在其他节点启动。未指定 `-yes` 时只说明影响，不做任何更改。 |
 
 - `allow-peer`、`revoke-peer`、`allow-controller` 与 `revoke-controller` 要求 firewalld 正在运行；未运行时命令列出须手动配置的端口，退出状态为 1。
+- `allow-peer` 与 `allow-controller` 将规则添加到通往该地址的网络接口所在的 firewalld 区域，并输出区域名称；`revoke-peer` 与 `revoke-controller` 从全部区域移除规则。
 - `approve` 与 `fence` 在 felis-api 中以平台任务执行。`fence` 只接受已失联的节点，并拒绝隔离 felis-api 所在的主控与最后一台在线主控。
 - 在工作节点上加入集群使用工作节点上的 `felis node join`，见[接入工作节点](/guide/distributed#add-workers)。
 
@@ -274,6 +295,8 @@ felis server-migrate abort -name <服务器> -id <操作 ID>
 - 命令以 JSON 输出迁移操作的当前状态，迁移本身由 felis-api 在后台推进。
 - 目标节点须在线、已批准且未被隔离；控制节点也可以作为目标。
 - 平台任务运行期间，`start`、`retry` 与 `abort` 被拒绝。
+- 服务器不存在或正在删除时，`start` 与 `retry` 被拒绝。
+- `start`、`retry` 与 `abort` 写入审计日志，执行者为 `command-line`。
 - 未启用多机部署时，命令报错退出。
 
 **面板**：服务器控制台页的「停服迁移」。

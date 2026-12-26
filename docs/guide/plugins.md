@@ -28,7 +28,7 @@ searchWords:
 
 插件或模组依赖其他组件时，须一并上传，所需的依赖见其发布页面。Fabric API（Quilt 为 Quilted Fabric API）通常已由平台安装，无需重复上传，见[玩家身份](/guide/software#identity)。
 
-服务器须处于运行中或已停止状态。已休眠的服务器须先选择「唤醒」或「停止」。
+服务器须处于运行中或已停止状态。已休眠的服务器须先选择「唤醒」或「停止」，启动失败的服务器须先选择「停止」。[登录空间](/guide/player-entry#customize-login-lobby)中的插件只有平台所有者可以更改，管理员可以查看。
 
 ## 管理已安装的文件 {#extensions}
 

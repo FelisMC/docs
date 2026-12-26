@@ -58,7 +58,7 @@ By default, a server must finish starting within 5 minutes. After a timeout, the
 
 ## Repeated crashes {#crash}
 
-After more than 3 crashes within an hour, the platform stops restarting the server, and players joining do not start it either.
+After more than 3 crashes in a row, the platform stops restarting the server, and players joining do not start it either. The count starts over after an hour without a crash; the limit is set under [Restart after a crash](/en/guide/server-power#crash-restart).
 
 1. Read **Last output before the process exited** at the top of the **Console** tab and look for the names of plugins or mods.
 2. Act on the most recent change:
@@ -72,6 +72,8 @@ After more than 3 crashes within an hour, the platform stops restarting the serv
    | Nothing was changed | [Restore](/en/guide/server-backups#restore) the latest good backup |
 
 3. Select **Wake**.
+
+If the cause is "Files outside the server's root folder exceeded 5 GiB", a plugin or mod has written a large amount of data to a directory such as `/tmp`. Disable it, or set its data directory to a path inside the files of the server.
 
 `UnsupportedClassVersionError` or `class file version` in the log means that the Java version is too old. Choose a newer Java version under **Settings → Server software**.
 

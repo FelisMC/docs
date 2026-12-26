@@ -35,11 +35,11 @@ The flags and environment variables of the install command are listed under [Ins
 | `registry.storageSize` | `20Gi` | The size the image registry volume requests. |
 | `uploads.enabled`, `uploads.storageSize` | `true`, `5Gi` | Whether to create the upload volume, and the size it requests. |
 | `backups.enabled`, `backups.storageSize` | `true`, `20Gi` | Whether to create the backup volumes. The database backup volume and the world archive volume each request this size. |
-| `artifacts.enabled`, `artifacts.storageGi` | `true`, `10` | Whether to deploy the server software download cache `felis-artifacts`, and the size its volume requests (GiB). When the cache is unavailable, servers download from upstream directly. |
-| `artifacts.cacheGi` | Empty | The space the download cache may use (GiB). Empty means the same as `artifacts.storageGi`; it can be changed at any time. Once the cache fills 90% of it, the least recently used files are evicted. |
+| `artifacts.enabled`, `artifacts.storageGi` | `true`, `10` | Whether to deploy the server software download cache `felis-artifacts`, and the size its volume requests, as a whole number of GiB without a unit. When the cache is unavailable, servers download from upstream directly. |
+| `artifacts.cacheGi` | Empty | The space the download cache may use, as a whole number of GiB without a unit. Empty means the same as `artifacts.storageGi`; it can be changed at any time. Once the cache fills 90% of it, the least recently used files are evicted. |
 | `velocity.enabled` | `true` | Whether to deploy the game proxy, the login space and the lobby. |
 | `velocity.gamePort` | `25565` | The port the game proxy listens on at the node. |
-| `velocity.image`, `velocity.loginImage`, `velocity.lobbyImage` | Empty | The images of the game proxy, the login space and the lobby. When empty, the official images matching the Felis version are used. When felis-api starts, it moves the login space and the lobby to the images set here while they still run a Felis image; one switched to another image in the panel keeps that image. |
+| `velocity.image`, `velocity.loginImage`, `velocity.lobbyImage` | Empty | The images of the game proxy, the login space and the lobby. When empty, the official images matching the Felis version are used. When felis-api starts, it moves the login space and the lobby to the images set here while they still run a Felis image; one switched to another image in the panel keeps that image, and follows the value again once the value names the same image. |
 | `velocity.xmx` | `512M` | The game proxy's heap ceiling. Once a ceiling is set in the panel, the panel's value applies; see [Game proxy memory](/en/guide/requirements#proxy-heap). |
 | `velocity.lobbyEula` | `false` | Accepts the Minecraft EULA and starts the lobby at install time, the same as the install command's `--accept-eula`. |
 | `cronjobs.<task>.enabled`, `cronjobs.<task>.schedule` | See [Scheduled tasks](/en/operations/#scheduled-tasks) | The switch and cron expression of the scheduled tasks `dbBackup`, `watchdog`, `updateCheck`, `buildTools`, `reaper` and `offsite`. `dbBackup` also needs `backups.enabled`. Once the daily database backup time is set in the panel, `cronjobs.dbBackup.schedule` no longer applies; see [Time and number of backups](/en/operations/backup#daily-schedule). |
@@ -125,13 +125,35 @@ The setup wizard and the panel's access method change write these keys. When the
 | --- | --- | --- |
 | `host` | — | Relay host. Without a relay, no sign-in code or alert is mailed. |
 | `port` | `587` | `587` uses STARTTLS; `465` uses implicit TLS. |
-| `from` | — | Sender address. Required when `host` is set. |
+| `from` | — | Sender address. Required when `host` is set. A display name before the address is ignored. |
 | `username` | — | Authentication user. Empty means the relay needs no authentication. |
-| `password_ref` | — | Environment variable that holds the relay password, whose value comes from the Secret `felis-smtp`. |
-| `max_per_hour` | `120` | Install-wide cap on the mail the API sends per hour. Keep it at or below the relay's own limit. |
+| `password_ref` | `FELIS_SMTP_PASSWORD` | Environment variable that holds the relay password. A cluster install provides only the default variable, whose value comes from the Secret `felis-smtp`; see [Relay password](#smtp-password). |
+| `max_per_hour` | `120` | Install-wide cap on the mail felis-api sends per hour, counting codes, account notices and server notices together. Keep it at or below the relay's own limit. Sign-in codes requested without a session can use at most 40% of it. |
 | `require_tls` | On | Refuse a relay on a port other than 465 that does not offer STARTTLS, and a relay whose certificate does not verify. When off, the connection is still encrypted when the relay supports it, and a self-signed certificate is accepted. |
 
 A relay saved in the setup wizard or on **Platform settings → Notifications and retention → Mail delivery** takes precedence over `[smtp]`. See [Mail relay](/en/operations/monitoring#mail-relay).
+
+#### Relay password {#smtp-password}
+
+The password of a relay saved in the panel is kept in the database, and the following steps are not needed. When `[smtp]` configures a relay that requires authentication, create the Secret on the controller:
+
+1. Write the password to a file readable by root only. The file contains only the password, without a line break at the end.
+2. Create or update the Secret:
+
+   ```bash
+   sudo k3s kubectl -n felis create secret generic felis-smtp --from-file=password=<file> \
+     --dry-run=client -o yaml | sudo k3s kubectl apply -f -
+   ```
+
+3. Run the [install command](/en/operations/upgrade#update) again to update the copy in the `minecraft` namespace, which the reminder mail uses, then restart felis-api:
+
+   ```bash
+   sudo k3s kubectl -n felis rollout restart deploy/felis-api
+   ```
+
+4. Delete the file that holds the password.
+
+After the Secret `felis-smtp` is deleted, the next run of the install command also deletes the copy in the `minecraft` namespace.
 
 ### [[auth_source]] {#auth-source}
 
@@ -140,7 +162,7 @@ Each `[[auth_source]]` table is a third-party Yggdrasil provider. Mojang is buil
 | Key | Description |
 | --- | --- |
 | `tag` | Permanent namespace of the provider's player UUIDs. Must be unique, must not contain `:` and must not be `mojang`. Changing it, even its case, gives every player of the provider a new UUID. |
-| `prefix` | 1–4 letters or digits, unique regardless of case. Added to a player's name when that name belongs to a Mojang account or to a profile of a provider listed earlier, as in `LS_steve`. |
+| `prefix` | 1–4 letters or digits, unique regardless of case. Added to a player's name when that name belongs to a Mojang account or to a profile of a provider listed earlier, as in `LS_steve`. It is also added when the profile name itself looks like a prefixed name; players who already use that name are exempt. When the prefixed name is taken, the name ends in characters of the player's UUID. |
 | `url` | Full `hasJoined` URL. `https://` is required, except `http://` for localhost or a loopback or private IP address. No query string or fragment. |
 | `api_url` | Optional API root, for a provider whose `hasJoined` path is nonstandard; used for name and UUID lookups. Without it, the profiles of such a provider cannot be looked up, and all players of the providers listed after it get the prefix. |
 
@@ -159,7 +181,7 @@ The panel's **Platform → Authentication sources** page imports this list on fi
 | --- | --- | --- |
 | `local_path` | `/backups` | Mount path of the world archive volume in backup jobs, written by the chart. The default also applies when the key is absent or empty. |
 | `retention` | `90d` | How long the archive of a removed world (reclaimed for idleness, released or deleted) is kept. |
-| `warn_before` | `["3d", "1d"]` | How long before an idle world is reclaimed its owner is warned by mail. Worlds are reclaimed after 15 days idle. |
+| `warn_before` | `["3d", "1d"]` | How long before an idle world is reclaimed its owner is warned by mail. Worlds are reclaimed after 15 days idle. At most two warnings are sent, and each entry must be shorter than 15 days; further or longer entries are ignored and named in the log. |
 | `max_local_bytes` | No cap | Soft cap of the backup store, for example `"50Gi"`. At the cap, owners' backups and scheduled restore points pause, and the reaper removes the oldest owner backups early. |
 | `manual_retention` | `30d` | How long an owner's backup is kept. |
 | `manual_keep` | `5` | Owner backups kept per server; the oldest go first. |
@@ -167,6 +189,8 @@ The panel's **Platform → Authentication sources** page imports this list on fi
 | `scheduled_every` | `1d` | Interval of the restore points taken of worlds played since their last one. `"0s"` turns them off. |
 | `scheduled_keep` | `7` | Restore points kept per server. |
 | `scheduled_retention` | `90d` | How long each restore point is kept. |
+
+`retention`, `manual_retention` and `scheduled_retention` must be greater than zero, and no time span can be negative. While `[archive]` is malformed or the retention settings of the panel cannot be read, the reaper removes nothing.
 
 The **Backup and audit retention** card in the panel overrides every key in this table except `local_path` and `warn_before`. See [Types of world backups](/en/operations/backup#world-backups) and [Daily restore points](/en/operations/backup#restore-points).
 
@@ -228,13 +252,13 @@ The chart writes the following keys at first install, or the matching panel oper
 | `[velocity]` | `game_port` | The port the game proxy listens on. In a Helm deployment the Helm value `velocity.gamePort` takes precedence. |
 | `[velocity]` | `lobby_enabled` | `true` when the EULA was accepted at install time, otherwise `false`: the lobby is then created stopped and can be enabled in the panel. |
 | `[velocity]` | `login_image`, `lobby_image` | The file the chart generates does not contain them; the Helm values `velocity.loginImage` and `velocity.lobbyImage` decide the images of the login space and the lobby. |
-| `[velocity]` | `game_version` | Optional. The Minecraft Java Edition version the login space and lobby images were built for, from which the panel shows the client version players need. When unset, the version of the current Felis release's login space and lobby images is used. |
+| `[velocity]` | `game_version` | Optional. The Minecraft Java Edition version the login space and lobby images were built for, from which the panel shows the client version players need. When unset, the version of the current Felis release's login space and lobby images is used. There is no default when the Helm value `velocity.loginImage` names another image; the panel then shows the client version as not configured until this key is set. The official login space image of this version, referenced from another registry, still counts as official when its digest is the same, or when it is named `felis-login` and carries the tag of the Felis image. |
 
 ## Secrets and volumes {#secrets-and-data}
 
 ### Secrets {#secrets}
 
-The following Secrets are in the `felis` namespace. The chart generates them at first install and keeps them on upgrade:
+The following Secrets are in the `felis` namespace. Unless the table says otherwise, the chart generates them at first install and keeps them on upgrade:
 
 | Secret | Contents |
 | --- | --- |
@@ -243,10 +267,12 @@ The following Secrets are in the `felis` namespace. The chart generates them at 
 | `felis-db-jobs` | The user name and password of the database role `felis_jobs`. |
 | `felis-factor-key` | The key that encrypts sign-in credentials. |
 | `felis-service-token`, `felis-limbo-token`, `felis-build-token`, `felis-ops-token` | The tokens the game proxy, the login space, build jobs and operations tasks use to reach the internal API. |
+| `felis-mod-token` | The token the [account link mods](/en/reference/plugins#deploying) of servers outside the cluster use to reach the internal API. |
 | `felis-forwarding-secret` | The Velocity forwarding secret; the `minecraft` namespace holds another copy. |
 | `felis-registry-auth` | The image registry's write, build and prune tokens. |
 | `felis-api-tls` | The panel's TLS certificate and private key; see [Self-signed certificate](/en/operations/access#tls). |
-| `felis-smtp`, `felis-uploads-s3` | The mail relay password and the upload bucket credentials, written by the panel. |
+| `felis-smtp` | The password of the relay in `[smtp]`, created by an operator; see [Relay password](#smtp-password). |
+| `felis-uploads-s3` | The upload bucket credentials, written by the panel. |
 | `felis-cloudflared` | The Cloudflare Tunnel token, written by the panel when that access method is used. |
 
 ::: danger
@@ -263,8 +289,9 @@ When a credential may have leaked, or someone with access to the host leaves, th
 | Proxy token | `felis-service-token` | The panel and the game proxy restart; players on the proxy are disconnected. |
 | Login space token | `felis-limbo-token` and its `minecraft` copy | The panel and the login space restart; players in the login space are disconnected. |
 | Build token | `felis-build-token` and its `felis-build` copy | The panel restarts briefly; a build fetching its context must be started again. |
+| Link mod token | `felis-mod-token` | The panel restarts briefly. `/link` is unavailable on servers with the link mod until the new token is written to their `felis-link.properties`. |
 | Registry credentials | `felis-registry-auth` | The registry and the panel restart; image pushes pause briefly. |
-| Forwarding secret | `felis-forwarding-secret` and its `minecraft` copy | The game proxy and every running game server restart; all players are disconnected. Servers being backed up, restored or written to keep running; the task log lists them, and each must be stopped and started in the panel once that operation ends. |
+| Forwarding secret | `felis-forwarding-secret` and its `minecraft` copy | The game proxy and every running game server restart; all players are disconnected. Servers being backed up, restored or written to keep running; the task log lists them, and each must be stopped and started in the panel once that operation ends. A custom jar that keeps the secret in a file the platform does not write must be updated by hand; see [Forwarding secret of a custom jar](/en/guide/software#custom-jar-forwarding). |
 | Database password | `felis-db-password` and both copies of `felis.toml` | The password of the database role `felis` changes, then the panel restarts. When the new password cannot be written to `felis.toml`, the task puts the old password back. |
 
 A rotation is recorded in the audit log as `platform.host.rotate-token`. The chart keeps the current values of these Secrets on upgrade, so rotated credentials remain in place across upgrades and installer reruns.

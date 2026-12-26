@@ -83,4 +83,13 @@ The following files also have a **Form** and a **Text** mode: `bukkit.yml`, `spi
 - If a message on saving says that the file has been changed, select **Load latest** to edit it again, or **Overwrite anyway**.
 - The values of `rcon.password` and `forwarding-secrets` are hidden and do not need to be entered when saving.
 
-`config/paper-global.yml` contains the forwarding secret shared by all servers. Only its common items can be changed, through the form. If this file or the older `paper.yml` is damaged, the server moves it to a file of the same name ending in `.invalid` at the next start and creates a new one.
+`config/paper-global.yml` contains the forwarding secret shared by all servers. Only its common items can be changed, through the form. If this file, the older `paper.yml` or `config/proxy-compatible-forge.toml` is damaged, the server moves it to a file of the same name ending in `.invalid` at the next start and creates a new one.
+
+## Recovery of emptied or cut-off settings {#recovered-settings}
+
+A power failure or a restart of the host can leave a settings file empty or incomplete while it is being written. Felis keeps a copy of the settings at every start of a server. If the next start finds one of the following files damaged, it restores the content of the previous start:
+
+- `server.properties`, `bukkit.yml`, `spigot.yml`, `paper.yml`, `purpur.yml`, `config/paper-global.yml` and `config/paper-world-defaults.yml` when they are empty;
+- the whitelist, operator and ban lists (`whitelist.json`, `ops.json`, `banned-players.json`, `banned-ips.json`) when they are empty or incomplete. What was left of the list is kept in a file of the same name ending in `.invalid`.
+
+To return a settings file to its defaults, stop the server and delete the file. A file that was cleared and saved in the panel's file manager, or replaced by an empty upload, counts as cleared on purpose and is not restored. A file emptied in any other way is restored at the next start.

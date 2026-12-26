@@ -80,7 +80,7 @@ description: 选择主机的配置，放行所需的端口，以及对系统、�
 
 ### 主机防火墙 {#firewall}
 
-- **firewalld**（Rocky Linux、AlmaLinux、CentOS、RHEL、Fedora）：安装器自动放行 25565/tcp 与 30443/tcp，并信任 k3s 的内部网段，无需手动操作。使用自有反向代理时，80/tcp 与 443/tcp 须自行放行，见[使用反向代理取得证书](/operations/access#reverse-proxy)。
+- **firewalld**（Rocky Linux、AlmaLinux、CentOS、RHEL、Fedora）：安装器自动放行 25565/tcp 与 30443/tcp，并信任 k3s 的内部网段，无需手动操作。规则写入连接互联网的网络接口所属的区域。使用自有反向代理时，80/tcp 与 443/tcp 须自行放行，见[使用反向代理取得证书](/operations/access#reverse-proxy)。
 - **ufw**（Ubuntu、Debian）：安装器不修改 ufw。`sudo ufw status` 输出 `Status: active` 时，在安装前执行：
 
   ::: code-group
@@ -94,7 +94,7 @@ description: 选择主机的配置，放行所需的端口，以及对系统、�
 
   :::
 
-- **iptables 拒绝未列出的连接**（部分云服务商的系统镜像）：安装器不修改这些规则，并输出须放行的端口与网段。
+- **iptables 或 nftables 规则拒绝未列出的连接**（部分云服务商的系统镜像）：安装器不修改这些规则，并输出须放行的端口与网段。
 - **未启用防火墙**：主机上无需操作，但仍须在云服务商的安全组中放行端口。安装器提示的 6443/tcp 与 8472/udp 仅与多机部署有关。
 
 加入工作节点前，须在主控与该节点之间放行 6443/tcp 与 8472/udp，ufw 与 firewalld 的命令见[接入工作节点](/guide/distributed#add-workers)。
@@ -127,6 +127,8 @@ k3s 使用 `10.42.0.0/16` 与 `10.43.0.0/16` 两个内部网段。主机地址�
 ## 交换空间 {#swap}
 
 交换空间有两个用途：避免内存紧张时主机失去响应，以及存放休眠服务器的内存（休眠是默认的[空闲处理](/guide/server-power#idle)方式）。空间不足时，空闲的服务器改为停止。
+
+休眠另外要求 Linux 5.19 或更高版本的内核，RHEL 9 及其衍生发行版自带的内核同样支持。Debian 11 的内核与 Ubuntu 22.04 的标准内核低于此版本，空闲的服务器改为停止；Ubuntu 22.04 可以改用 HWE 内核。`uname -r` 显示当前的内核版本。
 
 主机没有交换空间，或只有内存压缩设备 zram（Fedora 的默认设置）时，安装器创建交换文件 `/var/lib/felis/swap/swapfile`，并在开机时自动启用。其大小等于主机的内存，且不超过可用磁盘空间的一半；磁盘中另外保留总容量的五分之一，不少于 10 GiB。磁盘空间不足以创建 2 GiB 的交换文件时，安装器跳过此步骤并给出提示。
 

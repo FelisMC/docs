@@ -58,13 +58,17 @@ While the server is running, the list of online players on the **Players** tab o
 
 To ban a player who is not online, choose the account source in the ban list, enter the player name and add it. While the server is running, only players who joined recently can be banned or pardoned; to ban others, stop the server first.
 
+The ban list shows when a temporary ban ends, and marks bans that have ended as no longer in effect. Banning a player whose listed ban has an end makes the ban permanent.
+
+If the server does not answer a kick or ban in time, the panel reports that the command may have run. Check the console log before repeating it.
+
 To lift a ban, select **Pardon** in the ban list.
 
 ## Rules for the lists {#access-lists}
 
 - The whitelist and bans are stored by player UUID. Players with the same name may come from different account sources. With the wrong source, the player is still treated as not listed.
 - On a server marked **Identity not forwarded**, entries are stored by the offline-mode UUID calculated from the player name; see [Player identity](/en/guide/software#identity). For a custom jar with identity forwarding set up by hand, a player must have joined once before entries are stored by the forwarded UUID.
-- If a player from a third-party authentication source has the same name as a player with a Minecraft account or a profile of a third-party source listed earlier, the name has a prefix, for example `LS_Kitty`; see [Adding a third-party authentication site](/en/guide/player-entry#add-auth-source).
+- If a player from a third-party authentication source has the same name as a player with a Minecraft account or a profile of a third-party source listed earlier, the name has a prefix, for example `LS_Kitty`. If that name is taken as well, the first six characters of the UUID are added. For the rules, see [Adding a third-party authentication site](/en/guide/player-entry#add-auth-source).
 - The lists can be changed while the server is running or fully stopped. While it is hibernated, starting or stopping, wait until it runs or has fully stopped.
 - Changes take effect immediately while the server is running, and at the next start while it is stopped.
 

@@ -55,7 +55,7 @@ Felis-nano 不包含服务器管理、大厅与登录空间、备份、镜像构
    FELIS_FACTOR_KEY=<至少 32 个字符的随机字符串>
    ```
 
-   随机字符串可用 `openssl rand -hex 32` 生成。各变量的含义见[部署变量](#variables)。
+   随机字符串可用 `openssl rand -hex 32` 生成。[配置文件](#configuration)中的 `[smtp]` 设有登录用户名时，再添加 `FELIS_SMTP_PASSWORD`，填写邮件服务的密码。各变量的含义见[部署变量](#variables)。
 
 3. 创建 `felis.toml`。数据库地址中的密码与 `FELIS_DB_PASSWORD` 相同，主机名为 `postgres`：
 
@@ -96,6 +96,9 @@ Felis-nano 不包含服务器管理、大厅与登录空间、备份、镜像构
 | `FELIS_DB_PASSWORD` | PostgreSQL 中 `felis` 角色的密码，同时写入 `felis.toml` 的数据库地址。 |
 | `FELIS_SERVICE_TOKEN` | 代理插件调用内部接口所用的令牌，与插件配置中的 `service-token` 相同。未设置时，`/link`、`/felis web` 等命令的调用被拒绝。 |
 | `FELIS_FACTOR_KEY` | 加密账户验证因素的密钥，至少 32 个字符。设置后不应更改。 |
+| `FELIS_SMTP_PASSWORD` | `felis.toml` 中 `[smtp]` 所用邮件服务的密码，仅在邮件服务需要登录时填写。 |
+
+修改 `.env` 后执行 `sudo docker compose up -d` 使其生效；`restart` 沿用原有的变量。
 
 ### 端口 {#ports}
 
@@ -202,7 +205,7 @@ sudo docker compose exec -u 0 felis-nano felis nano setup
 | `[server]` | `root_domain`：根域名。玩家面板为 `console.<根域名>`，管理控制台为 `op.console.<根域名>`。 |
 | `[database]` | `url`：PostgreSQL 连接地址。 |
 | `[auth]` | 可选。`panel_hostname`、`admin_hostname`、`client_ip_header` 与 `trusted_proxies`，含义与完整平台相同，见[配置参考](/reference/configuration#auth)。 |
-| `[smtp]` | 可选。邮件发送也可在面板的「平台设置 → 邮件服务」中配置。 |
+| `[smtp]` | 可选。密码写在 `.env` 的 `FELIS_SMTP_PASSWORD` 中。邮件发送也可在面板的「平台设置 → 邮件服务」中配置。 |
 | `[[auth_source]]` | 可选。认证源的初始列表；所有者在面板中保存列表后，以面板中的列表为准。 |
 
 ## 升级 {#upgrade}

@@ -8,7 +8,7 @@ searchWords:
 
 # Storage and disks {#storage}
 
-All data of Felis is stored under `/var/lib/rancher/k3s` on the host, by default on the same disk as the system. The disk usage of a single server is limited by its [disk quota](/en/guide/server-resources#disk-quota).
+All data of Felis is stored under `/var/lib/rancher/k3s` on the host, by default on the same disk as the system. The disk usage of a single server is limited by its [disk quota](/en/guide/server-resources#disk-quota). Files that a server writes outside its root folder, for example in `/tmp`, do not count towards the quota. They are limited to 5 GiB per server, and the system ends a server that exceeds this limit.
 
 With [controller high availability](/en/guide/distributed#controller-ha), the database, the backups, the image registry, the download cache and the uploads are stored under `/var/lib/longhorn` on every controller. Worlds are still stored under `/var/lib/rancher/k3s/storage`.
 
@@ -18,12 +18,13 @@ Run this on the host:
 
 ```bash
 df -h /var/lib/rancher
+df -i /var/lib/rancher
 sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*' | sort -h | tail
 ```
 
-The first command shows the free space, and the second one lists the largest directories. The name of a directory contains its purpose. For example, `pvc-<ID>_minecraft_felis-backups` holds the world backups.
+The first command shows the free space. The second one shows the free inodes: each file uses one, and once none is left, no file can be created even if there is free space. The third one lists the largest directories. The name of a directory contains its purpose. For example, `pvc-<ID>_minecraft_felis-backups` holds the world backups.
 
-The free space is also shown under **Platform status** on the dashboard and under **Maintenance & Backups → Status**.
+The free space is also shown under **Platform status** on the dashboard and under **Maintenance & Backups → Status**. The usage bars under **Status** turn yellow above 85% used and red above 90% used.
 
 ## Freeing disk space {#free-space}
 
@@ -38,7 +39,7 @@ Choose a method by how quickly it takes effect:
 | Delete container images that are no longer used | Run `sudo k3s crictl rmi --prune` on the host | Immediately |
 | Delete surplus database backups | **Maintenance & Backups → Backups → Database backups on this host → Delete** | Immediately |
 | Delete world backups | The **Backups** tab of the server, or the **Archives** page | Within 15 minutes |
-| Keep fewer backups per server | **Platform settings → Notifications and retention → Backup and audit retention** | After the next backup of each server |
+| Keep fewer backups per server | **Platform settings → Notifications and retention → Backup and audit retention** | At the next scheduled backup of each server, also while the backup store is full |
 | Keep fewer daily database backups | **Database backups on this host → Daily backup schedule** | After the next daily backup |
 | Enlarge the disk | [Enlarging the disk](#grow-disk) | When it has been enlarged |
 
@@ -62,10 +63,10 @@ When the disk is full, the panel and sign-in may be unavailable, and servers may
 | Free space | Effect |
 | --- | --- |
 | Below 15% | The watchdog sends a warning e-mail after 15 minutes; k3s starts to delete unused images |
-| Below 10% | Worlds cannot be backed up, modpacks cannot be uploaded, and restores that need more space are refused |
-| Below 5% | The watchdog sends a critical alert after 5 minutes; the system may stop running programs to protect the host, game servers first and the components of the platform last |
+| Below 10% | The watchdog sends a critical alert after 5 minutes; worlds cannot be backed up, modpacks cannot be uploaded, and restores that need more space are refused |
+| Below 5% | The system may stop running programs to protect the host, game servers first and the components of the platform last |
 
-Existing worlds and backups are not deleted because of a full disk.
+When less than 15% or 10% of the inodes are free, the watchdog sends the warning or the critical alert after the same waiting times. Existing worlds and backups are not deleted because of a full disk. When the data is on a separate disk, only the free space of that disk limits world backups and modpack uploads.
 
 ### If images are not restored automatically {#disk-full-images}
 
@@ -231,7 +232,7 @@ When [custom container images](/en/guide/platform-settings#runtime-mode) are tur
 ### Changing the upload storage {#change-upload-storage}
 
 ::: warning Caution
-The panel restarts briefly after the change. Existing uploads stay where they are and are not moved automatically.
+The panel restarts briefly after the change. Existing uploads stay where they are and are not moved automatically. The storage therefore cannot be changed while a modpack is waiting for review or being built. Review the submissions first, and wait for the builds to end or cancel them.
 :::
 
 1. Open **Platform settings → Access and security** and find **Upload storage**.
@@ -239,7 +240,7 @@ The panel restarts briefly after the change. Existing uploads stay where they ar
 3. Fill in **Endpoint**, **Bucket**, **Region** (if the provider requires it), **Access key ID** and **Secret access key**.
 4. Select **Apply storage** and confirm.
 
-Felis first writes and deletes a test object in the bucket. If this check fails, the previous setting is kept. The access key needs permission to read, write and delete in the bucket.
+Felis first writes and deletes a test object in the bucket. If this check fails, the previous setting is kept. The access key needs permission to read, write and delete in the bucket, and to list and abort multipart uploads. Without the latter, interrupted uploads leave unfinished parts in the bucket. As an alternative, a lifecycle rule of the bucket can abort incomplete multipart uploads automatically.
 
 ### Bucket credentials {#upload-credentials}
 
@@ -297,4 +298,4 @@ The space that the download cache may use is set with `artifacts.cacheGi` (a num
 - **Image registry**: unused images are removed every 6 hours, and their space is released every 24 hours. Images that were pushed within the last 24 hours, are on the whitelist or are used by a server are kept.
 - **Container images**: when more than 85% of the disk is used, k3s deletes unused images automatically.
 
-The watchdog continuously checks the disk that holds the k3s data directory; see [What the watchdog checks](/en/operations/monitoring#watchdog).
+The watchdog continuously checks the system disk and the disk that holds the k3s data directory; see [What the watchdog checks](/en/operations/monitoring#watchdog).

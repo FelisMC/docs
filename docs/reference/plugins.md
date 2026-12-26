@@ -35,7 +35,7 @@ description: Felis 的 Velocity、Limbo、Paper 插件与加载器模组：功�
 :::
 
 ::: danger 模组持有的令牌是真实凭据
-模组的令牌可以为任意 UUID 生成绑定码。能读取该服务器文件的人（服务器运维人员、服务器上的任意插件或模组、备份副本的持有人）都可以把尚未绑定的玩家账号绑定到自己的面板账户。只在信任其运维人员的服务器上安装模组，并使用 `limbo` 令牌：它只开放绑定码、绑定状态和黑名单接口。`velocity` 令牌还能批准管理员登录、为任意玩家唤醒或认领服务器，只应保留在游戏代理中。令牌可能泄露时，应立即从该服务器移除模组及其 `felis-link.properties`，并在[凭据轮换](/reference/configuration#rotate-credentials)中更换登录空间令牌。
+模组使用 `mod` 令牌，该令牌只能生成绑定码，但可以为任意 UUID 生成。能读取该服务器文件的人（服务器运维人员、服务器上的任意插件或模组、备份副本的持有人）都可以把尚未绑定的玩家账号绑定到自己的面板账户，或以该玩家账号创建面板账户。以该令牌生成的绑定码不能登录已有账户。只在信任其运维人员的服务器上安装模组。`velocity` 令牌还能批准管理员登录、为任意玩家唤醒或认领服务器，只应保留在游戏代理中。令牌可能泄露时，应立即从该服务器移除模组及其 `felis-link.properties`，并在[凭据轮换](/reference/configuration#rotate-credentials)中更换绑定模组令牌。
 :::
 
 ## Minecraft 版本 {#minecraft-versions}
@@ -88,7 +88,7 @@ sourceSets { main { java { srcDir '../shared/src/main/java' } } }
 路由受两个前置条件限制。任一条件不满足时路由安全关闭，`/link` 仍可使用：
 
 - **在线模式**：`velocity.toml` 中设置 `online-mode=true`。自动启动策略和白名单检查信任已验证的 UUID；离线模式下插件拒绝依据可伪造的身份路由，并记录错误。
-- **根域名**：部署的根域名，例如 `mc.example.net`。这是根域名进入代理的唯一位置，不编译进代码；未配置时，基于主机名的路由没有匹配依据，保持关闭。
+- **根域名**：部署的根域名，例如 `mc.example.net`。这是根域名进入代理的唯一位置，不编译进代码；未配置时，基于主机名的路由没有匹配依据，保持关闭。平台没有域名时，以 `mode=routing` 开启路由，玩家按玩家进入策略进入登录空间、大厅或默认服务器；平台自带的代理镜像已作此设置。
 
 启用路由后的行为：
 
@@ -112,7 +112,8 @@ Velocity 专用配置键与 `/link` 一样从 `felis-link.properties` 或环境�
 
 | 配置键 | 环境变量 | 含义 |
 | --- | --- | --- |
-| `root-domain` | `FELIS_ROOT_DOMAIN` | 路由使用的根域名，例如 `mc.example.net`。未设置时关闭路由 |
+| `root-domain` | `FELIS_ROOT_DOMAIN` | 路由使用的根域名，例如 `mc.example.net`。未设置时关闭路由，`mode` 为 `routing` 时除外 |
+| `mode` | `FELIS_PROXY_MODE` | 代理的工作方式。未设置时由 `root-domain` 决定是否路由；`routing` 表示没有 `root-domain` 时同样路由；`nano` 表示只处理登录，供 Felis-nano 使用。未设置 `mode` 与 `root-domain` 的代理保留自身的服务器与路由，只提供 `/link` 与 `/felis web op approve` |
 | `login-server` | `FELIS_LOGIN_SERVER` | 新连接必须经过的认证网关，默认 `login` |
 | `lobby-server` | `FELIS_LOBBY_SERVER` | 认证后、后端唤醒期间使用的等待服务器，默认 `lobby`，不得与 `login-server` 相同 |
 | `panel-hostname` | `FELIS_PANEL_HOSTNAME` | 玩家控制台域名，默认 `console.<root-domain>` |
@@ -121,7 +122,7 @@ Velocity 专用配置键与 `/link` 一样从 `felis-link.properties` 或环境�
 
 **负载限制**：felis-api 调用使用 8 个线程和 64 个等待槽。超过容量时立即拒绝：玩家收到“忙碌”提示，大厅消息得到 `busy` 错误，被丢弃的进服事件记录为警告。注册刷新（15 秒）和队列轮询（2 秒）在上一轮未结束时跳过本轮。操作类命令（`/link`、`/felis claim`、迁移、管理员批准）共用每名玩家的限额：初始 5 次，此后每 5 秒补充 1 次。大厅的 `felis:control` 消息也按玩家限流，菜单状态响应会缓存。
 
-**健康日志**：每个有活动的 10 分钟窗口输出一条 info 日志，只统计该窗口：
+**健康日志**：每 10 分钟输出一条 info 日志，只统计这 10 分钟，没有活动时同样输出：
 
 ```text
 Felis: last 10 min: felis-api calls=… (no answer=…, 4xx=…, 5xx=…, retried=…), avg=… ms, max=… ms, busy refusals=…, join-events failed=…, join-events dropped=…, transfers failed=…, server-list refreshes failed=…, waiting now=…
@@ -137,7 +138,7 @@ Felis: last 10 min: felis-api calls=… (no answer=…, 4xx=…, 5xx=…, retrie
 
 **消息帧。** 大厅发往代理的帧包括 `ListRequest`、`WakeRequest`、`ClaimRequest` 和 `StatusQuery`；代理发往大厅的帧包括 `ListUpdate`、`StatusUpdate`、`TransferReady` 和 `Error`。登录空间使用 `LoginRelease` 帧请求放行。代理只接受大厅和登录空间的 `felis:control` 消息，且各自只能发送属于自己的帧。
 
-`/menu` 发送 `ListRequest`，代理根据实际路由使用的注册表返回 `ListUpdate`，列出所有用户服务器，因此在面板中创建服务器后无需编辑大厅。列表优先显示玩家自己的服务器，并附带 felis-api 对当前玩家的判断：`owner`、`wake`、`owner_only`、`allowlist`、`retiring` 或 `start_failed`。该判断来自 `GET /api/v1/internal/player/menu-access/{uuid}`，每次打开菜单调用一次；felis-api 无法响应时只返回服务器名称，格子的操作交由实际的唤醒请求判断。菜单先为每台服务器绘制灰色的“加载中”格子（每页 45 个，底行为翻页箭头），再为每台服务器发送 `StatusQuery`，代理以 `StatusUpdate` 按阶段和归属更新格子。
+`/menu` 发送 `ListRequest`，代理根据实际路由使用的注册表返回 `ListUpdate`，列出所有用户服务器，因此在面板中创建服务器后无需编辑大厅。列表优先显示玩家自己的服务器，并附带 felis-api 对当前玩家的判断：`owner`、`wake`、`link_unconfirmed`、`owner_only`、`allowlist`、`retiring` 或 `start_failed`。该判断来自 `GET /api/v1/internal/player/menu-access/{uuid}`，每次打开菜单调用一次；felis-api 无法响应时只返回服务器名称，格子的操作交由实际的唤醒请求判断。菜单先为每台服务器绘制灰色的“加载中”格子（每页 45 个，底行为翻页箭头），再为每台服务器发送 `StatusQuery`，代理以 `StatusUpdate` 按阶段和归属更新格子。
 
 **防伪造。** 大厅消息中的 `player` 字段不被信任。代理根据插件消息实际到达的后端连接确定操作的玩家及其 UUID，服务端的自动启动策略和归属检查都基于这一已验证身份。消息的 `server` 字段只表示点击了哪个格子。因此，即使大厅被完全控制，也无法冒充其他玩家或直接访问 API。
 
@@ -147,10 +148,10 @@ Felis: last 10 min: felis-api calls=… (no answer=…, 4xx=…, 5xx=…, retrie
 | --- | --- | --- |
 | 已就绪（`ready`），任意访问判断 | **进入**（绿色） | `WakeRequest{server}` |
 | 可认领（`claimable`）：社区托管模式下没有所有者，且未受保护、不在等待释放或删除 | **认领并启动**（金色） | `ClaimRequest{server}` |
-| `retiring`、`start_failed`、`owner_only`、`allowlist` | **无法启动**（灰色，说明中显示原因） | 不发送消息；在聊天中说明原因，菜单保持打开 |
+| `retiring`、`start_failed`、`link_unconfirmed`、`owner_only`、`allowlist` | **无法启动**（灰色，说明中显示原因） | 不发送消息；在聊天中说明原因，菜单保持打开 |
 | 其他情况（`owner`、`wake` 或没有访问判断） | **启动**（红色） | `WakeRequest{server}` |
 
-玩家自己的服务器以 ★ 和“你的服务器”标记。状态行以玩家的语言显示运行中、启动中、停止中、已停止、启动失败或未知。“进入”和“启动”发送相同的 `WakeRequest`：服务器已在运行时，代理直接让玩家进入，任何已绑定的玩家都可以加入。拒绝以 `Error` 帧返回（例如 `not_linked`、`quota_exceeded`、`already_claimed`），并显示为易懂的提示，这是认领、配额和策略失败向玩家反馈的位置。认领因配额用尽、服务器已被认领、受保护或平台不开放认领而被拒绝时，代理仍按“启动”处理该请求，有权进入的玩家继续进服。服务器就绪时代理发送 `TransferReady`，随后传送玩家。
+玩家自己的服务器以 ★ 和“你的服务器”标记。状态行以玩家的语言显示运行中、启动中、停止中、已停止、启动失败或未知。“进入”和“启动”发送相同的 `WakeRequest`：服务器已在运行时，代理直接让玩家进入，任何已绑定的玩家都可以加入。拒绝以 `Error` 帧返回（例如 `not_linked`、`quota_exceeded`、`already_claimed`），并显示为易懂的提示，这是认领、配额和策略失败向玩家反馈的位置。认领因以下原因被拒绝时，代理仍按“启动”处理该请求，有权进入的玩家继续进服：账号尚未绑定或未在游戏内确认，配额用尽，账户设有 CPU 配额而服务器没有 CPU 上限，服务器已被认领或受保护，平台不开放认领。服务器就绪时代理发送 `TransferReady`，随后传送玩家。
 
 ## 构建 {#building}
 
@@ -214,12 +215,20 @@ Velocity、Limbo 和 Paper 插件已包含在 Felis 的镜像中。以下步骤�
 
 1. 把对应的 jar 放入服务器或代理的 `mods` 或 `plugins` 目录。
 2. 启动一次，生成 `config/felis-link.properties`（Velocity 为 `plugins/felis-link/felis-link.properties`）。
-3. 设置 `api-base-url` 和 `service-token`，或提供优先级更高的环境变量 `FELIS_API_BASE_URL` 和 `FELIS_SERVICE_TOKEN`。
+3. 设置 `api-base-url` 和 `service-token`，或提供优先级更高的环境变量 `FELIS_API_BASE_URL` 和 `FELIS_SERVICE_TOKEN`。`api-base-url` 必须是以 `http://` 或 `https://` 开头的完整地址，例如 `http://10.43.0.10:8081`；其他写法使加载失败，日志给出该配置项的名称。
 
-令牌是 felis-api 按调用方分配的内部令牌：游戏代理使用 `velocity` 令牌（Secret `felis/felis-service-token`），登录空间使用 `limbo` 令牌（`felis-limbo-token`），每个令牌只能访问自己的接口，用于其他调用方的接口时返回 `403 wrong_caller`。加载器模组只在开启 online-mode 的独立服务器上使用 `limbo` 令牌。令牌应作为机密保存。
+内部接口的地址是 Service `felis-api-internal` 的 ClusterIP，端口 `8081`，在主控上查看：
+
+```bash
+sudo k3s kubectl -n felis get svc felis-api-internal
+```
+
+该地址只能从运行 felis-api 的主机与获准的 Pod 访问，平台不向外发布此端口，因此加载器模组用于同一主机上的独立服务器。Felis-nano 的内部接口默认为 `127.0.0.1:8081`。
+
+令牌是 felis-api 按调用方分配的内部令牌：游戏代理使用 `velocity` 令牌（Secret `felis/felis-service-token`），登录空间使用 `limbo` 令牌（`felis-limbo-token`），加载器模组使用 `mod` 令牌（`felis-mod-token`）。每个令牌只能访问自己的接口，用于其他调用方的接口时返回 `403 wrong_caller`。`limbo` 令牌只为最近经平台进入的玩家生成绑定码，不能用于加载器模组；此前以其他令牌安装的模组须改用 `mod` 令牌。令牌应作为机密保存。
 
 从文件读取的令牌会随文件更新：代理或模组最多每秒重新读取一次文件，从下一次调用 felis-api 起使用新的 `service-token`，记录 `service-token reloaded from … (fingerprint …)`，已连接的玩家不受影响。来自环境变量 `FELIS_SERVICE_TOKEN` 的令牌在进程重启前保持不变。
 
-**Velocity**：还需在同一文件设置 `root-domain`（以及可选的 `lobby-server`），并确保 `velocity.toml` 中为 `online-mode=true`，才能启用路由。任一条件不满足时，代理仍提供 `/link`，但路由保持关闭，见 [Velocity 路由](#velocity-routing)。插件 ID 为 `felis-link`，因此配置目录为 `plugins/felis-link/`。集群中的游戏代理以环境变量接收这些设置，来源为 felis-api 维护的 ConfigMap `felis-velocity-link` 与 chart 的 Secret。
+**Velocity**：还需在同一文件设置 `root-domain`（平台没有域名时设置 `mode=routing`）以及可选的 `lobby-server`，并确保 `velocity.toml` 中为 `online-mode=true`，才能启用路由。任一条件不满足时，代理仍提供 `/link`，但路由保持关闭，见 [Velocity 路由](#velocity-routing)。插件 ID 为 `felis-link`，因此配置目录为 `plugins/felis-link/`。集群中的游戏代理以环境变量接收这些设置，来源为 felis-api 维护的 ConfigMap `felis-velocity-link` 与 chart 的 Secret。
 
 **Paper 大厅**：无需设置令牌，也无需维护服务器列表。菜单显示代理实际路由的服务器，由代理通过 `felis:control` 发送；`plugins/FelisPaper/config.yml` 中的 `servers:` 列表会被忽略，插件在启动时给出提示。大厅必须与后端位于同一个 Velocity 代理之后，只通过代理访问控制面，因此不需要自己的 `api-base-url` 或 `service-token`。该插件已打包进大厅镜像，见[大厅镜像](/reference/lobby)。

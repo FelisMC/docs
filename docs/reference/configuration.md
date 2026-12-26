@@ -35,11 +35,11 @@ Felis 的配置分为四层：
 | `registry.storageSize` | `20Gi` | 镜像仓库卷申请的容量。 |
 | `uploads.enabled`、`uploads.storageSize` | `true`、`5Gi` | 是否创建上传卷，以及其申请的容量。 |
 | `backups.enabled`、`backups.storageSize` | `true`、`20Gi` | 是否创建备份卷。数据库备份卷与世界归档卷各申请该容量。 |
-| `artifacts.enabled`、`artifacts.storageGi` | `true`、`10` | 是否部署服务端软件下载缓存 `felis-artifacts`，以及其卷申请的容量（GiB）。缓存不可用时，服务器直接从上游下载。 |
-| `artifacts.cacheGi` | 空 | 下载缓存可以使用的空间（GiB），留空时与 `artifacts.storageGi` 相同，可以随时更改。占用达到该值的 90% 时淘汰最久未用的文件。 |
+| `artifacts.enabled`、`artifacts.storageGi` | `true`、`10` | 是否部署服务端软件下载缓存 `felis-artifacts`，以及其卷申请的容量，填写不带单位的整数（GiB）。缓存不可用时，服务器直接从上游下载。 |
+| `artifacts.cacheGi` | 空 | 下载缓存可以使用的空间，填写不带单位的整数（GiB），留空时与 `artifacts.storageGi` 相同，可以随时更改。占用达到该值的 90% 时淘汰最久未用的文件。 |
 | `velocity.enabled` | `true` | 是否部署游戏代理、登录空间与正式大厅。 |
 | `velocity.gamePort` | `25565` | 游戏代理在节点上监听的端口。 |
-| `velocity.image`、`velocity.loginImage`、`velocity.lobbyImage` | 空 | 游戏代理、登录空间与正式大厅的镜像。留空时使用与 Felis 版本对应的官方镜像。felis-api 启动时把仍使用 Felis 镜像的登录空间与正式大厅切换到此处的镜像；在面板中改用其他镜像的保持该镜像。 |
+| `velocity.image`、`velocity.loginImage`、`velocity.lobbyImage` | 空 | 游戏代理、登录空间与正式大厅的镜像。留空时使用与 Felis 版本对应的官方镜像。felis-api 启动时把仍使用 Felis 镜像的登录空间与正式大厅切换到此处的镜像；在面板中改用其他镜像的保持该镜像，将此处的参数设为同一镜像后，重新随参数更新。 |
 | `velocity.xmx` | `512M` | 游戏代理的堆内存上限。在面板中设置过内存上限后以面板的值为准，见[调整游戏代理内存](/guide/requirements#proxy-heap)。 |
 | `velocity.lobbyEula` | `false` | 同意 Minecraft EULA 并在安装时启动正式大厅，等同于安装命令的 `--accept-eula`。 |
 | `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper`、`offsite` 的开关与 cron 表达式。`dbBackup` 还须开启 `backups.enabled`。在面板中设置过数据库每日备份时间后，`cronjobs.dbBackup.schedule` 不再生效，见[修改备份时间与份数](/operations/backup#daily-schedule)。 |
@@ -125,13 +125,35 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
 | --- | --- | --- |
 | `host` | — | 邮件中继主机。没有中继时不发送登录验证码与告警。 |
 | `port` | `587` | `587` 使用 STARTTLS；`465` 使用隐式 TLS。 |
-| `from` | — | 发件地址。设置了 `host` 时必须提供。 |
+| `from` | — | 发件地址。设置了 `host` 时必须提供。地址前的显示名称会被忽略。 |
 | `username` | — | 认证用户名。留空表示中继无需认证。 |
-| `password_ref` | — | 保存中继密码的环境变量名，其值来自 Secret `felis-smtp`。 |
-| `max_per_hour` | `120` | API 每小时发送邮件的全局上限，应不高于中继自身的限额。 |
+| `password_ref` | `FELIS_SMTP_PASSWORD` | 保存中继密码的环境变量名。集群安装只提供默认的变量，其值来自 Secret `felis-smtp`，见[中继密码](#smtp-password)。 |
+| `max_per_hour` | `120` | felis-api 每小时发送邮件的全局上限，验证码、账户通知与服务器通知合并计算，应不高于中继自身的限额。未登录时请求的登录验证码最多占用其中的 40%。 |
 | `require_tls` | 开启 | 中继端口不是 465 且不提供 STARTTLS 时，或中继证书无法验证时拒绝发送。关闭时仍在中继支持时加密连接，并接受自签名证书。 |
 
 在网页初始化或「平台设置 → 通知与保留 → 邮件服务」中保存的中继优先于 `[smtp]`。另见[邮件中继](/operations/monitoring#mail-relay)。
+
+#### 中继密码 {#smtp-password}
+
+在面板中保存的中继，其密码存放在数据库中，无需以下步骤。使用 `[smtp]` 配置需要认证的中继时，在主控上创建 Secret：
+
+1. 将密码写入仅 root 可读的文件，文件中只包含密码，末尾不换行。
+2. 创建或更新 Secret：
+
+   ```bash
+   sudo k3s kubectl -n felis create secret generic felis-smtp --from-file=password=<文件> \
+     --dry-run=client -o yaml | sudo k3s kubectl apply -f -
+   ```
+
+3. 重新运行[安装命令](/operations/upgrade#update)，同步 `minecraft` 命名空间中供提醒邮件使用的副本，再重启 felis-api：
+
+   ```bash
+   sudo k3s kubectl -n felis rollout restart deploy/felis-api
+   ```
+
+4. 删除保存密码的文件。
+
+删除 Secret `felis-smtp` 后，重新运行安装命令会同时删除 `minecraft` 命名空间中的副本。
 
 ### [[auth_source]] {#auth-source}
 
@@ -140,7 +162,7 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
 | 配置项 | 说明 |
 | --- | --- |
 | `tag` | 该认证源玩家 UUID 的永久命名空间。须唯一，不能包含 `:`，不能为 `mojang`。修改它（包括只改大小写）会使该认证源的所有玩家获得新的 UUID。 |
-| `prefix` | 1–4 个字母或数字，不区分大小写时须唯一。玩家名与某个 Mojang 账户，或与排在前面的认证源中的角色重名时加在名称前，例如 `LS_steve`。 |
+| `prefix` | 1–4 个字母或数字，不区分大小写时须唯一。玩家名与某个 Mojang 账户，或与排在前面的认证源中的角色重名时加在名称前，例如 `LS_steve`。角色名本身形如带前缀的名称时同样添加前缀，已使用该名称的玩家除外。加上前缀后的名称已被占用时，名称以该玩家 UUID 中的字符结尾。 |
 | `url` | 完整的 `hasJoined` 地址。须使用 `https://`；仅 localhost、回环地址或内网 IP 可使用 `http://`。不能包含查询字符串或片段。 |
 | `api_url` | 可选的 API 根地址，用于 `hasJoined` 路径不标准的认证源，供按名称或 UUID 查询角色时使用。此类认证源未填写该项时无法查询角色，排在其后的认证源的所有玩家均带有前缀。 |
 
@@ -159,7 +181,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | --- | --- | --- |
 | `local_path` | `/backups` | 世界归档卷在备份任务中的挂载路径，由 chart 写入。缺少该项或留空时同样使用默认值。 |
 | `retention` | `90d` | 已移除世界（因空闲被回收、被释放或被删除）的归档保留时长。 |
-| `warn_before` | `["3d", "1d"]` | 空闲世界被回收前多久向其所有者发送提醒邮件。世界在空闲 15 天后被回收。 |
+| `warn_before` | `["3d", "1d"]` | 空闲世界被回收前多久向其所有者发送提醒邮件。世界在空闲 15 天后被回收。最多发送两次提醒，每项须短于 15 天；多余或过长的项被忽略，并记入日志。 |
 | `max_local_bytes` | 无上限 | 备份存储的软上限，例如 `"50Gi"`。达到上限时，所有者备份和定时恢复点暂停，reaper 提前移除最早的所有者备份。 |
 | `manual_retention` | `30d` | 所有者备份的保留时长。 |
 | `manual_keep` | `5` | 每台服务器保留的所有者备份数量，超出时先删除最早的。 |
@@ -167,6 +189,8 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `scheduled_every` | `1d` | 为自上次恢复点以来有人游玩的世界创建恢复点的间隔。`"0s"` 表示关闭。 |
 | `scheduled_keep` | `7` | 每台服务器保留的恢复点数量。 |
 | `scheduled_retention` | `90d` | 每个恢复点的保留时长。 |
+
+`retention`、`manual_retention` 与 `scheduled_retention` 须大于零，时间跨度不能为负。`[archive]` 有误或无法读取面板中的保留设置时，reaper 不删除任何内容。
 
 面板中的「备份与审计保留」卡片会覆盖本表中除 `local_path` 与 `warn_before` 以外的全部配置项。另见[世界备份的类型](/operations/backup#world-backups)和[每日恢复点](/operations/backup#restore-points)。
 
@@ -228,13 +252,13 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `[velocity]` | `game_port` | 游戏代理监听的端口。使用 Helm 部署时以 Helm 参数 `velocity.gamePort` 为准。 |
 | `[velocity]` | `lobby_enabled` | 安装时同意 EULA 则为 `true`，否则为 `false`：此时正式大厅创建为停止状态，可在面板中启用。 |
 | `[velocity]` | `login_image`、`lobby_image` | chart 生成的文件不含这两项；登录空间与正式大厅的镜像由 Helm 参数 `velocity.loginImage`、`velocity.lobbyImage` 决定。 |
-| `[velocity]` | `game_version` | 可选。登录空间与大厅镜像对应的 Minecraft Java 版版本，面板据此显示玩家所需的客户端版本。未设置时使用当前 Felis 版本的登录空间与大厅镜像所对应的版本。 |
+| `[velocity]` | `game_version` | 可选。登录空间与大厅镜像对应的 Minecraft Java 版版本，面板据此显示玩家所需的客户端版本。未设置时使用当前 Felis 版本的登录空间与大厅镜像所对应的版本；Helm 参数 `velocity.loginImage` 指定了其他镜像时没有默认值，设置该项之前，面板将客户端版本显示为未配置。从其他镜像仓库引用本版本的官方登录空间镜像时，摘要相同，或名称为 `felis-login` 且标签与 Felis 镜像一致，即视为官方镜像。 |
 
 ## Secret 与数据卷 {#secrets-and-data}
 
 ### Secret {#secrets}
 
-以下 Secret 位于命名空间 `felis`，由 chart 在首次安装时生成，升级时沿用：
+以下 Secret 位于命名空间 `felis`。除表中另有说明的以外，均由 chart 在首次安装时生成，升级时沿用：
 
 | Secret | 内容 |
 | --- | --- |
@@ -243,10 +267,12 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `felis-db-jobs` | 数据库角色 `felis_jobs` 的用户名与密码。 |
 | `felis-factor-key` | 加密登录凭据所用的密钥。 |
 | `felis-service-token`、`felis-limbo-token`、`felis-build-token`、`felis-ops-token` | 游戏代理、登录空间、构建任务和运维操作访问内部 API 的令牌。 |
+| `felis-mod-token` | 集群外服务器上的[账号绑定模组](/reference/plugins#deploying)访问内部 API 的令牌。 |
 | `felis-forwarding-secret` | Velocity 转发密钥，`minecraft` 命名空间中另有一份副本。 |
 | `felis-registry-auth` | 镜像仓库的写入、构建与清理令牌。 |
 | `felis-api-tls` | 面板的 TLS 证书和私钥，见[自签名证书](/operations/access#tls)。 |
-| `felis-smtp`、`felis-uploads-s3` | 邮件中继密码与上传存储桶的凭据，由面板写入。 |
+| `felis-smtp` | `[smtp]` 所用中继的密码，由运维人员创建，见[中继密码](#smtp-password)。 |
+| `felis-uploads-s3` | 上传存储桶的凭据，由面板写入。 |
 | `felis-cloudflared` | Cloudflare Tunnel 的令牌，使用该访问方式时由面板写入。 |
 
 ::: danger 危险
@@ -263,8 +289,9 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | 代理令牌 | `felis-service-token` | 面板与游戏代理重启，代理上的玩家被断开。 |
 | 登录空间令牌 | `felis-limbo-token` 及其 `minecraft` 副本 | 面板与登录空间重启，登录空间中的玩家被断开。 |
 | 构建令牌 | `felis-build-token` 及其 `felis-build` 副本 | 面板短暂重启；正在获取构建上下文的构建需要重新发起。 |
+| 绑定模组令牌 | `felis-mod-token` | 面板短暂重启。将新令牌写入各服务器的 `felis-link.properties` 之前，使用该模组的服务器上 `/link` 不可用。 |
 | 镜像仓库凭据 | `felis-registry-auth` | 镜像仓库与面板重启，镜像推送短暂中断。 |
-| 转发密钥 | `felis-forwarding-secret` 及其 `minecraft` 副本 | 游戏代理与所有运行中的游戏服务器重启，所有玩家被断开。正在备份、恢复或写入文件的服务器保持运行，任务日志列出这些服务器，须在其操作结束后于面板中停止再启动。 |
+| 转发密钥 | `felis-forwarding-secret` 及其 `minecraft` 副本 | 游戏代理与所有运行中的游戏服务器重启，所有玩家被断开。正在备份、恢复或写入文件的服务器保持运行，任务日志列出这些服务器，须在其操作结束后于面板中停止再启动。自定义 jar 将密钥保存在平台不写入的文件中时，须自行更新，见[自定义 jar 的转发密钥](/guide/software#custom-jar-forwarding)。 |
 | 数据库密码 | `felis-db-password`，以及两份 `felis.toml` | 数据库角色 `felis` 的密码更换后，面板重启。新密码未能写入 `felis.toml` 时，任务恢复原密码。 |
 
 轮换以 `platform.host.rotate-token` 记入审计日志。chart 在升级时沿用 Secret 中的现值，因此轮换后的凭据在升级与重新运行安装器后保持不变。

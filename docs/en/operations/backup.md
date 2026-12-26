@@ -74,6 +74,8 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=db-backup --tail=5
 
 At the bottom of **Database backups on this host**, set the time of the daily backup and the number of backups to keep (1–365) under **Daily backup schedule**, then select **Save schedule**. The time is in the time zone of the host. The settings are kept after an upgrade.
 
+In regions with daylight saving time, a backup scheduled within the hour that is skipped when the clocks go forward does not run on that night. Time zones such as Athens, Helsinki and Kyiv skip 03:00; choose another time there.
+
 ### Content and retention {#bundle-contents}
 
 | Label | Created | Kept |
@@ -107,17 +109,30 @@ Then copy the `.tar` and `.sha256` files with `scp` or `rsync`. World backups ca
 
 ## Restoring the database {#restore-database}
 
-::: danger A restore discards all platform data created after the backup
-Accounts, changes of ownership, settings and audit records created after the backup are lost. World files are not affected, but servers created after the backup lose their owner record.
+::: danger A restore discards platform data created after the backup
+Accounts, changes of ownership, settings and audit records created after the backup are lost. World files are not affected.
 :::
 
-A restore of the database undoes a mistake or repairs damaged data. It cannot be used to return to an older version of Felis; see [Rolling back](/en/operations/upgrade#rollback).
+A restore of the database undoes a mistake or repairs damaged data. It cannot be used to return to an older version of Felis; see [Rolling back](/en/operations/upgrade#rollback). A backup created by a newer version of Felis is refused; upgrade Felis first. If the database cannot start, see [The platform database is damaged](/en/operations/troubleshooting#database-damaged).
+
+State after the restore:
+
+| Data | State after the restore |
+| --- | --- |
+| Accounts, passwords, API keys, collaborators and platform settings | As they were at the time of the backup. Rights and keys revoked since then are valid again and must be revoked again. |
+| Sessions and trusted devices | All ended. Every user must sign in again. |
+| Servers created after the backup | Kept, including schedules, collaborators and the [wake list](/en/guide/server-power#wake-list). Accounts that are not in the backup are removed from them. If the owner is not in the backup, the server has no owner and **Protected server** is turned on. |
+| Servers deleted after the backup | Remain deleted. |
+| World backups | All world backups that still exist are kept. |
+| Unfinished requests to delete or give up a server | Withdrawn. Submit them again if needed. |
 
 ### Steps {#restore-from-panel}
 
 1. Open **Maintenance & Backups → Backups**, find the backup under **Database backups on this host**, and select **Verify** first.
 2. Select **Restore** and enter the name of the backup to confirm.
 3. Wait until the panel has restarted, sign in again, and check the result in the task.
+
+While an off-site copy is running, the restore is refused. The error message contains the name of the job and the command that ends it. Wait until the copy has finished, or run the command, then restore again.
 
 During the restore, nobody can sign in to the panel or start servers. Servers that are already running, and the players on them, are not affected. Before the restore, the current database is saved as a **Pre-restore snapshot**. Restore this snapshot to undo the restore.
 
@@ -144,7 +159,8 @@ In **Community hosting**, the worlds of servers that nobody has joined for 15 da
 - The time starts again when a player joins or the server is claimed.
 - The world is archived before it is removed, and the archive is kept for 90 days by default; see [Archives of deleted servers](#archives). If archiving fails, the world is kept.
 - The login space, the lobby and servers with **Protected server** turned on are never reclaimed.
-- If the cleanup job has not run for more than 2 days, or the clock of the host has changed, existing announcements are withdrawn, and no world is announced or removed for one day. Backups do not expire during this pause. If the clock of the host is not synchronized, the pause ends one day after it has been synchronized.
+- If the cleanup job has not run for more than 2 days, or the clock of the host has changed, existing announcements are withdrawn, and no world is announced or removed for one day. Backups do not expire during this pause. If the clock of the host is not synchronized, the pause ends one day after it has been synchronized. After the pause, backups have the same remaining retention as before it. The cleanup of the audit log is paused in the same way.
+- During a [rebuild from the off-site copy](/en/operations/offsite#rebuild), the cleanup job does nothing. If the rebuild job never starts, it ends automatically after 48 hours and the cleanup resumes.
 
 To keep a world that nobody plays, join it once within 15 days or [download a backup](/en/guide/server-backups#download). The period of 15 days cannot be changed.
 
@@ -188,17 +204,24 @@ A backup contains all files of the server, so even a new Paper server takes abou
 | The server is running, on an ext4 file system | Twice the size of the world, plus 10% of the total disk size |
 | The server is running, on an XFS or Btrfs file system | The size of the world, plus 10% of the total disk size |
 
-If there is not enough space, the backup fails with `not enough free disk for the archive`.
+If there is not enough space, the backup fails with `not enough free disk for the archive`. The free space is checked while the backup is written as well: when less than 10% of the total disk size is left, the backup stops and the unfinished file is deleted.
 
 A restore that takes additional space must leave at least 10% of the total disk size free. Otherwise it fails with `not enough free disk to restore`, and the existing world is left unchanged.
 
 For ways to free space, see [Storage and disks](/en/operations/storage#free-space).
 
+### Time limits for backups and restores {#backup-time-limits}
+
+Depending on the size of the world, a backup or restore may run for 2 to 10 hours, after which it fails. A job that has not started running within 30 minutes is ended and shown as failed as well; for common causes, see [World backup failures](/en/operations/troubleshooting#backup-failures).
+
 ### Automatic daily backups {#restore-points}
 
 A scheduled backup is created automatically if the previous one is more than 24 hours old and a player has joined the server since then. In the platform settings, these backups are called **Scheduled restore points**. Only one server is backed up at a time on the whole platform. After a failure, the backup is tried again after about 6 hours. If a player tries to join a stopped server during its backup, a maintenance message is shown, and the player can join once the backup has finished.
 
-In Community hosting, no scheduled backups are created for servers without an owner.
+No scheduled backups are created for:
+
+- servers that failed to start; backups resume once the server has been stopped;
+- servers without an owner in Community hosting.
 
 ### Limits for manual backups {#manual-backups}
 
@@ -206,7 +229,9 @@ The shortest time between two manual backups, the number kept and the backup sto
 
 ### How a running server is backed up {#live-backups}
 
-When a running server is backed up, Felis uses RCON to write the data in memory to disk and to pause saving. It copies the world to a temporary location, resumes saving immediately, and creates the backup from the copy. The pause usually lasts a few seconds, and at most 5 minutes. If the copy takes longer than 5 minutes, or the server stops or restarts during the copy, the backup fails.
+When a running server is backed up, Felis uses RCON to write the data in memory to disk and to pause saving. It copies the world to a temporary location, resumes saving immediately, and creates the backup from the copy. The pause usually lasts a few seconds, and at most 5 minutes. If the copy takes longer than 5 minutes, or the server stops or restarts during the copy, the backup fails. The backup is recorded, and older backups are removed under the retention limits, only after the server has confirmed that saving stayed off during the copy.
+
+On one node, scheduled backups and failover replicas copy running servers one after another; servers whose turn has not come are backed up later. Manual backups do not wait.
 
 Database files maintained by plugins (SQLite, H2) are saved in the state they have at that moment and may be incomplete. For a fully consistent backup, stop the server first.
 
@@ -222,6 +247,9 @@ If a backup is refused, use the error code:
 
 - A restore replaces all files of the server. For the steps, see [Restoring a backup](/en/guide/server-backups#restore).
 - If a restore fails partway, the world may be incomplete, and the server cannot be started or backed up. Restore a backup again to solve this.
+- If the backup that a world was last restored from no longer exists and there is no newer backup, restoring the latest backup reports that only older backups are left. Choose one from the list of backups.
+- After a server has changed its owner, backups made before the change are available only to the previous owner and admins.
+- While a world is being backed up, restored, exported or modified, the server cannot be assigned to another account. It can be assigned once the operation has finished.
 - On the whole platform, at most four world exports and backup downloads run at the same time. Each user can run one at a time, and up to twelve per hour.
 - Downloading files on the **Files** tab occupies the world of the server. Starting the server and backing it up are refused in the meantime. To end it early, select **End download** under **Recent operations** on the **Backups** tab of the server. Downloading a backup does not occupy the world.
 
@@ -231,8 +259,10 @@ A deleted backup disappears from the list immediately, and the cleanup job delet
 
 ### Verification of backups {#store-maintenance}
 
-A SHA-256 checksum is recorded when a backup is created, and the cleanup job checks it again regularly. A backup that does not match is marked **Corrupt** and cannot be restored. A backup whose file is found to be damaged during a restore, a download, a stopped-server migration or a failover is marked **Corrupt** as well.
+A SHA-256 checksum is recorded when a backup is created, and the cleanup job checks it again regularly. A backup that does not match is marked **Corrupt** and cannot be restored. A backup whose file is found to be damaged during a restore, a download, a stopped-server migration, a failover or an off-site copy is marked **Corrupt** as well.
+
+While damaged backups exist, the Owner receives an alert e-mail that lists the servers concerned. Create a new backup of these servers, or keep an intact [off-site copy](/en/operations/offsite), then delete the damaged backups. The alert ends after that.
 
 ### Backup store cap {#retention}
 
-When the total size of the backups reaches the **Backup store cap (GiB)**, manual backups of regular users and scheduled backups are paused. The cap is divided equally among the owners who have backups; admins are not limited. If the cleanup job has to archive a world before removing it and there is not enough space, it deletes the oldest backups, starting with the owner who uses the most space. Archives of removed servers are not deleted for this reason.
+When the total size of the backups reaches the **Backup store cap (GiB)**, manual backups of regular users are paused, and scheduled backups are created only for servers that already have the full number of them, replacing the oldest one. The cap is divided equally among the users who own servers or backups; admins are not limited. The Owner receives an alert e-mail when the cap is reached. Raise the cap, reduce the number of backups kept per server, or delete backups. If the cleanup job has to archive a world before removing it and there is not enough space, it deletes the oldest backups, starting with the owner who uses the most space. Archives of removed servers are not deleted for this reason.

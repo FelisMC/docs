@@ -31,6 +31,7 @@ The message is "Connection timed out" or "Connection refused", or the server lis
 | "Invalid session", or a message that only online-mode clients are accepted | Sign in to the launcher again and retry. Offline accounts cannot connect. For an account from a third-party authentication site, the platform must have [added that site](/en/guide/player-entry#add-auth-source); see [Accounts from third-party authentication sites](/en/guide/players#no-premium-account). If the account and the site are in order, the platform Owner checks that the game identity is not on the [global blacklist](/en/guide/player-entry#blacklist). |
 | "Authentication servers are down" | Try again later. For a third-party authentication site, select **Test connection** under **Platform → Authentication sources** to check whether the site is available. |
 | "Outdated client" or "Outdated server" | Use the game version of the server. |
+| "You are logging in too fast, try again later." | Two sign-ins from the same public IP must be at least half a second apart. Connect again. |
 
 ## Refused while connecting {#join-refusals}
 
@@ -56,7 +57,10 @@ The message is "Connection timed out" or "Connection refused", or the server lis
 | « X » failed to start or stopped after crashing, and is no longer started automatically. The owner can check its log in the panel and start it again. | The server failed to start several times, or stopped after repeated crashes. | See [Server does not start](/en/guide/server-problems). |
 | « X » sat idle too long and its world is being archived, so it can't start. | Nobody joined the server for a long time, and its world is being moved to the archive. | See [Servers nobody joins](/en/guide/delete-server#idle-removal). |
 | « X » has been given up or is being deleted, so it can't be started. | The owner gave the server up, or an admin is deleting it. | Until it is processed, this can be [undone](/en/guide/delete-server#give-up-or-delete) on the server page. |
-| The node that runs « X » is offline, so it can't start right now. Please try again later. | In a distributed deployment, the node that runs the server has lost its connection to the platform. | Bring the node back online. If it cannot be recovered, perform a [manual failover](/en/guide/distributed#manual-failover). |
+| The node that runs « X » is unavailable, so it can't start right now. Please try again later. | In a distributed deployment, the node that runs the server has lost its connection to the platform or is not approved. | Bring the node back online. If it cannot be recovered, perform a [manual failover](/en/guide/distributed#manual-failover). |
+| « X » can't start: its disk is full, or its disk usage can't be confirmed. The owner has to free space in the panel first. | The files of the server exceed its [disk quota](/en/guide/server-resources#disk-quota), or the disk of the host is nearly full. | Delete files that are not needed on the **Files** tab, or raise the disk quota. |
+| The host is under maintenance, so « X » can't start right now. Please try again later. | The platform is carrying out a node operation such as a migration or failover. | Try again later. |
+| This Minecraft account was linked from the web console and hasn't been confirmed in game, so it can't start « X ». … | An admin linked this Minecraft account by its profile name and has not confirmed it with a binding code. | Run `/link` in the game and enter the code on the [**Account** page](/en/guide/account#link-existing). |
 | Couldn't start « X » right now. Try again shortly. | The start failed for another reason. | Try again later. If it continues, check the status of the server in the panel. |
 
 ## Waiting for a start {#waiting}
@@ -69,6 +73,7 @@ These messages mean that the server is starting. Stay connected:
 - "« X » timed out starting; retrying automatically (attempt N)…"
 - "« X » was started not long ago. It starts again once the start cooldown ends, and you'll be moved in when it's ready."
 - "« X » is still in its start cooldown. It starts once the cooldown ends, and you'll be moved in when it's ready."
+- "« X » is shutting down. It starts again afterwards, and you'll be moved in when it's ready."
 - "Couldn't reach « X »; trying again shortly…"
 - "Felis is temporarily unavailable. You're still waiting for « X » and will be moved in when it's ready."
 

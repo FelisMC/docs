@@ -24,6 +24,11 @@ Binding codes work for all accounts except those of the Owner and admins. The st
 
 In Team operations mode (the default), only admins and the owners and collaborators of servers can sign in to the panel. Other accounts see "The platform is running in team operations mode. Only administrators and assigned server collaborators may access the panel." An admin must first [add the account as a collaborator](/en/guide/collaborators#add-collaborator) of a server. If the [player entry policy](/en/guide/player-entry#entry-policy) requires a linked panel account, these accounts can still enter a binding code to complete the link. The page then shows **Minecraft account linked**, and the player can return to the game and enter the server.
 
+A binding code does not sign in directly in these cases:
+
+- **The code comes from the [link mod](/en/reference/plugins)**: a code obtained on a server outside the cluster that has the link mod can link an account, or create one at the first sign-in, but it cannot sign in to an existing account. To sign in to an existing account, run `/link` on a server of the platform or use another sign-in method.
+- **A staff member has linked the same character**: if an admin linked this character to their own account without confirming it in the game, the sign-in page refuses the code. A player who is not a staff member selects **I am not a staff member; continue**, which removes that link and completes the sign-in. A staff member uses **Operator sign-in** and then enters the code on the **Account** page.
+
 ### Other sign-in methods {#sign-in-again}
 
 A session renews itself while in use and ends after 12 hours without activity. The following methods can also be used to sign in again:
@@ -115,4 +120,4 @@ After a change of Minecraft account, all servers of the old panel account and th
 After the transfer, the old account is retired. Scheduled tasks of the transferred servers are turned off until the new account has reviewed and saved them again.
 :::
 
-If the quota of the new account is too small, the transfer is refused. Once the quota has been raised, the same code can be used again while it is valid; after that, issue a new one. The account of the platform Owner can only receive servers.
+If the quota of the new account is too small, the transfer is refused. Once the quota has been raised, the same code can be used again while it is valid; after that, issue a new one. If the quota of the new account includes a CPU total, every server to be transferred needs a CPU limit. Otherwise the transfer is refused and nothing is moved; the same code can be used again after an admin has set the limit in the server settings. The account of the platform Owner can only receive servers.

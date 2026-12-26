@@ -30,6 +30,8 @@ description: 可选的核心与版本，更换核心、游戏版本或 Java 版�
 | 旧版本的服务端文件 | 由平台移除。 |
 | 玩家的背包、权限与白名单 | 在接入与不接入身份转发的核心之间更换时，玩家 UUID 发生变化，原有数据不再对应，见[玩家身份](#identity)。 |
 
+Paper 与 Purpur 自 1.19 起将 `paper.yml` 导入 `config` 目录，反透视列表中有未知的方块名时停止启动。更换到这些版本时，平台将列表中常见的旧方块名（Minecraft 1.13 之前的名称）改为现用名称。启动失败且控制台出现 `Missing value in Registry` 时，在 `config/paper-world-defaults.yml` 的 `anti-xray` 部分更正该行所示的方块名。
+
 使用镜像运行的服务器在同一位置选择「改用服务端软件」，此时还须同意 Minecraft EULA。平台启用自定义容器镜像后，该位置改为「运行方式」选项，管理员可以在「服务端软件」与「白名单镜像」之间更换。
 
 ### 下界与末地的目录 {#dimensions}
@@ -111,7 +113,7 @@ jar 须满足以下要求：
 | Forge | 1.15.2 及以上版本，且 Proxy Compatible Forge 发布了对应的游戏版本。 |
 | NeoForge | Proxy Compatible Forge 发布了对应的游戏版本。 |
 | 原版 | 不接入。 |
-| 自定义 jar | 平台不配置转发，须自行安装并配置 Velocity 现代转发。 |
+| 自定义 jar | 平台不启用转发，须自行安装并配置 Velocity 现代转发，见[自定义 jar 的转发密钥](#custom-jar-forwarding)。 |
 
 所需的转发组件由平台从 Modrinth 安装，无需手动操作。组件位于 `mods` 目录，文件名以 `felis-managed-` 开头。所有者自行放入同一组件时，平台使用所有者的副本。
 
@@ -120,6 +122,16 @@ LuckPerms 等模组在登录阶段读取玩家数据，要求转发组件提前�
 离线模式 UUID 与正版 UUID 不同。背包、权限与白名单按 UUID 记录，更换为接入转发的版本后不会自动迁移。
 
 Forge 1.12.2 及更早版本的客户端安装模组后，不能经游戏代理进入服务器。
+
+### 自定义 jar 的转发密钥 {#custom-jar-forwarding}
+
+以下任一文件已启用 Velocity 现代转发时，平台在每次启动前将当前的转发密钥写入该文件，其余设置保持不变：
+
+- `config/paper-global.yml`；
+- `paper.yml`；
+- `config/proxy-compatible-forge.toml`。
+
+由 Paper、Purpur、Forge 或 NeoForge 更换为自定义 jar 的服务器通常已有上述文件。转发密钥保存在其他位置时（例如 `config/FabricProxy-Lite.toml`），须自行填写，并在更换密钥后自行更新，见[轮换凭据](/reference/configuration#rotate-credentials)。
 
 ::: warning Forge 1.13 至 1.20.1
 这些版本的客户端从登录空间或等待空间转入服务器时可能失败，因为转入需要代理侧的 Ambassador 插件，Felis 的代理未安装该插件。直接加入运行中的服务器不受影响；服务器由休眠唤醒时，玩家可能需要在启动完成后重新连接。
@@ -164,5 +176,10 @@ Forge 1.12.2 及更早版本的客户端安装模组后，不能经游戏代理�
 | `cache/` | Paper 与 Purpur 启动时生成的文件。 |
 | `eula.txt` | 按创建服务器时的确认写入。 |
 | `server.properties` 中的 `server-ip`、`server-port`、`online-mode`、`enable-status` 与 RCON 设置 | 每次启动时重新写入，见[由平台管理的设置](/guide/game-settings#managed)。 |
+
+更换为自定义 jar 后，平台不再更新 `mods` 目录中的组件：
+
+- 平台安装的 FabricProxy-Lite 在下次启动时删除，因为它在没有转发密钥时拒绝所有玩家。`config/FabricProxy-Lite.toml` 中填有密钥时保留。
+- Fabric API、Quilted Fabric API 与 Proxy Compatible Forge 保留，可以自行更新或删除。
 
 世界备份包含整个世界卷，包括上述文件。运行时镜像由平台复制到集群内的镜像仓库，相关错误见[Java 运行时不可用](/operations/troubleshooting#runtime-unavailable)。

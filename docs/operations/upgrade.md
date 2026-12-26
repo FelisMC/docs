@@ -51,13 +51,18 @@ searchWords:
 
 6. **升级工作节点**（仅多机部署）。安装器列出需要升级的工作节点与命令，在每台工作节点上运行该命令，见[升级 k3s](#k3s)。
 
+从 v0.1.0 或更早的开发快照升级后，所有者与管理员的 Minecraft 关联可能显示为「未在游戏内确认」，因为当时的记录中没有游戏内绑定码。确认之前，该角色在游戏内不具有管理员权限，也不能批准管理员登录。使用该角色在游戏中执行 `/link`，并在[「账户」页面](/guide/account#link-existing)输入绑定码，每个账户只需确认一次。
+
+从 v0.1.0 升级且配置了多个认证源时，角色名以某个已配置的前缀加下划线开头的第三方玩家，在升级后首次加入时名称会添加前缀。未启用身份转发的服务器按名称识别玩家，此类玩家的背包、管理员权限与白名单条目不会随新名称转移。
+
 ### 维护窗口 {#update-window}
 
 所有者可以在「维护与备份 → 版本更新 → 维护窗口（可选）」中设置开始与结束时间：
 
 - 窗口开始前，在主控上运行的安装命令停止，不做任何更改。
 - 窗口开始后不再限制，窗口结束后同样可以升级。
-- 面板的后端服务停止，或安装命令用于[加入新主控](/guide/distributed#controller-ha-install)时，不检查维护窗口。
+- 安装命令用于[加入新主控](/guide/distributed#controller-ha-install)时同样受维护窗口限制。
+- 面板的后端服务停止时，不检查维护窗口。安装命令启动了停止的 k3s 时，最多等待面板一分钟，仍无响应时显示警告并继续。
 
 须在窗口开始前升级时，在安装命令的 `sudo` 之后加入 `FELIS_IGNORE_MAINTENANCE_WINDOW=1`。以开发快照为例：
 
@@ -73,6 +78,8 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.s
 | --- | --- | --- |
 | `the maintenance window … has not opened yet` | 面板中设置的维护窗口尚未开始，主机未作任何更改。提示中的时间为 UTC，面板按浏览器所在时区显示 | 等待窗口开始，或按[维护窗口](#update-window)中的命令升级 |
 | `an older version cannot use the database of a newer one` | 安装命令对应的发布版本早于已安装的版本，例如在开发快照上执行了发布版本的命令。Felis 未作任何更改 | 使用与安装时相同的通道重新运行 |
+| `api.github.com did not tell whether … is newer` | 已安装开发快照，而主机无法从 api.github.com 取得两个版本的先后顺序。Felis 未作任何更改 | 恢复对 api.github.com 的访问后重新运行，或附加 `--dev` 运行。确认该发布版本较新时，在 `sudo` 之后加入 `FELIS_SKIP_VERSION_CHECK=1` |
+| `PostgreSQL was down when this upgrade began` 的警告 | 升级开始时数据库没有运行，等待约 3 分钟后仍无响应，因此没有创建升级前的数据库备份 | 无需处理。升级后确认数据库恢复正常，并[立即备份](/operations/backup#bundle-schedule) |
 | `pre-upgrade hooks failed` | 升级前的数据库备份失败。数据库与平台组件仍为原版本并继续运行，k3s 可能已经升级 | 见[数据库备份过期](/operations/troubleshooting#database-backup-overdue) |
 | `felis-api did not become Ready in time` | 面板未能在 5 分钟内启动 | 执行 `sudo felis status` 与 `sudo felis logs` 查看原因，见[平台服务未运行](/operations/troubleshooting#services-down) |
 | `felis-api` 停留在 `Init:` 状态 | 数据库结构更新失败 | 执行 `sudo k3s kubectl -n felis logs deploy/felis-api -c migrate`，见[数据库不可用](/operations/troubleshooting#database-unavailable) |
@@ -100,11 +107,18 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.s
 
 3. 执行 `sudo felis status`，确认面板已启动。
 
-日志显示 `database schema is newer than this felis build` 时，说明数据库结构已更新，不能退回该版本。重新运行安装命令，恢复到新版本。
+日志显示 `database schema is newer than this felis build` 时，说明数据库结构已更新，不能退回该版本。重新运行安装命令，恢复到更新数据库的版本或更高版本。
 
-恢复升级前的数据库备份同样不能退回旧版本：新版本启动时会再次更新数据库结构。
+在面板中恢复升级前的数据库备份同样不能退回旧版本：新版本启动时会再次更新数据库结构。
 
-回滚不影响世界与面板中保存的设置。[每日备份计划](/operations/backup#daily-schedule)例外：每日备份的时间与保留份数恢复为所退回修订的设置，须在面板中重新保存。退回早期修订后，建议在「平台设置 → 访问与安全」中[轮换凭据](/reference/configuration#rotate-credentials)。
+回滚不影响世界与面板中保存的设置。访问方式与每日备份的时间由面板在启动后自动恢复为所保存的设置，通常在一分钟内完成。退回早期修订后，建议在「平台设置 → 访问与安全」中[轮换凭据](/reference/configuration#rotate-credentials)。
+
+退回的版本早于具有该功能的版本时，访问方式与每日备份的时间保持为所退回修订的设置，面板证书同样恢复为当时的证书。每日备份的时间与份数须在面板中重新保存。面板无法打开时，执行以下命令开放直接访问，再在面板中重新应用访问方式：
+
+```bash
+sudo k3s kubectl -n felis patch svc felis-api --type merge -p \
+  '{"spec":{"type":"NodePort","externalTrafficPolicy":"Local","ports":[{"name":"https","port":443,"targetPort":"https","nodePort":30443}]}}'
+```
 
 ## 查看可用版本 {#component-versions}
 
@@ -127,7 +141,7 @@ sudo k3s kubectl -n felis create job felis-update-check-$(date +%s) --from=cronj
 工作节点上的 k3s 须单独升级。主控升级完成后，在每台工作节点上运行安装器显示的命令。开发快照的命令为：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker --dev
 ```
 
 节点上运行的服务器不会停止。节点的 k3s 缺失或损坏时，该命令重新安装 Felis 要求的版本；主控的 k3s 低于该版本时，随后须升级主控。查看各节点的版本：
@@ -164,11 +178,12 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- rm -rf /var/
 
 | 组件 | 升级时的行为 |
 | --- | --- |
-| 面板 | 停止后更新数据库结构，再启动新版本 |
+| 面板 | 停止后更新数据库结构，再启动新版本。升级前已打开的页面提示面板已更新，刷新后继续使用 |
 | 游戏代理 | 重新启动，断开全部玩家 |
 | 登录空间与大厅 | 重新启动 |
 | 用户的服务器 | 继续运行，下次启动时使用新版本的平台组件。新版本更改了服务器的运行方式时，重启一次 |
 | 数据库与镜像仓库 | 仅在新版本更换其镜像时重新启动 |
+| Cloudflare 连接器 | 新版本更换其镜像时，在面板启动约一分钟后更新：新连接器连上 Cloudflare 后，旧连接器才停止，面板保持可访问 |
 
 ### 开发快照 {#dev-channel}
 
@@ -179,7 +194,9 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
   -n felis --reset-then-reuse-values --version 0.0.0-main.<UTC 时间>
 ```
 
-使用开发快照的平台不附加 `--dev` 运行安装命令时，会改为安装最新的发布版本。
+提示集群中的 `MinecraftServer` CRD 较旧时，Helm 没有作任何更改。先执行提示中的 `helm show crds …` 命令，再重新执行以上命令。主机上的 Helm 为 4.x 版本时，须在 `helm upgrade` 之后附加 `--server-side=false`。
+
+使用开发快照的平台不附加 `--dev` 运行安装命令时，仅当最新的发布版本比已安装的快照新，才会安装该发布版本；否则安装器停止运行，Felis 保持不变。
 
 ### 安装器执行的步骤 {#upgrade-steps}
 
@@ -188,6 +205,6 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
 3. 备份平台数据库（标签 `pre-migrate`，保留最近 10 份）。失败时停止升级。通过 Helm 参数停用了数据库每日备份时，以及启用该备份的那一次升级，不创建此备份，升级前须准备主机快照。
 4. 更新各组件。沿用面板中的设置与此前设置的 Helm 参数。
 5. 更新数据库结构，启动面板，最长等待约 5 分钟。
-6. 将服务器所需的 Java 运行时复制到镜像仓库，并创建一份数据库备份。
+6. 将服务器所需的 Java 运行时复制到镜像仓库。最近 24 小时内没有完成过每日备份时，创建一份数据库备份。
 
 安装器不检查剩余磁盘空间。

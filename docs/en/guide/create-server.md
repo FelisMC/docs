@@ -42,7 +42,7 @@ In Community hosting, a server that no player has joined for 15 days in a row is
 | Server owner | Shown to admins only in Community hosting, and defaults to the current account. With **Unassigned; available to claim**, the server waits to be claimed. The platform Owner can also choose **Another account**. |
 | Execution node | Shown to admins only in a [multi-node deployment](/en/guide/distributed#overview). |
 | Memory | In GiB, at least 1; decimals are allowed. The default is 4 or the memory still available, whichever is smaller. The Java heap is sized from it. |
-| CPU limit (cores) | Shown only if the account's quota includes a CPU total. The default is 1 or what is left of the quota, whichever is smaller; decimals are allowed. |
+| CPU limit (cores) | Decimals are allowed. Admins and the platform Owner can leave the field empty for no limit. For other accounts, the field is shown only if the quota includes a CPU total. It is then required, and defaults to 1 or what is left of the quota, whichever is smaller. |
 | Storage | In whole GiB, 10 by default; see [Disk quota](/en/guide/server-resources#disk-quota). |
 | Autostart policy | The default depends on who creates the server: **Public** for admins in Team operations mode, **Wake list** for admins in Community hosting, and **Owner only** for self-service creation. |
 
@@ -67,7 +67,7 @@ Servers created this way can only use server software. Their **Autostart policy*
 Admins can create servers without an owner for other accounts to claim. The account that claims the server becomes its owner. Claiming is available only in Community hosting, under these conditions:
 
 - The account has [linked a Minecraft account](/en/guide/account#account-linking).
-- The total resources after claiming stay within the account's [quota](/en/guide/server-resources#quotas).
+- The total resources after claiming stay within the account's [quota](/en/guide/server-resources#quotas). If the quota includes a CPU total, an admin must have set a CPU limit for the server.
 - The server is not waiting to be reclaimed or deleted, and [**Protected server**](/en/guide/servers#permissions) is off.
 
 A server can be claimed in any of these ways:
@@ -85,4 +85,4 @@ A server that runs from an image can use only enabled images on the [image white
 - For a whitelist entry that ends in `:*`, enter the **Image tag**, for example `1.21`.
 - The server is pinned to the build that the image tag pointed to at creation. Later updates of the tag do not affect existing servers. If the registry of an external image requires a login or cannot be reached, the build cannot be pinned, and the image is pulled by tag.
 - After the image is changed on the **Settings** tab, or the same tag is selected again, the server uses the build the tag currently points to. Back up the world first, then select **The world is backed up. Change the image**.
-- For images based on Paper, Felis writes the identity forwarding configuration before each start. Other images must read the environment variable `FELIS_FORWARDING_SECRET` and enable Velocity modern forwarding themselves, or use [legacy forwarding](/en/guide/server-settings#forwarding-mode).
+- For images based on Paper, Felis writes the identity forwarding configuration before each start. Paper 1.13 to 1.18 creates its configuration file only during the first start, so players can enter such a server through the proxy after it has been restarted once. Other images must read the environment variable `FELIS_FORWARDING_SECRET` and enable Velocity modern forwarding themselves, or use [legacy forwarding](/en/guide/server-settings#forwarding-mode).

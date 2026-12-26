@@ -96,7 +96,7 @@ Limbo 没有 RCON，无法使用 Felis 通常的 RCON 就绪探测；仅检查 T
 3. 需要时添加兼容 Limbo 的插件。Paper 世界 ZIP 和 Paper 插件无法在 Limbo 中使用。
 4. 启动登录空间。
 
-页面还提供运行日志、备份与恢复，以及镜像与资源设置。felis-api 每次启动时把登录空间切换回 Helm 参数 `velocity.loginImage` 指定的镜像，长期使用自定义镜像时请设置该参数，见[构建镜像](#build)。Limbo 不支持 RCON 命令，控制台只显示日志，配置需通过文件管理修改。使用自定义镜像时，必须保留 Felis 登录插件，并支持游戏代理使用的转发协议。
+页面还提供运行日志、备份与恢复，以及镜像与资源设置。在此选择的镜像在 felis-api 重启和 Felis 升级后保持不变，不再随版本更新，felis-api 的日志会注明所用镜像。将 Helm 参数 `velocity.loginImage` 设为同一镜像后，登录空间重新跟随该参数，见[构建镜像](#build)。Limbo 不支持 RCON 命令，控制台只显示日志，配置需通过文件管理修改。使用自定义镜像时，必须保留 Felis 登录插件，并支持游戏代理使用的转发协议。
 
 ## 构建镜像 {#build}
 
@@ -132,7 +132,7 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
   --set velocity.loginImage=registry.example.com/felis/limbo:demo
 ```
 
-felis-api 重启后把登录空间切换到新镜像。镜像应存放在镜像仓库中：kubelet 在镜像垃圾回收后需要重新拉取，只导入 containerd 的镜像被回收后无法恢复。该参数在重新运行安装命令和升级后继续生效。
+felis-api 重启后把登录空间切换到新镜像；登录空间正在使用从面板选择的其他镜像时保持不变，需要在面板中改为该镜像。镜像应存放在镜像仓库中：kubelet 在镜像垃圾回收后需要重新拉取，只导入 containerd 的镜像被回收后无法恢复。该参数在重新运行安装命令和升级后继续生效。
 
 ## 运行要求 {#runtime-requirements}
 

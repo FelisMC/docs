@@ -49,6 +49,8 @@ sudo felis setup-link -new-link
 
 Without a domain, `-public-host <public IP>` can be added to set the address of the new link. Once the Owner has a sign-in method, this command no longer creates a link; if sign-in is impossible, see [Recovering Owner access](/en/operations/owner-recovery).
 
+If the link is no longer valid and the browser is already signed in to an account, the page reports that the link was refused and offers to continue as that account. The existing sign-in is not affected.
+
 If the page does not open, see [The panel does not open](/en/operations/troubleshooting#panel-unreachable).
 
 ## Completing the setup {#setup-wizard}
@@ -66,6 +68,8 @@ The **Instance initialization** page has five steps. Only the last one, **Admin 
 ::: warning Save each step separately
 **Next** does not save the changes of the current step. After changing a setting, first select the save button of that step: **Apply access method**, **Set domain**, **Apply storage**, **Save mode & components** or **Check and save**. If there are unsaved changes, a confirmation dialog appears before the step is left.
 :::
+
+When a changed runtime mode is saved in the **Deployment mode** step, a dialog lists the settings that change with it and asks for confirmation; see [Runtime mode](/en/guide/platform-settings#runtime-mode).
 
 After a domain has been set or the access method changed, the panel restarts and may use a new address. Follow the instructions on the page.
 
@@ -152,6 +156,7 @@ Environment variables are written between `sudo` and `bash`, for example `sudo F
 | `FELIS_CLI_SHA256` | None | Same as `--cli-sha256` |
 | `FELIS_NAMESPACE` | `felis` | Namespace of the control plane. It is recorded on the host at installation and need not be given for upgrades. Give the same value when reinstalling after an [uninstall that kept the data](/en/operations/uninstall#reinstall), and when the install command first runs on another controller. With another name, replace `-n felis` with it in the commands of this documentation. |
 | `FELIS_IGNORE_MAINTENANCE_WINDOW` | `0` | `1` runs the install command even before the maintenance window set in the panel has started; see [Maintenance window](/en/operations/upgrade#update-window) |
+| `FELIS_SKIP_VERSION_CHECK` | `0` | `1` continues the installation when GitHub does not tell whether the release is newer than the installed development snapshot. A version known to be older is still refused |
 | `INSTALL_K3S_VERSION` | Version built into the installer | When changing it, also provide the checksum of the k3s install script in `FELIS_K3S_INSTALL_SHA256` |
 | `HELM_VERSION` | Version built into the installer | When changing it, also provide the checksum of the archive in `FELIS_HELM_SHA256` |
 | `FELIS_CHART_OCI` | `oci://ghcr.io/felismc/charts/felis` | Address of the Helm chart, for a self-hosted mirror |

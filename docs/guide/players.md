@@ -62,7 +62,7 @@ Felis 不接受离线账号（通常称为「盗版」）。没有 Mojang／Micr
 
 使用其他认证站时，在启动器中添加认证服务器，填写该认证站提供的 Yggdrasil API 地址。LittleSkin 的地址为 `https://littleskin.cn/api/yggdrasil`。
 
-角色名与某个正版玩家或另一认证站的角色重名时，游戏内名称可能带有前缀，例如 `LS_Steve`，见[添加第三方认证站](/guide/player-entry#add-auth-source)。
+角色名与某个正版玩家或另一认证站的角色重名时，游戏内名称可能带有前缀，例如 `LS_Steve`；该名称也已被使用时，末尾另外添加 UUID 的前六位。规则见[添加第三方认证站](/guide/player-entry#add-auth-source)。
 
 ## 客户端版本 {#client-version}
 
@@ -99,7 +99,7 @@ Forge 1.13 至 1.20.1 的客户端从登录空间或等待空间转入服务器�
 | --- | --- |
 | `/link` | 获取绑定码，用于登录面板或关联面板账户。 |
 | `/menu` | 在正式大厅中打开服务器菜单。 |
-| `/invite <玩家>` | 邀请一名在线玩家来到当前服务器；被邀请者使用 `/invite accept` 接受或 `/invite deny` 拒绝。 |
+| `/invite <玩家>` | 邀请一名在线玩家来到当前服务器；被邀请者使用 `/invite accept` 接受或 `/invite deny` 拒绝。使用[主控高可用](/guide/distributed#controller-ha)时，只能邀请从同一台主控进入的玩家。 |
 | `/felis go <服务器>` | 前往指定的服务器；服务器未运行时先启动，就绪后自动进入。 |
 | `/felis server` | 列出代理已知的服务器。 |
 | `/felis lobby` | 回到正式大厅。 |

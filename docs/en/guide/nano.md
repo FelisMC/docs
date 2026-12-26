@@ -55,7 +55,7 @@ The container runs as UID 65532 and mounts `felis.toml` and the `certs/` directo
    FELIS_FACTOR_KEY=<random string of at least 32 characters>
    ```
 
-   Random strings can be generated with `openssl rand -hex 32`. See [Deployment variables](#variables) for what each variable means.
+   Random strings can be generated with `openssl rand -hex 32`. If the `[smtp]` section of the [configuration file](#configuration) has a user name, also add `FELIS_SMTP_PASSWORD` with the password of the mail service. See [Deployment variables](#variables) for what each variable means.
 
 3. Create `felis.toml`. The password in the database URL is the same as `FELIS_DB_PASSWORD`, and the hostname is `postgres`:
 
@@ -96,6 +96,9 @@ The container runs as UID 65532 and mounts `felis.toml` and the `certs/` directo
 | `FELIS_DB_PASSWORD` | Password of the `felis` role in PostgreSQL, also written into the database URL in `felis.toml`. |
 | `FELIS_SERVICE_TOKEN` | Token the proxy plugin uses for the internal API; the same as `service-token` in the plugin settings. When unset, calls from commands such as `/link` and `/felis web` are refused. |
 | `FELIS_FACTOR_KEY` | Key that encrypts account verification factors, at least 32 characters. Do not change it once set. |
+| `FELIS_SMTP_PASSWORD` | Password for the mail service in the `[smtp]` section of `felis.toml`. Needed only if the mail service requires a login. |
+
+After editing `.env`, run `sudo docker compose up -d` to apply it; `restart` keeps the previous variables.
 
 ### Ports {#ports}
 
@@ -202,7 +205,7 @@ When `felis.toml` has an `[smtp]` section, the setup page sends a code to the e-
 | `[server]` | `root_domain`: the root domain. The player panel is `console.<root domain>` and the operator console `op.console.<root domain>`. |
 | `[database]` | `url`: the PostgreSQL connection URL. |
 | `[auth]` | Optional. `panel_hostname`, `admin_hostname`, `client_ip_header` and `trusted_proxies`, as on the full platform; see the [Configuration reference](/en/reference/configuration#auth). |
-| `[smtp]` | Optional. Mail delivery can also be configured in the panel under **Platform settings → Mail delivery**. |
+| `[smtp]` | Optional. The password goes into `FELIS_SMTP_PASSWORD` in `.env`. Mail delivery can also be configured in the panel under **Platform settings → Mail delivery**. |
 | `[[auth_source]]` | Optional. The initial list of authentication sources; once the Owner saves a list in the panel, the panel's list applies. |
 
 ## Upgrading {#upgrade}

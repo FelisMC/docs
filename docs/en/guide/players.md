@@ -63,7 +63,7 @@ The steps for LittleSkin and HMCL are:
 
 For another site, add an authentication server in the launcher and enter the Yggdrasil API address provided by that site. The address of LittleSkin is `https://littleskin.cn/api/yggdrasil`.
 
-If the profile name is the same as that of a player with a Minecraft account or of a profile on another site, the name in the game may have a prefix, for example `LS_Steve`; see [Adding a third-party authentication site](/en/guide/player-entry#add-auth-source).
+If the profile name is the same as that of a player with a Minecraft account or of a profile on another site, the name in the game may have a prefix, for example `LS_Steve`. If that name is taken as well, the first six characters of the UUID are added. For the rules, see [Adding a third-party authentication site](/en/guide/player-entry#add-auth-source).
 
 ## Client version {#client-version}
 
@@ -100,7 +100,7 @@ These commands work on all servers, except `/menu`, which works only in the lobb
 | --- | --- |
 | `/link` | Shows a binding code for signing in to the panel or linking a panel account. |
 | `/menu` | Opens the server menu in the lobby. |
-| `/invite <player>` | Invites an online player to the current server. The invited player runs `/invite accept` or `/invite deny`. |
+| `/invite <player>` | Invites an online player to the current server. The invited player runs `/invite accept` or `/invite deny`. With [controller high availability](/en/guide/distributed#controller-ha), only players who joined through the same controller can be invited. |
 | `/felis go <server>` | Goes to the given server. If it is not running, it is started first and the player is moved in when it is ready. |
 | `/felis server` | Lists the servers known to the proxy. |
 | `/felis lobby` | Returns to the lobby. |

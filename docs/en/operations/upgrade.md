@@ -51,13 +51,18 @@ Once a new version has changed the structure of the database, older versions can
 
 6. **Upgrade the worker nodes** (multi-node deployments only). The installer lists the worker nodes to upgrade and the command for them. Run that command on each worker node; see [Upgrading k3s](#k3s).
 
+After an upgrade from v0.1.0 or an earlier development snapshot, the Minecraft links of the Owner and Admins can be marked **Not confirmed in game**, because no in-game binding code was recorded for them at the time. Until such a link is confirmed, the profile has no administrator permissions in the game and cannot approve operator sign-ins. Run `/link` in the game with that profile and enter the binding code on the [**Account** page](/en/guide/account#link-existing). Each account needs this only once.
+
+When upgrading from v0.1.0 with several authentication sources, a third-party player whose profile name begins with a configured prefix and an underscore gets the prefix at the first join after the upgrade. Servers without identity forwarding identify players by name, so the inventory, operator status and whitelist entry of such a player do not carry over to the new name.
+
 ### Maintenance window {#update-window}
 
 The Owner can set a start and an end time under **Maintenance & Backups → Updates → Maintenance window (optional)**:
 
 - Before the window starts, the install command stops on a controller and changes nothing.
 - From the start of the window on, there is no restriction. Upgrades are also possible after the window has ended.
-- The window is not checked if the backend of the panel is down, or when the install command [adds a new controller](/en/guide/distributed#controller-ha-install).
+- The window also applies when the install command [adds a new controller](/en/guide/distributed#controller-ha-install).
+- The window is not checked if the backend of the panel is down. If the install command has started a stopped k3s, it waits up to one minute for the panel, and continues with a warning if the panel does not answer.
 
 To upgrade before the window starts, add `FELIS_IGNORE_MAINTENANCE_WINDOW=1` after `sudo` in the install command. For development snapshots:
 
@@ -73,6 +78,8 @@ Running the same install command again is safe, and the installer continues wher
 | --- | --- | --- |
 | `the maintenance window … has not opened yet` | The maintenance window set in the panel has not started. Nothing on the host has been changed. The times in the message are in UTC; the panel shows them in the time zone of the browser | Wait for the window to start, or upgrade with the command under [Maintenance window](#update-window) |
 | `an older version cannot use the database of a newer one` | The release that the command installs is older than the installed version, for example because the command for a release was run on a development snapshot. Felis has not been changed | Run the install command for the same channel as before |
+| `api.github.com did not tell whether … is newer` | A development snapshot is installed, and the host could not read the order of the two versions from api.github.com. Felis has not been changed | Restore access to api.github.com and run the command again, or run it with `--dev`. If the release is known to be newer, add `FELIS_SKIP_VERSION_CHECK=1` after `sudo` |
+| The warning `PostgreSQL was down when this upgrade began` | The database was not running and did not answer within about three minutes, so no database backup was created before the upgrade | No action is needed. After the upgrade, make sure that the database works again, and [create a backup](/en/operations/backup#bundle-schedule) |
 | `pre-upgrade hooks failed` | The database backup before the upgrade failed. The database and the platform components are still on the old version and keep running; k3s may already have been upgraded | See [The database backup is overdue](/en/operations/troubleshooting#database-backup-overdue) |
 | `felis-api did not become Ready in time` | The panel did not start within 5 minutes | Run `sudo felis status` and `sudo felis logs` to find the reason; see [A platform service is down](/en/operations/troubleshooting#services-down) |
 | `felis-api` stays in the state `Init:` | The structure of the database could not be updated | Run `sudo k3s kubectl -n felis logs deploy/felis-api -c migrate`; see [The database is unavailable](/en/operations/troubleshooting#database-unavailable) |
@@ -100,11 +107,18 @@ Returning to the previous version is possible only if the new version has not ch
 
 3. Run `sudo felis status` and make sure that the panel has started.
 
-If the log shows `database schema is newer than this felis build`, the structure of the database has been updated and that version can no longer be used. Run the install command again to go back to the new version.
+If the log shows `database schema is newer than this felis build`, the structure of the database has been updated and that version can no longer be used. Run the install command again to return to the version that updated the database, or to a later one.
 
-Restoring the database backup from before the upgrade does not bring back the old version either: the new version updates the structure of the database again when it starts.
+Restoring the database backup from before the upgrade in the panel does not bring back the old version either: the new version updates the structure of the database again when it starts.
 
-Rolling back does not affect worlds or settings saved in the panel, except for the [daily backup schedule](/en/operations/backup#daily-schedule): its time and the number of backups kept return to those of the revision, and must be saved again in the panel. After returning to an early revision, [rotate the credentials](/en/reference/configuration#rotate-credentials) under **Platform settings → Access and security**.
+Rolling back does not affect worlds or settings saved in the panel. After it has started, the panel applies the saved access method and the time of the daily backup again, usually within one minute. After returning to an early revision, [rotate the credentials](/en/reference/configuration#rotate-credentials) under **Platform settings → Access and security**.
+
+If the version returned to is older than the first version with this function, the access method and the time of the daily backup stay as they were in that revision, and the certificate of the panel returns to the one of that time. Save the time and the number of daily backups again in the panel. If the panel cannot be opened, allow direct access with the following command, then apply the access method again in the panel:
+
+```bash
+sudo k3s kubectl -n felis patch svc felis-api --type merge -p \
+  '{"spec":{"type":"NodePort","externalTrafficPolicy":"Local","ports":[{"name":"https","port":443,"targetPort":"https","nodePort":30443}]}}'
+```
 
 ## Checking for new versions {#component-versions}
 
@@ -127,7 +141,7 @@ The install command also upgrades k3s on the controller it runs on. No separate 
 k3s on worker nodes must be upgraded separately. After the controller has been upgraded, run the command printed by the installer on each worker node. For development snapshots, the command is:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker --dev
 ```
 
 Servers that run on the node are not stopped. If k3s on the node is missing or damaged, the command installs the version Felis requires again; if the controller runs an older k3s, upgrade the controller afterwards. To see the version of each node:
@@ -164,11 +178,12 @@ The database cannot return to an older major version. If the log shows `database
 
 | Component | During the upgrade |
 | --- | --- |
-| Panel | Stops, the structure of the database is updated, and the new version starts |
+| Panel | Stops, the structure of the database is updated, and the new version starts. Pages opened before the upgrade report that the panel was updated, and continue to work after a reload |
 | Game proxy | Restarts and disconnects all players |
 | Login space and lobby | Restart |
 | Servers of users | Keep running, and use the platform components of the new version at their next start. If the new version changes how servers are run, they restart once |
 | Database and image registry | Restart only if the new version replaces their image |
+| Cloudflare connector | If the new version replaces its image, the new connector connects before the old one stops, about a minute after the panel has started; the panel stays reachable |
 
 ### Development snapshots {#dev-channel}
 
@@ -179,7 +194,9 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
   -n felis --reset-then-reuse-values --version 0.0.0-main.<UTC time>
 ```
 
-If the platform uses a development snapshot and the install command is run without `--dev`, the latest release is installed instead.
+If the command reports that the `MinecraftServer` CRD in the cluster is older, Helm has changed nothing. Run the `helm show crds …` command from the message first, then repeat the command above. With Helm 4.x on the host, add `--server-side=false` to `helm upgrade`.
+
+If the platform uses a development snapshot and the install command is run without `--dev`, the latest release is installed only if it is newer than the installed snapshot; otherwise the installer stops and leaves Felis unchanged.
 
 ### What the installer does {#upgrade-steps}
 
@@ -188,6 +205,6 @@ If the platform uses a development snapshot and the install command is run witho
 3. Backs up the platform database (label `pre-migrate`; the latest 10 are kept). If this fails, the upgrade stops. If the daily database backup has been turned off with a Helm value, and in the upgrade that turns it on, this backup is not created; take a snapshot of the host before upgrading.
 4. Updates the components. Settings from the panel and Helm values set earlier are kept.
 5. Updates the structure of the database, starts the panel, and waits up to about 5 minutes for it.
-6. Copies the Java runtimes needed by servers to the image registry, and creates a database backup.
+6. Copies the Java runtimes needed by servers to the image registry. If no daily backup has finished within the last 24 hours, creates a database backup.
 
 The installer does not check the free disk space.

@@ -36,7 +36,12 @@ The lobby plugin keeps the lobby a hub that cannot be damaged and where players 
 
 - Every world is on peaceful difficulty, with natural mob spawning, PvP, mob griefing and TNT explosions off; time is frozen at noon, the weather stays clear, inventories are kept on death, respawn is immediate, and advancement messages are hidden.
 - Players take no damage and never get hungry; a fall into the void returns them to spawn.
-- A player without the `felis.lobby.build` permission joins at spawn in adventure mode and cannot break or place blocks, use buckets, trample farmland, light fires, or harm mobs, item frames, paintings, armor stands or vehicles. Buttons, doors, pressure plates and containers keep working.
+- A player without the `felis.lobby.build` permission joins at spawn in adventure mode, and the blocks and entities of the lobby are read-only for them:
+  - They cannot break or place blocks, use buckets, light fires, trample farmland or turtle eggs, move dragon eggs, or edit signs.
+  - They cannot add, take or change the contents of flower pots, chiseled bookshelves, shelves, decorated pots or jukeboxes, or take the book from a lectern.
+  - They cannot place paintings, item frames, armor stands, boats, minecarts or end crystals, use spawn eggs, or harm mobs, item frames, paintings, armor stands or vehicles.
+  - Buttons, doors, pressure plates, containers, signs that run a command, and reading at a lectern keep working.
+- While this protection is on, fire neither spreads nor burns blocks. Whether players can hurt each other is decided by the PvP and **Prevent player damage** settings.
 - Every join receives a welcome message with a click that runs `/menu`.
 
 `felis.lobby.build` is granted to operators (OP) by default. To let a specific player build in the lobby, grant it under **Lobby builder access** in the panel, or run `lp user <name> permission set felis.lobby.build true` on the lobby console.
@@ -67,8 +72,10 @@ The **Content & maintenance** part provides:
 - **Plugins & plugin settings**: upload plugin JARs and edit plugin configuration.
 - **Console & runtime logs**: read the logs and run lobby commands, for example to set the spawn or manage players.
 - **Map backups & restore**: save a backup before changing the map, plugins or image, or restore an existing backup.
-- **Lobby builder access**: enter a Minecraft profile name and choose **Allow building** or **Deny building**. Changing builder access requires the lobby to be running.
-- **Manage images & versions**: change the lobby image and resource settings. Each time felis-api starts, it moves the lobby back to the image named by the Helm value `velocity.lobbyImage`; to keep a custom image, set that value, see [Build the image](#build).
+- **Lobby builder access**: enter a Minecraft profile name and choose **Allow building** or **Deny building**. Changing builder access requires the lobby to be running. A player who receives the permission is switched from the default adventure or spectator mode to creative the next time they enter the lobby; a player who is already there has to enter again.
+- **Manage images & versions**: change the lobby image and resource settings. An image selected here stays in place when felis-api restarts and when Felis is upgraded; it no longer follows new versions, and the log of felis-api names it. Once the Helm value `velocity.lobbyImage` names the same image, the lobby follows that value again; see [Build the image](#build).
+
+To let every player build, turn off **Protect against building and damage** and set the **Default player game mode** to a mode other than adventure, which itself prevents breaking and placing blocks.
 
 ### Replace the map {#replace-map}
 
@@ -112,7 +119,7 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
   --set velocity.lobbyImage=registry.example.com/felis/lobby:demo
 ```
 
-After felis-api restarts, it moves the lobby to the new image. The value stays in effect when the install command runs again and after upgrades.
+After felis-api restarts, it moves the lobby to the new image. A lobby that runs another image selected in the panel keeps it; select the new image under **Manage images & versions** in that case. The value stays in effect when the install command runs again and after upgrades.
 
 ## Runtime requirements {#runtime-requirements}
 

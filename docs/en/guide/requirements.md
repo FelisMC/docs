@@ -80,7 +80,7 @@ The following ports must not be open to the internet:
 
 ### Host firewall {#firewall}
 
-- **firewalld** (Rocky Linux, AlmaLinux, CentOS, RHEL, Fedora): the installer allows 25565/tcp and 30443/tcp and trusts the internal networks of k3s. No manual steps are needed. For a reverse proxy of your own, open 80/tcp and 443/tcp yourself; see [Getting a certificate with a reverse proxy](/en/operations/access#reverse-proxy).
+- **firewalld** (Rocky Linux, AlmaLinux, CentOS, RHEL, Fedora): the installer allows 25565/tcp and 30443/tcp and trusts the internal networks of k3s. No manual steps are needed. The rules are added to the zone of the network interface that leads to the internet. For a reverse proxy of your own, open 80/tcp and 443/tcp yourself; see [Getting a certificate with a reverse proxy](/en/operations/access#reverse-proxy).
 - **ufw** (Ubuntu, Debian): the installer does not change ufw. If `sudo ufw status` prints `Status: active`, run these commands before the installation:
 
   ::: code-group
@@ -94,7 +94,7 @@ The following ports must not be open to the internet:
 
   :::
 
-- **iptables that rejects connections without a rule** (system images of some cloud providers): the installer does not change these rules and prints the ports and networks to allow.
+- **iptables or nftables rules that reject connections they do not name** (system images of some cloud providers): the installer does not change these rules and prints the ports and networks to allow.
 - **No firewall enabled**: nothing to do on the host, but the ports must still be allowed in the security group of the cloud provider. The ports 6443/tcp and 8472/udp mentioned by the installer matter only for multi-node deployments.
 
 Before a worker node joins, 6443/tcp and 8472/udp must be allowed between the controller and that node. For the commands for ufw and firewalld, see [Adding worker nodes](/en/guide/distributed#add-workers).
@@ -127,6 +127,8 @@ For the space used by each part and ways to add space, see [Storage and disks](/
 ## Swap space {#swap}
 
 Swap space has two purposes: it keeps the host responsive when memory is short, and it holds the memory of hibernated servers (hibernation is the default [idle action](/en/guide/server-power#idle)). If there is not enough swap space, idle servers are stopped instead.
+
+Hibernation also needs a kernel of Linux 5.19 or later; the kernel that comes with RHEL 9 and the distributions derived from it supports it as well. The kernel of Debian 11 and the standard kernel of Ubuntu 22.04 are older, so idle servers are stopped on them; on Ubuntu 22.04, the HWE kernel can be used instead. `uname -r` shows the current kernel version.
 
 If the host has no swap space, or only zram, which compresses memory (the default on Fedora), the installer creates the swap file `/var/lib/felis/swap/swapfile` and enables it at every boot. It is as large as the memory of the host, but takes at most half of the free disk space. In addition, one fifth of the disk and at least 10 GiB stay free. If there is no room for a swap file of 2 GiB, the installer skips this step and prints a warning.
 

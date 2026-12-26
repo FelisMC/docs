@@ -17,7 +17,7 @@ After changing a setting, select **Save Config** at the bottom of the page. **Di
 | Server software | Software, game version and Java version; see [Server software](/en/guide/software#change) | After a restart |
 | Memory | The memory limit of the whole server process, from which the Java heap is sized; see [Memory](/en/guide/server-resources#memory) | After a restart |
 | CPU Limit | In cores (`1.5`) or millicores (`500m`); empty for no limit | After a restart |
-| Storage | The disk quota; see [Disk quota](/en/guide/server-resources#disk-quota) | Immediately |
+| Storage | The disk quota, at least 1 GiB; see [Disk quota](/en/guide/server-resources#disk-quota) | Immediately |
 | Start and run | Idle handling, restart after a crash and resume after a host restart; see [Starting, stopping and hibernation](/en/guide/server-power#idle) | Immediately; a change of the idle action to hibernation, after a restart |
 | Start time limit | The longest time from the start until the server is ready, 1–60 minutes, 5 by default. It includes installing the server software and loading the world. Raise it for large modpacks that start slowly | Immediately, including for a start in progress |
 | Autostart policy | See [Autostart policy](/en/guide/server-power#autostart) | Immediately |
@@ -50,7 +50,9 @@ All servers share port 25565. Plugins such as Simple Voice Chat, Dynmap and Blue
    - **Simple Voice Chat**: keep `port` in the plugin configuration set to the internal port, set `voice_host` to the full address shown, and restart the server.
    - **Web maps**: open `http://<address shown>/` in a browser.
 
-The platform assigns the external port; it cannot be chosen. TCP 25565 and 25575 are used by the platform and cannot be internal ports. Saving and removing ports does not restart the server. With Cloudflare Tunnel, extra ports still connect directly to the host. After a server moves to another node, the address may change; the address shown in the panel is always current.
+The platform assigns the external port; it cannot be chosen. TCP 25565 and 25575 are used by the platform and cannot be internal ports. Saving and removing ports does not restart the server. With Cloudflare Tunnel, extra ports still connect directly to the host.
+
+In a [multi-node deployment](/en/guide/distributed), the panel shows the external address of the node that runs the server. If the node has none, a server on a single controller shows the public address of the platform, and a server on any other node shows the internal address, which is reachable only from that network. After a server moves to another node, the address may change; the address shown in the panel is always current.
 
 ## E-mail notifications {#notifications}
 
@@ -58,11 +60,11 @@ Server events can be sent to the server owner by e-mail. This requires that the 
 
 | Notification | Default | Events |
 | --- | --- | --- |
-| Problems | On | Crashes and the results of automatic restarts, failed starts, host restarts, disk usage reaching 90% and 100% of the quota, and starts blocked because the usage cannot be measured |
+| Problems | On | Crashes and the results of automatic restarts, failed starts, failed resumes, a lost hibernation state, host restarts, disk usage reaching 90% and 100% of the quota, and starts blocked because the usage cannot be measured |
 | Server started | Off | The server has started |
 | Server stopped | Off | The server has stopped, including when it was idle |
 
-Collaborators do not receive notifications. For a server without an owner, they are sent to the platform Owner. Several crashes within 3 minutes are combined into one e-mail. If an e-mail cannot be sent, the platform retries for up to one hour after the event. Felis does not support notifications through webhooks, Discord, QQ or Telegram.
+Collaborators do not receive notifications. For a server without an owner, they are sent to the platform Owner. Several crashes within 3 minutes are combined into one e-mail. If an e-mail cannot be sent or is held back by the hourly mail limit, the platform retries for up to one hour after the event. Felis does not support notifications through webhooks, Discord, QQ or Telegram.
 
 ## JVM and startup options {#startup-settings}
 

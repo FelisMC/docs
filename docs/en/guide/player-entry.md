@@ -83,7 +83,9 @@ With LittleSkin as an example:
 
 The saved configuration is used from the next login on. No restart is needed, and online players are not disconnected. Up to 32 authentication sources can be configured. For the client side, see [Accounts from third-party authentication sites](/en/guide/players#no-premium-account).
 
-If a third-party player has the same name as a player with a Minecraft account, or as a profile on a third-party site listed earlier, the name in the game becomes `<prefix>_<name>`, for example `LS_Steve`. If Mojang or an earlier site cannot be queried at login, the name decided last time is kept; without an earlier record, or after the authentication sources were changed, the name is treated as taken.
+If a third-party player has the same name as a player with a Minecraft account, or as a profile on a third-party site listed earlier, the name in the game becomes `<prefix>_<name>`, for example `LS_Steve`. With several authentication sources, the prefix is also added if the profile name itself begins with a configured prefix and an underscore; a player who has already used that name in the game does not get the prefix for this reason. If Mojang or an earlier site cannot be queried at login, the name decided last time is kept; without an earlier record, or after the authentication sources were changed, the name is treated as taken.
+
+A name in the game belongs to the first third-party player who used it. If the name with the prefix is already used by another player or is the name of a Minecraft account, an underscore and the first six characters of the player's UUID are added, for example `LS_Steve_1a2b3c`.
 
 If a site uses a custom authentication path and has no **Profile lookup API root**, its profiles cannot be queried, and all players of the third-party sites listed after it get the prefix.
 

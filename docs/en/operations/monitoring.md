@@ -35,7 +35,9 @@ Until the two steps below are complete, alerts are only written to the log and s
 
 Then select **Send test message** under **Platform settings → Notifications and retention → Mail delivery**, and make sure that it arrives. Problems that are still open are sent at the next check. Problems that ended before that, and failed jobs whose records have been removed, are not sent.
 
-Alerts are sent only to an Owner with a verified e-mail address. Admins do not receive them. Each check sends at most one e-mail, which contains new problems, daily reminders of open problems, and problems that have been solved. Problems that disappear by themselves within the [waiting time](#watchdog) below are not sent.
+Alerts are sent only to an Owner with a verified e-mail address. Admins do not receive them. Each check sends at most one e-mail, which contains new problems, daily reminders of open problems, and problems that have been solved. Problems that disappear by themselves within the [waiting time](#watchdog) below are not sent. Problems and advice are given in Chinese and in English.
+
+Repeated failures of the same scheduled job form one alert. Failed backups or restores of the world of one server are mailed at most once a day and stay listed in the panel for a day.
 
 Notifications about crashes and failed starts are set for each server separately; see [E-mail notifications](/en/guide/server-settings#notifications).
 
@@ -44,7 +46,7 @@ Notifications about crashes and failed starts are set for each server separately
 Open **Maintenance & Backups → Status → Watchdog alerts**:
 
 - **Planned maintenance**: hold alert e-mails for 1, 4 or 24 hours. Checks continue, and alerts are still shown in the panel. Select **Resume alert mail** to end the hold early. After the hold, an e-mail reports the problems that are still open and the jobs that failed during the hold.
-- **Known problem**: select **Ignore** to stop the e-mails for this alert. Select **Restore alerts** to undo this.
+- **Known problem**: select **Ignore** to stop the e-mails for this alert, also when the same scheduled job fails again later. Select **Restore alerts** to undo this.
 
 ## External heartbeat {#heartbeat}
 
@@ -112,20 +114,25 @@ An e-mail is sent when a problem has lasted for the waiting time in the table:
 | The login space is not running | 10 minutes | Critical |
 | The lobby is not running | 10 minutes | Warning |
 | A server of a user has failed to start | 5 minutes | Warning |
-| The disk usage of a running server has not been measured completely, so its [disk quota](/en/guide/server-resources#disk-quota) cannot be checked | 15 minutes | Warning |
-| A backup, restore or world cleanup job has failed. This includes a scheduled backup or [failover replica](/en/guide/distributed#world-replicas) of a running server that was given up because copying the world took longer than 5 minutes. The alert ends when a later run of the same scheduled job succeeds | Immediately | Warning |
-| World cleanup has not succeeded for more than 26 hours | Immediately | Warning |
+| The disk usage of a running server has not been measured completely for more than 15 minutes, so its [disk quota](/en/guide/server-resources#disk-quota) cannot be checked | 10 minutes | Warning |
+| A backup, restore or world cleanup job has failed. This includes a scheduled backup or [failover replica](/en/guide/distributed#world-replicas) of a running server that was given up because copying the world took longer than 5 minutes, or because it could not be confirmed that saving stayed off during the copy. The alert ends when a later run of the same scheduled job succeeds | Immediately | Warning |
+| World cleanup has not succeeded for more than 26 hours | 10 minutes | Warning |
+| The last run of a scheduled job is dated ahead of the [system clock](/en/operations/troubleshooting#clock), and the job does not run again before that time | 15 minutes | Critical |
+| There are [damaged world backups](/en/operations/backup#store-maintenance) | Immediately | Warning |
+| The world backups have reached the [backup store cap](/en/operations/backup#retention) | 10 minutes | Warning |
 | The daily database backup has not succeeded for more than 26 hours (checked from 26 hours after the installation) | 10 minutes | Critical |
 | The [off-site copy](/en/operations/offsite#offsite-status) has not succeeded for more than 12 hours | 10 minutes | Warning |
-| Free disk space is below 15% (below 5%) | 15 minutes (5 minutes) | Warning (critical) |
+| Free disk space is below 15% (below 10%) | 15 minutes (5 minutes) | Warning (critical) |
+| Less than 15% (less than 10%) of the inodes are free | 15 minutes (5 minutes) | Warning (critical) |
 | Available memory is below 10% | 15 minutes | Warning |
 | A node is not ready, or is short of disk space, memory or process IDs | 2–5 minutes | Critical |
 | A k3s certificate expires within 30 days (7 days) | Immediately | Warning (critical) |
 | [The address of the host has changed](/en/operations/troubleshooting#host-address-changed), and new servers are not started | 5 minutes | Critical |
 | The vulnerability database for images has not been updated for more than 72 hours | 10 minutes | Warning |
 | The system clock is not synchronised | 30 minutes | Warning |
+| The clocks of two nodes differ by 90 seconds or more | 5 minutes | Critical |
 
-As the checks run every 5 minutes, an e-mail can arrive up to 5 minutes after the waiting time. Disk and memory are checked only on the host where the watchdog runs.
+As the checks run every 5 minutes, an e-mail can arrive up to 5 minutes after the waiting time. Disk and memory are checked only on the host where the watchdog runs. The disks checked are the system disk and the disk that holds the platform data. Where `/var` is a partition of its own, the entry named `/` shows the usage of the partition that holds `/var`, and the root partition is not checked.
 
 To see how the watchdog runs, or to run it immediately:
 
@@ -135,7 +142,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=watchdog --tail=40
 sudo k3s kubectl -n felis create job felis-watchdog-$(date +%s) --from=cronjob/felis-watchdog
 ```
 
-The interval is set by the Helm value `cronjobs.watchdog.schedule`. The host memory and disk figures in the panel come from the last run of the watchdog and are hidden once that run is more than 2 hours old.
+The interval is set by the Helm value `cronjobs.watchdog.schedule`. The host memory and disk figures in the panel come from the last run of the watchdog, are shown with the time of the measurement, and are hidden once that run is more than 2 hours old.
 
 ### If the watchdog itself fails {#watchdog-failures}
 
@@ -189,11 +196,22 @@ Set `metrics.enabled=false` to turn off all metrics. For how to change Helm valu
 | `go_sql_*{db_name="felis"}` | Database connection pool, with up to 25 connections. If `go_sql_wait_count_total` keeps growing, there are too few connections |
 | `go_*`, `process_*` | Runtime metrics of the panel process |
 
+The label `result` of `felis_mail_total` has these values:
+
+| Value | Meaning |
+| --- | --- |
+| `sent` | Accepted by the mail server |
+| `failed` | Sending failed |
+| `throttled` | The hourly sending limit of the platform is used up |
+| `limited` | One network, server or account has reached its own limit, or the sending queue is full |
+
+`felis_audit_write_failures_total` counts only audit records that are lost for good. While the database is unavailable, audit records are kept in memory and written once it is back; they are not counted. In the log of `felis-api`, records that are kept are marked `audit: kept`, and lost ones `audit: lost`.
+
 `felis_reaper_worlds_deleted_total` comes from a one-time job and cannot be collected once the job has finished. Read the log of the cleanup job instead.
 
 ### Alert rules {#alert-rules}
 
-The chart includes the alert rules `charts/felis/files/felis-alerts.yaml`. They cover a stopped panel or operator, problems with the login space and servers, failed world jobs, failed builds, slow starts, low disk space and memory, overdue database backups, and sign-in abuse.
+The chart includes the alert rules `charts/felis/files/felis-alerts.yaml`. They cover a stopped panel or operator, problems with the login space and servers, failed world jobs, failed builds, slow starts, low disk space and memory, overdue database backups, scheduled jobs dated ahead of the clock, failed mail and audit writes, and sign-in abuse.
 
 - **prometheus-operator**: set `metrics.prometheusRule.enabled=true`. The rules are updated with every upgrade.
 - **Plain Prometheus**: add the file to `rule_files`, and replace it with the file of the new version after each upgrade of Felis.

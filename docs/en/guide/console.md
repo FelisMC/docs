@@ -24,7 +24,7 @@ Common commands:
 | `time set day` | Sets the time to day |
 | `save-all` | Saves the world immediately |
 
-For more commands, see [Game commands](/en/guide/game-settings#commands). Collaborators at the **Operator** level cannot run `op`, `deop`, `lp` and other permission commands, including through `execute`.
+For more commands, see [Game commands](/en/guide/game-settings#commands). Collaborators at the **Operator** level cannot run `op`, `deop`, `lp` and other permission commands, including indirectly through `execute`, clickable text or command blocks. Commands that can hide one also require the **Manager** level: `data modify` and `data merge` on blocks or storage, copied entity data, and backslashes in item, block or text data.
 
 `stop` and `restart` have the same effect as the **Stop** and **Restart** buttons; see [Starting, stopping and hibernation](/en/guide/server-power#stop). While a backup is copying the world, commands other than `stop` are refused; send them again once the copy is complete.
 
@@ -41,7 +41,7 @@ If the connection is lost after a command is sent, the panel keeps the text and 
 | Output before the last crash | The notice at the top of the **Console** tab |
 | Times and causes of starts, stops and crashes | **Activity** on the **Monitoring** tab |
 
-If the log is disconnected, select **Reconnect**. The platform's own RCON connections are hidden from the log by default; use **Show RCON connection logs** to show them.
+The log reconnects by itself after an interruption. If the platform refuses to read the log, the console shows the reason; resolve it, then select **Reconnect**. The platform's own RCON connections are hidden from the log by default; use **Show RCON connection logs** to show them.
 
 ### Saved log {#stopped-logs}
 

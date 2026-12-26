@@ -30,6 +30,8 @@ What happens to the content of the server:
 | Server files of the previous version | Removed by the platform. |
 | Player inventories, permissions and whitelist | When changing between software that receives forwarded identities and software that does not, the UUIDs of players change and existing data no longer matches; see [Player identity](#identity). |
 
+Paper and Purpur 1.19 and later import `paper.yml` into the `config` directory and stop if an anti-xray list contains an unknown block name. When a server is changed to such a version, the platform replaces common block names from before Minecraft 1.13 in these lists with the present names. If the start fails and the console shows `Missing value in Registry`, correct the block name given in that line in the `anti-xray` section of `config/paper-world-defaults.yml`.
+
 For a server that runs from an image, select **Switch to server software** in the same place; the Minecraft EULA must then also be accepted. When custom container images are enabled on the platform, admins see **Runs on** instead and can switch between **Server software** and **Whitelisted image**.
 
 ### Directories of the Nether and the End {#dimensions}
@@ -111,7 +113,7 @@ After the game proxy has verified a player, it forwards the UUID and skin of the
 | Forge | 1.15.2 or later, and Proxy Compatible Forge has been released for the game version. |
 | NeoForge | Proxy Compatible Forge has been released for the game version. |
 | Vanilla | Not available. |
-| Custom jar | The platform does not configure forwarding. Install and configure Velocity modern forwarding yourself. |
+| Custom jar | The platform does not turn forwarding on. Install and configure Velocity modern forwarding yourself; see [Forwarding secret of a custom jar](#custom-jar-forwarding). |
 
 The platform installs the required components from Modrinth; no manual steps are needed. They are in the `mods` directory, and their file names start with `felis-managed-`. If the owner has added the same component, the platform uses the owner's copy.
 
@@ -120,6 +122,16 @@ Mods such as LuckPerms read player data during login and need the forwarding com
 Offline-mode UUIDs differ from those of Minecraft accounts. Inventories, permissions and whitelists are stored by UUID and are not migrated when changing to a version with forwarding.
 
 Clients of Forge 1.12.2 or earlier that have mods installed cannot join a server through the game proxy.
+
+### Forwarding secret of a custom jar {#custom-jar-forwarding}
+
+If Velocity modern forwarding is already turned on in one of the following files, the platform writes the current forwarding secret into that file before each start and leaves its other settings unchanged:
+
+- `config/paper-global.yml`
+- `paper.yml`
+- `config/proxy-compatible-forge.toml`
+
+Servers that were changed from Paper, Purpur, Forge or NeoForge to a custom jar usually have such a file. If the secret is stored elsewhere, for example in `config/FabricProxy-Lite.toml`, enter it yourself and update it after the secret has been rotated; see [Rotating credentials](/en/reference/configuration#rotate-credentials).
 
 ::: warning Forge 1.13 to 1.20.1
 With these versions, moving a client from the login space or the waiting space to the server may fail, because it requires the Ambassador plugin on the proxy, which the Felis proxy does not include. Joining a running server directly is not affected. When the server is resumed from hibernation, players may have to reconnect after it has started.
@@ -164,5 +176,10 @@ The platform writes the following files. Do not change them:
 | `cache/` | Files created by Paper and Purpur at startup. |
 | `eula.txt` | Written according to the confirmation given at creation. |
 | `server-ip`, `server-port`, `online-mode`, `enable-status` and the RCON settings in `server.properties` | Written again at each start; see [Settings managed by the platform](/en/guide/game-settings#managed). |
+
+After a change to a custom jar, the platform no longer updates the components in the `mods` directory:
+
+- FabricProxy-Lite is deleted at the next start if the platform installed it, because it turns every player away when it has no forwarding secret. It is kept if `config/FabricProxy-Lite.toml` contains a secret.
+- Fabric API, Quilted Fabric API and Proxy Compatible Forge are kept. You can update or delete them.
 
 World backups contain the whole world volume, including these files. The platform copies the runtime images to the registry in the cluster; for related errors, see [The Java runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).

@@ -152,7 +152,7 @@ nginx or Traefik must meet these requirements:
 - Large request bodies are allowed. Files are uploaded in chunks of up to 32 MiB, so `client_max_body_size` must be raised accordingly in nginx.
 - For nginx on a host with SELinux enabled (the default on Rocky Linux, CentOS, Fedora and others), `sudo setsebool -P httpd_can_network_connect 1` has been run, which allows nginx to connect to the upstream.
 
-If the reverse proxy runs on another machine or behind a CDN, enter its outgoing addresses or CIDR ranges under **Additional trusted proxy addresses**. Otherwise all visitors appear with the same address, and the sign-in rate limit applies to all of them together.
+The host and all cluster nodes are always trusted, including the first two addresses of the pod range of each node. Nodes added later are trusted within about a minute. If the reverse proxy runs on another machine or behind a CDN, enter its outgoing addresses or CIDR ranges under **Additional trusted proxy addresses**. Otherwise all visitors appear with the same address, and the sign-in rate limit applies to all of them together.
 
 ## Using Cloudflare Tunnel {#cloudflare}
 
@@ -216,11 +216,15 @@ With direct access, the self-signed certificate can be replaced with a custom on
 
 Repeat these steps before the certificate expires. For automatic renewal, use a [reverse proxy](#reverse-proxy).
 
+Upgrades of Felis keep the certificate. A `helm rollback` to a revision installed by v0.1.0 restores the certificate of that time, and the custom certificate must then be stored again.
+
 ## Switching the access method {#change-access-method}
 
 Under **Platform settings → Access and security → Access and domain**, choose the new access method, fill in **Panel hostname** and **Admin console hostname**, select **Apply access method** and confirm. The panel restarts, and its address may change. If the admin console gets a new hostname, complete the steps in [Before the change](#before-change-domain) first.
 
-After a switch from Cloudflare Tunnel to another method, Felis removes the tunnel connector and opens the panel on port 30443 again. Before switching to direct access, allow 30443/tcp in the security group and the firewall. If another service in the cluster already uses this port, the task fails and the access method stays as it was.
+After a switch from Cloudflare Tunnel to another method, Felis removes the tunnel connector and opens the panel on port 30443 again. Before switching to direct access, allow 30443/tcp in the security group and the firewall. If another service in the cluster already uses this port, the task fails.
+
+If a change fails, Felis restores the previous access method and tunnel token. If a change is interrupted by a restart of the panel or a power failure, Felis settles it within about a minute after it is running again: if the new settings had not been saved yet, the previous access method is restored; otherwise the change is completed and the previous way in is closed.
 
 ## Reference {#access-reference}
 
@@ -230,6 +234,8 @@ The hostname of the admin console must meet one of these conditions. The panel r
 
 - It is the same as the hostname of the panel or below it, for example `op.play.example.com` for `play.example.com`.
 - It is under the root domain together with the hostname of the panel, for example `admin.example.com` and `play.example.com` with the root domain `example.com`.
+
+Enter internationalized domain names in their `xn--` form, including the top-level domain.
 
 Passkeys work only on the domain they are registered for and the names below it. In the first case, this is the hostname of the panel; in the second case, it is the root domain. When the hostnames change, passkeys stay on their previous domain as long as it covers both new hostnames. For example, after the admin console has returned from `op-console.<root domain>` to `op.console.<root domain>`, passkeys remain registered for the root domain. If a change moves passkeys to another domain, existing passkeys stop working.
 
