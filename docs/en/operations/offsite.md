@@ -45,6 +45,8 @@ Without the encryption key, the copies in the bucket cannot be read or restored.
 | Worlds without a backup, and changes made since the latest backup | No |
 | Domain, access method, tunnel token and custom certificate | No; they must be set again after a rebuild |
 
+The bucket receives a new database backup at least once a day, even if the daily database backup on the host is turned off.
+
 World backups that are deleted or expire on the host are deleted from the bucket at the next copy. The newest database backups of each kind are kept. An older one beyond that number is deleted only after newer ones have been written to the bucket.
 
 The checksums of world backups are checked while they are copied. If a file on the host does not match its checksum, the backup is marked **Corrupt**, is not copied again and cannot be restored. An intact copy in the bucket is left unchanged.
@@ -92,6 +94,8 @@ If [custom container images](/en/guide/images) are turned on, copying the build 
 ### If the rebuild did not finish {#rebuild-incomplete}
 
 Solve the cause shown in the log and select **Start rebuild** again. Steps that have already been completed are not repeated, and only the servers that could not be restored are retried. If the pod of the rebuild is lost, the task continues automatically in a new pod. A single rebuild run lasts at most 12 hours and then ends as failed; select **Start rebuild** again to continue. World archives that have already been fetched are not downloaded again.
+
+Servers that were played on, changed or given to another owner after the previous run ended keep their current world, and the log of the task lists them. To replace such a world with the backup, restore the backup on the page of the server.
 
 | Case | What to do |
 | --- | --- |
@@ -181,3 +185,5 @@ Select **Turn off** to stop copying. The copies in the bucket and the encryption
 Selecting **Start rebuild** after a completed rebuild starts a new rebuild from the beginning. To switch to another database backup after the database has been restored, turn on **Overwrite existing servers**. If the only change is that **Take over the bucket afterwards** is turned on, only the takeover is carried out.
 
 Each world is restored from the newest world backup recorded in the selected database backup. World backups made on this host before that for the same servers stay in the backup list without an owner, and the platform Owner can restore them manually.
+
+If a server has a different owner in the selected database backup than it currently has on this host, the rebuild deletes the world the server has on this host and then restores the world backup recorded in the selected database backup. A server without a world backup starts with an empty world.
