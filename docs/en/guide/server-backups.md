@@ -31,6 +31,8 @@ The backup of a running server fails if one of the following happens before the 
 
 The **Backup Time** of a backup is the time at which it was started.
 
+While a server has no files yet, manual and scheduled backups do not create a new backup, and the backups already in the list are kept.
+
 A backup is recommended before changing the server software, upgrading the game version or installing large mods.
 
 ## Restoring a backup {#restore}
@@ -109,7 +111,7 @@ The platform Owner sets how many backups are kept and for how long; see [Types o
 
 ## Deleting a backup {#delete-backup}
 
-Select **Delete backup** and confirm. The backup disappears from the list immediately and cannot be recovered. Its space is freed within 15 minutes.
+Select **Delete backup** and confirm. The backup disappears from the list immediately and cannot be recovered. Its space is freed within 15 minutes. The space of a backup that was used for a restore in the last 24 hours is freed 24 hours after that restore started.
 
 ## Backup problems {#backup-problems}
 

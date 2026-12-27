@@ -71,7 +71,7 @@ In Community hosting, the Owner can give any server to a user:
 
 The settings of the server stay the same. All previous collaborators are removed, and schedules are paused until the new owner saves them again.
 
-Disabled accounts cannot receive servers. System servers, and servers that are being restored, backed up, migrated, given up or deleted, cannot be assigned.
+Disabled accounts cannot receive servers. System servers, and servers that are being restored, backed up, migrated, given up or deleted, or whose files are being changed, cannot be assigned.
 
 ## Self-service servers {#self-service}
 

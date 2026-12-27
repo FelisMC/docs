@@ -830,7 +830,7 @@ sudo k3s kubectl -n <命名空间> patch cronjob <名称> --subresource=status -
 | `maintenance_in_progress` | [世界正被占用](#world-busy) |
 | `more than 2000000 files and folders` | 世界目录中的文件与目录总数超过 200 万。删除不需要的文件后重新备份 |
 | 约 30 分钟后失败，且没有日志 | 任务未能启动。执行 `sudo k3s kubectl -n minecraft describe pod <Pod 名称>` 查看原因，常见原因为镜像缺失、存储卷不可用或所在节点离线 |
-| `restore_in_progress` | 该备份正在用于恢复，完成后再删除 |
+| `restore_in_progress` | 尚未结束的恢复、迁移或故障切换需要该备份，结束后再删除 |
 | 备份标为「已损坏」 | 该备份无法恢复，请重新创建备份 |
 
 查看任务日志：

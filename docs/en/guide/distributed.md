@@ -203,7 +203,7 @@ When a worker node is lost, its servers can be restored on another node from the
 ### Manual failover {#manual-failover}
 
 1. Open **Platform settings → Distributed**, find the lost node under **Execution nodes**, and select **Fail over**.
-2. Check the listed servers and the times of their backups. Servers without an intact backup, and servers that have only backups older than their last restore, stay on the original node.
+2. Check the listed servers and the times of their backups. The following servers stay on the original node: those without an intact backup, those that have only backups older than their last restore, and those waiting to be given up or deleted.
 3. Choose the target node under **Restore on**.
 4. Enter the name of the node and select **Start failover**.
 
@@ -212,6 +212,8 @@ The platform first isolates the lost node, then restores the servers one by one.
 A server whose failover fails stays stopped, and the dialog shows the reason. Solve the cause, then repeat the steps for the node. If the backup was damaged, the next attempt uses the latest intact one of the remaining backups. If a failed failover is abandoned, the server stays on the lost node. Automatic failover then leaves it alone, and a manual failover remains possible.
 
 Servers without an intact backup cannot be failed over. Once it is certain that the world cannot be recovered, such a server can be deleted; see [Giving up or deleting a server](/en/guide/delete-server#give-up-or-delete).
+
+A server waiting to be given up or deleted is archived and removed once the node is back. To fail it over, withdraw the request on the server page first.
 
 ### Automatic failover {#automatic-failover}
 

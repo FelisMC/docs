@@ -830,7 +830,7 @@ Read the reason under **Recent operations** on the **Backups** tab of the server
 | `maintenance_in_progress` | [The world is in use](#world-busy) |
 | `more than 2000000 files and folders` | The world directory holds more than two million files and folders. Delete files that are not needed, then back up again |
 | The job failed after about 30 minutes and has no log | The job could not start. Run `sudo k3s kubectl -n minecraft describe pod <Pod name>` to see the reason. Common causes are a missing image, an unavailable volume or a node that is offline |
-| `restore_in_progress` | The backup is being restored. Delete it when the restore has finished |
+| `restore_in_progress` | An unfinished restore, migration or failover needs the backup. Delete it when that has ended |
 | The backup is marked **Corrupt** | It cannot be restored. Create a new backup |
 
 To read the log of a job:
