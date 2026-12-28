@@ -99,8 +99,8 @@ The following Helm values add exceptions; see [Helm values](/en/reference/config
 
 ### Player joins {#player-join}
 
-1. The player connects to `<server>.<root_domain>` or the root domain. The game proxy runs in online mode and confirms the player's identity with Mojang and the configured authentication sources through the internal face's session verification.
-2. The game proxy follows the [player entry policy](/en/guide/player-entry#entry-policy). When a panel account link is required, a new connection enters the login space first; a player who has not linked an account gets a binding code there and completes the link in the panel.
+1. The player connects to `<subdomain>.<root_domain>` or the root domain. The game proxy runs in online mode and confirms the player's identity with Mojang and the configured authentication sources through the internal face's session verification.
+2. The game proxy follows the [player entry policy](/en/guide/player-entry#entry-policy). When a panel account link is required, a linked player whose target is running enters it directly, and every other new connection enters the login space first; a player who has not linked an account gets a binding code there and completes the link in the panel.
 3. Once the link is complete, the login space asks for the player's release; the game proxy confirms the link again and sends the player to the lobby or to the target server it remembered.
 4. When the target server is asleep, the game proxy wakes it through the internal face and the player waits in the lobby or the login space; once the server is ready, the proxy transfers the player and reports the join.
 

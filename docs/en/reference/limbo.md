@@ -27,7 +27,7 @@ A player who reaches the login space has had their UUID verified by the game pro
 
 1. Checks the [global blacklist](/en/guide/player-entry#blacklist) and disconnects a barred UUID.
 2. Mints a one-time binding code for the verified UUID through the felis-api internal face.
-3. Sends the login notice in chat: the binding code (click to copy), a clickable link to the player console and the instructions. In-app browsers such as those of WeChat and QQ do not support passkeys, so the instructions ask for the system browser. The code is replaced before it expires, and the new one is sent in the same way. When felis-api refuses to replace it, the code already shown stays valid until it expires; the player is then disconnected with the sign-in timeout message and gets a new code by reconnecting.
+3. Sends the login notice in chat: the binding code (click to copy), a clickable link to the panel's binding page (`https://<panel address>/login?tab=bind`) and the instructions. The notice tells the player to press T to open the chat before clicking the link, and, when the link has a port, what to do about a certificate warning in the browser. In-app browsers such as those of WeChat and QQ do not support passkeys, so the instructions ask for the system browser. The line above the hotbar keeps showing the code with `Press T and click the link`, or `Enter it in the panel` when no panel address is known. The code is replaced before it expires, and the new one is sent in the same way. When felis-api refuses to replace it, the code already shown stays valid until it expires; the player is then disconnected with the sign-in timeout message and gets a new code by reconnecting.
 4. Checks the link status every second. Once the player has entered the code in the panel, the plugin asks for the player's release over the `felis:control` channel and repeats the request with backoff until the player has left; the game proxy confirms the link again and sends the player to the lobby or to the target server it remembered.
 5. Disconnects the player on a blacklist match, a refused code, an expired sign-in window, or when the player has not reached the lobby within 120 seconds of the release. Without a lobby, the game proxy controls the wait after the release, and the 120 seconds do not apply. Authentication failures never let a player through.
 
@@ -76,7 +76,7 @@ In a Felis installation this configuration is wired in automatically; you do not
 
 ## Customize in the panel {#customize}
 
-Admins open **Admin → Login & lobby** and select **Login space**. Settings can be saved while it runs and take effect on the next start or restart; choose **Restart & apply** after saving to apply them at once.
+Admins open **Admin → Login & lobby** and select **Login space**; if the lobby is not enabled, they open **Admin → Login space** directly. Settings can be saved while it runs and take effect on the next start or restart; choose **Restart & apply** after saving to apply them at once.
 
 ::: warning
 While the login space restarts or is stopped, new players cannot join; **Restart & apply** disconnects every player in the login space.
@@ -96,7 +96,7 @@ To change the scene and other content:
 3. Add Limbo-compatible plugins if needed. Paper world ZIPs and Paper plugins do not work in Limbo.
 4. Start the login space.
 
-The page also provides runtime logs, backups and restore, and image and resource settings. An image selected here stays in place when felis-api restarts and when Felis is upgraded; it no longer follows new versions, and the log of felis-api names it. Once the Helm value `velocity.loginImage` names the same image, the login space follows that value again; see [Build the image](#build). Limbo does not support RCON commands, so the console shows logs only; change the configuration through the file manager. A custom image must keep the Felis login plugin and support the forwarding protocol the game proxy uses.
+The page also provides runtime logs, backups and restore, and image and resource settings; the image settings appear only when **Custom container images** is on. Stop the login space before you back it up. An image selected here stays in place when felis-api restarts and when Felis is upgraded; it no longer follows new versions, and the log of felis-api names it. Once the Helm value `velocity.loginImage` names the same image, the login space follows that value again; see [Build the image](#build). Limbo does not support RCON commands, so the console shows logs only; change the configuration through the file manager. A custom image must keep the Felis login plugin and support the forwarding protocol the game proxy uses.
 
 ## Build the image {#build}
 

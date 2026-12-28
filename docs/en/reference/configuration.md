@@ -5,7 +5,7 @@ description: Installer options, Helm values, the sections and keys of felis.toml
 
 # Configuration reference {#configuration}
 
-This page lists every setting an operator can make in Felis: the options of the install command, the Helm values, the sections and keys of `felis.toml`, the Secrets and volumes Felis uses, and the settings saved in the panel with their precedence. It is for operators who install, configure and maintain Felis.
+This page lists the commonly used settings of Felis: the options of the install command, the Helm values, the sections and keys of `felis.toml`, the Secrets and volumes Felis uses, and the settings saved in the panel with their precedence. It is for operators who install, configure and maintain Felis.
 
 ## Where settings live {#overview}
 
@@ -18,7 +18,7 @@ Felis configuration has four layers:
 
 ## Installer options {#installer-variables}
 
-The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the public address of the host, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, and the multi-node values once the cluster has a worker node or highly available controllers.
+The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the public address of the host, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, `cronjobs.buildTools.httpsProxy` when the install command sets `https_proxy`, and the multi-node values once the cluster has a worker node or highly available controllers.
 
 ## Helm values {#helm-values}
 
@@ -43,6 +43,7 @@ The flags and environment variables of the install command are listed under [Ins
 | `velocity.xmx` | `512M` | The game proxy's heap ceiling. Once a ceiling is set in the panel, the panel's value applies; see [Game proxy memory](/en/guide/requirements#proxy-heap). |
 | `velocity.lobbyEula` | `false` | Accepts the Minecraft EULA and starts the lobby at install time, the same as the install command's `--accept-eula`. |
 | `cronjobs.<task>.enabled`, `cronjobs.<task>.schedule` | See [Scheduled tasks](/en/operations/#scheduled-tasks) | The switch and cron expression of the scheduled tasks `dbBackup`, `watchdog`, `updateCheck`, `buildTools`, `reaper` and `offsite`. `dbBackup` also needs `backups.enabled`. Once the daily database backup time is set in the panel, `cronjobs.dbBackup.schedule` no longer applies; see [Time and number of backups](/en/operations/backup#daily-schedule). |
+| `cronjobs.buildTools.httpsProxy` | Empty | The proxy used to copy the Java runtimes and build tools, for example `http://192.168.1.10:7890`. Pods in the cluster must be able to reach it. The installer sets it when the install command sets `https_proxy`, and it is kept in the Secret `felis-build-tools-proxy`; see [Install through a proxy](/en/guide/deployment#proxy). |
 | `networkPolicies.serverEgressAllowCIDRs` | Empty | Additional ranges game servers may reach; see [Network isolation](/en/reference/architecture#network-isolation). |
 | `networkPolicies.velocityCIDRs` | Empty | Additional ranges that may reach game server port 25565, such as a proxy outside the cluster. |
 | `networkPolicies.packageSourceCIDRs` | Empty | External package source ranges build Pods may reach. When empty, build Pods cannot reach the internet. |
@@ -57,6 +58,8 @@ The flags and environment variables of the install command are listed under [Ins
 | `controllerHA.storageClassName` | `felis-replicated` | The name of the replicated storage class the chart creates on Longhorn, used by the control-plane volumes and the worlds of the login space and the lobby. |
 | `controlPlane.requireControlPlaneNode` | `true` | Pins the control-plane workloads to the controller node. |
 
+For the remaining values, see [values.yaml](https://github.com/FelisMC/Felis/blob/main/charts/felis/values.yaml).
+
 To change a value, look up the current chart version first, then change only the values you need with `--reset-then-reuse-values`:
 
 ```bash
@@ -64,6 +67,16 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm list -n felis
 sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
   --version <the version after felis- in the CHART column> -n felis --reset-then-reuse-values --set velocity.xmx=1G
 ```
+
+Write list values in braces inside single quotes, separated by commas. Each change replaces the whole list, so include every address. For example, to let game servers reach a database in the local network:
+
+```bash
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
+  --version <the version after felis- in the CHART column> -n felis --reset-then-reuse-values \
+  --set 'networkPolicies.serverEgressAllowCIDRs={192.168.1.10/32}'
+```
+
+In this value, enter only the address of the target host (`/32`). If a range contains the address of the Felis host or a worker node, servers cannot start.
 
 Changed values stay in effect when the install command runs again and after upgrades.
 
@@ -97,7 +110,7 @@ The `minecraft` namespace holds another copy, read by the backup, restore and ex
      --dry-run=client -o yaml | sudo k3s kubectl apply -f -
    ```
 
-4. Run the [install command](/en/operations/upgrade#update) again to update the copy in the `minecraft` namespace.
+4. Run the [install command](/en/operations/upgrade#update) again to update the copy in the `minecraft` namespace. If there is a new version, this also upgrades Felis and disconnects all players.
 5. Restart felis-api:
 
    ```bash
@@ -145,7 +158,7 @@ The password of a relay saved in the panel is kept in the database, and the foll
      --dry-run=client -o yaml | sudo k3s kubectl apply -f -
    ```
 
-3. Run the [install command](/en/operations/upgrade#update) again to update the copy in the `minecraft` namespace, which the reminder mail uses, then restart felis-api:
+3. Run the [install command](/en/operations/upgrade#update) again to update the copy in the `minecraft` namespace, which the reminder mail uses. If there is a new version, this also upgrades Felis and disconnects all players. Then restart felis-api:
 
    ```bash
    sudo k3s kubectl -n felis rollout restart deploy/felis-api
@@ -182,17 +195,17 @@ The panel's **Platform → Authentication sources** page imports this list on fi
 | `local_path` | `/backups` | Mount path of the world archive volume in backup jobs, written by the chart. The default also applies when the key is absent or empty. |
 | `retention` | `90d` | How long the archive of a removed world (reclaimed for idleness, released or deleted) is kept. |
 | `warn_before` | `["3d", "1d"]` | How long before an idle world is reclaimed its owner is warned by mail. Worlds are reclaimed after 15 days idle. At most two warnings are sent, and each entry must be shorter than 15 days; further or longer entries are ignored and named in the log. |
-| `max_local_bytes` | No cap | Soft cap of the backup store, for example `"50Gi"`. At the cap, owners' backups and scheduled restore points pause, and the reaper removes the oldest owner backups early. |
-| `manual_retention` | `30d` | How long an owner's backup is kept. |
-| `manual_keep` | `5` | Owner backups kept per server; the oldest go first. |
-| `manual_cooldown` | `10m` | Shortest interval between two owner backups of one server. Failed backups do not count, and administrators are exempt. |
-| `scheduled_every` | `1d` | Interval of the restore points taken of worlds played since their last one. `"0s"` turns them off. |
-| `scheduled_keep` | `7` | Restore points kept per server. |
-| `scheduled_retention` | `90d` | How long each restore point is kept. |
+| `max_local_bytes` | No cap | Soft cap of the backup store, for example `"50Gi"`. At the cap, manual and scheduled backups pause, and the reaper removes the oldest manual backups early. |
+| `manual_retention` | `30d` | How long a manual backup is kept. |
+| `manual_keep` | `5` | Manual backups kept per server; the oldest go first. |
+| `manual_cooldown` | `10m` | Shortest interval between two manual backups of one server. Failed backups do not count, and administrators are exempt. |
+| `scheduled_every` | `1d` | Interval of the scheduled backups of servers that players joined since the last one. `"0s"` turns them off. |
+| `scheduled_keep` | `7` | Scheduled backups kept per server. |
+| `scheduled_retention` | `90d` | How long each scheduled backup is kept. |
 
 `retention`, `manual_retention` and `scheduled_retention` must be greater than zero, and no time span can be negative. While `[archive]` is malformed or the retention settings of the panel cannot be read, the reaper removes nothing.
 
-The **Backup and audit retention** card in the panel overrides every key in this table except `local_path` and `warn_before`. See [Types of world backups](/en/operations/backup#world-backups) and [Daily restore points](/en/operations/backup#restore-points).
+The **Backup and audit retention** card in the panel overrides every key in this table except `local_path` and `warn_before`. See [Types of world backups](/en/operations/backup#world-backups) and [Automatic daily backups](/en/operations/backup#restore-points).
 
 ### [audit] {#audit}
 
@@ -273,7 +286,10 @@ The following Secrets are in the `felis` namespace. Unless the table says otherw
 | `felis-api-tls` | The panel's TLS certificate and private key; see [Self-signed certificate](/en/operations/access#tls). |
 | `felis-smtp` | The password of the relay in `[smtp]`, created by an operator; see [Relay password](#smtp-password). |
 | `felis-uploads-s3` | The upload bucket credentials, written by the panel. |
+| `felis-offsite` | The access key of the off-site bucket and the encryption key of the copies, written by the panel; see [Encryption key](/en/operations/offsite#offsite-key). |
+| `felis-archive-key` | The key for the world archive service; the `minecraft` namespace holds another copy. |
 | `felis-cloudflared` | The Cloudflare Tunnel token, written by the panel when that access method is used. |
+| `felis-build-tools-proxy` | The address of the proxy used to copy the Java runtimes and build tools, including any user name and password in it. It exists only while `cronjobs.buildTools.httpsProxy` is set. |
 
 ::: danger
 These Secrets, and every database bundle, give full control of the installation. Never copy them to an untrusted place, and never paste their contents into a request for help.
@@ -294,6 +310,14 @@ When a credential may have leaked, or someone with access to the host leaves, th
 | Forwarding secret | `felis-forwarding-secret` and its `minecraft` copy | The game proxy and every running game server restart; all players are disconnected. Servers being backed up, restored or written to keep running; the task log lists them, and each must be stopped and started in the panel once that operation ends. A custom jar that keeps the secret in a file the platform does not write must be updated by hand; see [Forwarding secret of a custom jar](/en/guide/software#custom-jar-forwarding). |
 | Database password | `felis-db-password` and both copies of `felis.toml` | The password of the database role `felis` changes, then the panel restarts. When the new password cannot be written to `felis.toml`, the task puts the old password back. |
 
+After rotating the link mod token, read the new token on the controller; the panel shows the same command once the rotation is finished:
+
+```bash
+sudo k3s kubectl -n felis get secret felis-mod-token -o jsonpath='{.data.token}' | base64 -d
+```
+
+Write it to `service-token` in the `felis-link.properties` of each server; the mod reads it automatically, without a restart. On servers that receive the token through the environment variable `FELIS_SERVICE_TOKEN`, update the variable and restart the server.
+
 A rotation is recorded in the audit log as `platform.host.rotate-token`. The chart keeps the current values of these Secrets on upgrade, so rotated credentials remain in place across upgrades and installer reruns.
 
 ### Volumes {#volumes}
@@ -306,6 +330,7 @@ Persistent volumes are created by the cluster's default StorageClass; k3s's `loc
 | `felis-backups` | `felis` | Database bundles. |
 | `felis-registry-data` | `felis` | The image registry. |
 | `felis-uploads` | `felis` | Uploaded build contexts. |
+| `felis-artifacts` | `felis` | The download cache for server software. |
 | `felis-watchdog` | `felis` | The alert state the watchdog keeps between runs. |
 | `felis-backups` | `minecraft` | World backups and archives. |
 | Each server's world volume | `minecraft` | The game server's world and configuration files. |

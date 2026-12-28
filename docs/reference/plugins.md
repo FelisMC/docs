@@ -96,11 +96,11 @@ sourceSets { main { java { srcDir '../shared/src/main/java' } } }
 | --- | --- |
 | 后端注册表 | 每 15 秒请求 `GET /api/v1/servers`，同步 Velocity 的动态注册表，同时刷新玩家进入策略。请求失败时保留已有注册和上一次的策略，控制面短暂不可用不会注销正在运行的后端。API 返回后端 Service 可由主机路由的 ClusterIP，代理无需依赖集群 DNS。 |
 | 代理重启时 API 不可用 | 代理使用最近一次成功获取的服务器列表 `plugins/felis-link/last-servers.json` 路由，直到刷新成功。在集群中，该文件位于游戏代理 Pod 的临时卷，容器重启后保留，Pod 重建后清空。 |
-| 进服 | 解析 `<子域名>.<root-domain>` 并记住目标。要求绑定面板账户时，新连接首先进入 `login`；登录空间请求放行后，代理重新确认绑定状态：记住的目标已就绪时直接进入，目标休眠时从大厅发起唤醒并加入等待队列。felis-api 重启期间，最近 10 分钟内确认过绑定的玩家仍可通过。 |
+| 进服 | 解析 `<子域名>.<root-domain>` 并记住目标。要求绑定面板账户时，已绑定且目标正在运行的玩家直接进入目标，其他新连接首先进入 `login`；登录空间请求放行后，代理重新确认绑定状态：记住的目标已就绪时直接进入，目标休眠时从大厅或登录空间发起唤醒并加入等待队列。felis-api 重启期间，最近 10 分钟内确认过绑定的玩家仍可通过。 |
 | 等待队列 | 每 2 秒执行一轮，按不同目标服务器各查询一次状态。服务器正在启动、处于唤醒冷却时间或 operator 重启退避期内，以及 felis-api 不可用时，玩家继续等待，每分钟收到一次提示。冷却期间每 10 秒重新请求一次唤醒。完成传送、玩家离线、放弃启动、服务器被停止、唤醒请求被拒绝，或达到一小时上限时，退出等待；一小时从冷却结束后开始计算。 |
 | 唤醒检查 | 以玩家的 online-mode UUID 调用 `POST /api/v1/internal/servers/{name}/wake`。`429` 表示服务器处于唤醒冷却时间或即将停止，玩家继续等待，之后自动启动。其他拒绝告知玩家并结束等待，例如 `403`（策略拒绝）、`503 at_capacity`（同时运行的服务器达到上限）与 `503 node_unavailable`（执行节点离线）。 |
 | 服务器列表查询 | 根据缓存的生命周期视图返回对应阶段的 MOTD（运行中、启动中、启动失败、休眠）和缓存的玩家人数。查询只读，不会唤醒任何服务器，也不会连接后端。 |
-| 进服上报 | 通过 `POST …/join-event` 上报玩家实际进入 Felis 后端，供世界清理更新活跃时间，并把玩家自动加入服务器白名单。 |
+| 进服上报 | 通过 `POST …/join-event` 上报玩家实际进入 Felis 后端，供世界清理更新活跃时间，并把玩家自动加入服务器的[唤醒名单](/guide/server-power#wake-list)。 |
 | `/felis` | 显示运维状态：在线模式、根域名、登录空间、大厅与服务器数量。 |
 | `/felis server` | 列出已知的服务器及其阶段和就绪状态。 |
 | `/felis lobby`、`/felis go <lobby>` | 把玩家从任意后端送回大厅，不唤醒服务器；已排队的等待仍会在目标就绪后传送玩家。命令放在 `/felis` 下，避免覆盖用户服务器自己的 `/lobby` 或 `/hub`。 |
@@ -120,6 +120,18 @@ Velocity 专用配置键与 `/link` 一样从 `felis-link.properties` 或环境�
 | `admin-hostname` | `FELIS_ADMIN_HOSTNAME` | 管理控制台域名，默认 `op.console.<root-domain>` |
 | `panel-port` | `FELIS_PANEL_PORT` | felis-api 不可达时 `/felis web` 与 `/felis migrate` 链接使用的面板端口；留空或为 443 时链接不带端口。felis-api 可达时链接以其返回的地址为准，见[面板链接](/operations/access#panel-links) |
 
+**自行运行的 Velocity**：平台自带的游戏代理已由安装器配置。在其他主机上自行运行 Velocity 时，还须设置：
+
+- `velocity.toml` 的 `[servers]` 中设置 `try = ["login"]`，默认的 forced host 也只指向 `login`。大厅不得出现在默认服务器或后备服务器中，否则玩家会绕过登录空间。
+- 平台未启用正式大厅时，将 `lobby-server` 设为空值，等待服务器启动的玩家停留在登录空间。
+- 平台没有域名时，设置 `mode=routing`。
+
+在主控上执行以下命令，显示适用于当前平台的设置：
+
+```bash
+sudo felis setup-link -proxy-settings
+```
+
 **负载限制**：felis-api 调用使用 8 个线程和 64 个等待槽。超过容量时立即拒绝：玩家收到“忙碌”提示，大厅消息得到 `busy` 错误，被丢弃的进服事件记录为警告。注册刷新（15 秒）和队列轮询（2 秒）在上一轮未结束时跳过本轮。操作类命令（`/link`、`/felis claim`、迁移、管理员批准）共用每名玩家的限额：初始 5 次，此后每 5 秒补充 1 次。大厅的 `felis:control` 消息也按玩家限流，菜单状态响应会缓存。
 
 **健康日志**：每 10 分钟输出一条 info 日志，只统计这 10 分钟，没有活动时同样输出：
@@ -134,11 +146,11 @@ Felis: last 10 min: felis-api calls=… (no answer=…, 4xx=…, 5xx=…, retrie
 
 `paper/` 模块提供正式大厅的玩家界面。`/menu`（别名 `/server`，路由启用时由代理透传给大厅）打开箱子界面，为代理路由的每台服务器显示一个格子，点击后唤醒、认领或进入对应的后端。
 
-**大厅只负责界面。** 大厅不持有 felis-api 令牌，不建立 HTTP 连接，也不维护等待队列。它的每个操作都是 `felis:control` 插件消息通道上的一帧，显示的所有状态也来自该通道；只有游戏代理访问 felis-api。这一点由构建保证：模块的源码包含规则只编译 paper 包，以及 `Control`、`ControlFrame`、`Json`、`ExperienceConfig` 四个共享类，大厅 jar 中没有 API 客户端或令牌配置类。共享类若新增对 API 客户端的依赖，大厅的编译会直接失败。
+**大厅只负责界面。** 大厅不持有 felis-api 令牌，不建立 HTTP 连接，也不维护等待队列。它的每个操作都是 `felis:control` 插件消息通道上的一帧，显示的所有状态也来自该通道；只有游戏代理访问 felis-api。这一点由构建保证：模块的源码包含规则只编译 paper 包，以及 `Control`、`ControlFrame`、`Json`、`ExperienceConfig`、`ServerText` 五个共享类，大厅 jar 中没有 API 客户端或令牌配置类。共享类若新增对 API 客户端的依赖，大厅的编译会直接失败。
 
 **消息帧。** 大厅发往代理的帧包括 `ListRequest`、`WakeRequest`、`ClaimRequest` 和 `StatusQuery`；代理发往大厅的帧包括 `ListUpdate`、`StatusUpdate`、`TransferReady` 和 `Error`。登录空间使用 `LoginRelease` 帧请求放行。代理只接受大厅和登录空间的 `felis:control` 消息，且各自只能发送属于自己的帧。
 
-`/menu` 发送 `ListRequest`，代理根据实际路由使用的注册表返回 `ListUpdate`，列出所有用户服务器，因此在面板中创建服务器后无需编辑大厅。列表优先显示玩家自己的服务器，并附带 felis-api 对当前玩家的判断：`owner`、`wake`、`link_unconfirmed`、`owner_only`、`allowlist`、`retiring` 或 `start_failed`。该判断来自 `GET /api/v1/internal/player/menu-access/{uuid}`，每次打开菜单调用一次；felis-api 无法响应时只返回服务器名称，格子的操作交由实际的唤醒请求判断。菜单先为每台服务器绘制灰色的“加载中”格子（每页 45 个，底行为翻页箭头），再为每台服务器发送 `StatusQuery`，代理以 `StatusUpdate` 按阶段和归属更新格子。
+`/menu` 发送 `ListRequest`，代理根据实际路由使用的注册表返回 `ListUpdate`，列出所有用户服务器，因此在面板中创建服务器后无需编辑大厅。列表优先显示玩家自己的服务器，并附带 felis-api 对当前玩家的判断：`owner`、`wake`、`link_unconfirmed`、`owner_only`、`allowlist`、`retiring` 或 `start_failed`。该判断来自 `GET /api/v1/internal/player/menu-access/{uuid}`，每次打开菜单调用一次；felis-api 无法响应时只返回服务器名称，格子的操作交由实际的唤醒请求判断。菜单先为每台服务器绘制灰色的“加载中”格子（每页 45 个，底行为翻页箭头），再为每台服务器发送 `StatusQuery`，代理以 `StatusUpdate` 按阶段和归属更新格子。`StatusUpdate` 的可选字段 `displayName` 携带服务器的显示名称；没有该字段时，格子显示服务器标识。
 
 **防伪造。** 大厅消息中的 `player` 字段不被信任。代理根据插件消息实际到达的后端连接确定操作的玩家及其 UUID，服务端的自动启动策略和归属检查都基于这一已验证身份。消息的 `server` 字段只表示点击了哪个格子。因此，即使大厅被完全控制，也无法冒充其他玩家或直接访问 API。
 

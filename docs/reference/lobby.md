@@ -9,7 +9,7 @@ description: Felis 正式大厅镜像的作用、默认行为、在面板中的�
 
 ## 概览 {#overview}
 
-正式大厅是可选的中转服务器，镜像由 Paper 26.3、Felis 大厅插件（`felis-paper`）和 LuckPerms 组成。felis-api 启动时把它创建为系统服，不参与空闲停服和世界清理：安装时同意了 Minecraft EULA（安装命令的 `--accept-eula`）则处于运行状态（`DesiredState=Running`），否则创建为停止状态（`DesiredState=Stopped`），之后可在面板[玩家进入策略](/guide/player-entry#entry-policy)中随时启用或停用。镜像由 Helm 参数 `velocity.lobbyImage` 指定，留空时使用与 Felis 版本对应的官方镜像。
+正式大厅是可选的中转服务器，镜像由 Paper 26.3、Felis 大厅插件（`felis-paper`）和 LuckPerms 组成。felis-api 启动时把它创建为系统服，不参与空闲停服和世界清理：安装时同意了 Minecraft EULA（安装命令的 `--accept-eula`）则处于运行状态（`DesiredState=Running`），否则创建为停止状态（`DesiredState=Stopped`），之后可在「平台 → 平台设置 → 常规」的[运行模式与可选组件](/guide/player-entry#lobby)中随时启用或停用。镜像由 Helm 参数 `velocity.lobbyImage` 指定，留空时使用与 Felis 版本对应的官方镜像。
 
 大厅提供 `/menu` 服务器菜单，菜单的行为见[大厅菜单](/reference/plugins#lobby-menu)。
 
@@ -73,7 +73,7 @@ description: Felis 正式大厅镜像的作用、默认行为、在面板中的�
 - **控制台与运行日志**：查看日志，执行大厅命令，例如设置出生点或管理玩家。
 - **地图备份与恢复**：在更换地图、插件或镜像之前保存备份，或从已有备份恢复。
 - **大厅建造权限**：输入 Minecraft 角色名，选择「允许建造」或「禁止建造」。修改建造权限需要大厅处于运行状态。获得权限的玩家下次进入大厅时，默认的冒险或旁观模式切换为创造模式；已在大厅中的玩家需要重新进入。
-- **管理镜像与版本**：更换大厅镜像和资源设置。在此选择的镜像在 felis-api 重启和 Felis 升级后保持不变，不再随版本更新，felis-api 的日志会注明所用镜像。将 Helm 参数 `velocity.lobbyImage` 设为同一镜像后，大厅重新跟随该参数，见[构建镜像](#build)。
+- **管理镜像与版本**：更换大厅镜像和资源设置，仅在启用「自定义容器镜像」后显示。在此选择的镜像在 felis-api 重启和 Felis 升级后保持不变，不再随版本更新，felis-api 的日志会注明所用镜像。将 Helm 参数 `velocity.lobbyImage` 设为同一镜像后，大厅重新跟随该参数，见[构建镜像](#build)。
 
 允许所有玩家建造时，关闭「禁止普通玩家破坏和建造」，并将「玩家默认游戏模式」改为冒险以外的模式：冒险模式本身即禁止破坏和放置方块。
 

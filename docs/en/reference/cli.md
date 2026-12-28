@@ -18,7 +18,8 @@ The installer writes the administrator command `/usr/local/bin/felis` on the con
 
 Conventions:
 
-- The administrator kubeconfig `/etc/rancher/k3s/k3s.yaml` is readable by root only, so every subcommand must run with `sudo`.
+- The administrator kubeconfig `/etc/rancher/k3s/k3s.yaml` is readable by root only, so every subcommand must run with `sudo`. Otherwise it prints `felis: this command must run as root` with the correct form, and the exit status is 1.
+- While felis-api is not running, subcommands that run in it print `felis: the panel service (felis-api) is not running, so this command cannot run now.`, and the exit status is 1; see [A platform service is down](/en/operations/troubleshooting#services-down).
 - `felis`, `k3s` and `helm` are in `/usr/local/bin`. `sudo` on Rocky Linux, AlmaLinux, CentOS and RHEL does not search this directory, so the installer creates links to them in `/usr/bin`. If `command not found` still appears, run the install command again, or use the full path, for example `sudo /usr/local/bin/felis status`.
 - `felis -h` lists the subcommands of the administrator command; subcommands that run in felis-api accept `felis <subcommand> -h` to print their usage.
 - Flags of subcommands that run in felis-api take one or two dashes: `-new-link` and `--new-link` are the same.
@@ -35,9 +36,9 @@ The `felis` on a worker node is the complete binary and is used only to [join th
 | [`felis setup-link`](#setup-link) | felis-api | Issue the one-time setup link that creates the first Owner | None |
 | [`felis break-glass`](#break-glass) | felis-api | Emergency console when no Owner can sign in | None |
 | [`felis version`](#version) | felis-api | Print the version of felis-api | None |
-| [`felis status`](#status) | Host | List the control plane's Pods, Services and scheduled tasks | **Maintenance & Backups → Status** |
+| [`felis status`](#status) | Host | List the control plane's Pods, Services and scheduled tasks, and the state of each server | **Maintenance & Backups → Status** |
 | [`felis logs`](#logs) | Host | Follow the logs of a control-plane component | None |
-| [`felis doctor`](#doctor) | felis-api | Run every health check once | None |
+| [`felis doctor`](#doctor) | felis-api | Run every health check once | **Maintenance & Backups → Diagnostics → Health check** |
 | [`felis update`](#update) | felis-api | Check the installed and available versions of felis-api | **Maintenance & Backups → Updates** |
 | [`felis db audit-export`](#audit-export) | felis-api | Export the audit log | **Maintenance & Backups → Backups** |
 | [`felis db recover`](#db-recover) | Host | Build a new database from a backup when the database is damaged | None |
@@ -45,23 +46,25 @@ The `felis` on a worker node is the complete binary and is used only to [join th
 | [`felis converge`](#converge) | felis-api | Repair the player entry and fill in defaults that older servers lack | **Platform settings → Access and security** → **System server completion** |
 | [`felis domain`](#domain) | felis-api | Check or change the root domain | **Platform settings → Access and security** → **Access and domain** → **Root domain** |
 | [`felis node`](#node) | Host; `approve` and `fence` in felis-api | List nodes, create join tokens, maintain the nodes' firewall rules, approve workers and fence lost nodes | **Platform settings → Distributed** |
-| [`felis server-migrate`](#server-migrate) | felis-api | Migrate a stopped server to another node | **Migrate world** on the server's console page |
+| [`felis server-migrate`](#server-migrate) | felis-api | Migrate a stopped server to another node | **Migrate world** to the right of the server in the **Servers** list |
 | [`felis nano setup`](#nano-setup) | Felis-nano container | Create the Owner on Felis-nano and print a one-time setup link | None |
 
 ## Setup and access {#setup-and-access}
 
 ### felis setup-link {#setup-link}
 
-Issues the one-time setup link that creates the first Owner. The link is valid for 30 minutes.
+Until the Owner has a sign-in method, it issues the one-time setup link that creates the Owner. The link is valid for 30 minutes, and earlier unused links stop working. Once the Owner has any sign-in method, including a password, it prints only the panel address.
 
 ```bash
-sudo felis setup-link [-new-link] [-public-host <address>]
+sudo felis setup-link [-new-link] [-proxy-settings] [-public-host <address>]
 ```
 
-- When the login space and lobby system servers are missing, it creates them first; a failure there only prints a notice and does not affect the setup link.
-- When an Owner exists, it prints only the panel address; with `-new-link` it issues a new setup link. If the Owner already has any sign-in method, including a password, no link is issued; use [`felis break-glass`](#break-glass) instead.
-- When no root domain is set, `-public-host` sets the IP address used in this link. If it is omitted, the link uses the [public address](/en/guide/requirements#public-address) recorded by the platform, or the node address if there is none. The operator console then opens only by IP address, so a hostname is refused; to open it by name, first run `sudo felis domain set <root domain>`.
-- When a root domain is set and no reverse proxy or tunnel is in front, the command also prints a line for the hosts file of the computer the browser runs on, for use while the domain does not resolve yet.
+- When the login space and lobby system servers are missing, it creates them first; if they do not become ready, it lists the problems, which do not affect the setup link.
+- If the panel address is private, the output also explains how to open the panel from other networks.
+- With `-new-link`, the command reports an error if the Owner already has a sign-in method, and the exit status is 1. When the Owner cannot sign in, use [`felis break-glass`](#break-glass).
+- When no root domain is set, `-public-host` sets the IP address used in this link. If it is omitted, the link uses the [public address](/en/guide/requirements#public-address) recorded by the platform, or the node address if there is none. The operator console then opens only by IP address, so a hostname is refused; to open it by name, first run `sudo felis domain set <root domain>`; see [Setting or changing the root domain](/en/operations/access#change-domain).
+- An issued setup link is the last item of the output. When a root domain is set and no reverse proxy or tunnel is in front, a line for the hosts file of the computer the browser runs on is printed before the link, for use while the domain does not resolve yet.
+- With `-proxy-settings`, it only prints the settings Velocity needs when it runs on another host, and issues no link.
 - The installer runs this command once at the end of the installation.
 
 **What it changes**: issuing a new link invalidates any unused link issued before.
@@ -105,7 +108,7 @@ The command changes nothing.
 
 ### felis status {#status}
 
-Lists the Pods, Services and CronJobs of the control-plane namespace, the same as `k3s kubectl -n felis get pods,svc,cronjobs`.
+Lists the Pods, Services and CronJobs of the control-plane namespace, and the desired state (`WANTED`), current state (`STATE`) and online players (`PLAYERS`) of each server.
 
 ```bash
 sudo felis status
@@ -123,7 +126,7 @@ Follows the logs of a control-plane component until Ctrl+C.
 sudo felis logs [api|operator|postgres|velocity|artifacts|registry] [kubectl logs flags]
 ```
 
-- Without a component, it prints the logs of felis-api. With a component outside this list, the exit status is 2.
+- Without a component, it prints the logs of felis-api. With a component outside this list, the exit status is 2. The log of a game server is on its **Console** tab in the panel.
 - Arguments after the component are passed to `kubectl logs` unchanged, for example `sudo felis logs operator --tail=100`.
 - With controller high availability, `velocity` prints the logs of the game proxies on all controllers, each line prefixed with the Pod name.
 
@@ -137,7 +140,10 @@ sudo felis doctor
 
 - Runs every watchdog check with the parameters of the watchdog CronJob, and also checks whether that CronJob is suspended or its last run failed, whether alerts can be delivered, and whether a heartbeat URL is set. While alert mail is paused, the report says until when.
 - Sends no mail, no heartbeat, and leaves the watchdog's state unchanged, so it can run at any time.
+- The last line is a summary, for example `checks finished: 2 problem(s): 1 critical, 1 warning(s)`, or `no problems found`.
 - Exit status: 0 when every check passes, 1 when any problem is found. Without a mail service, alerting is listed as not checked and does not affect the exit status; an area whose records cannot be read is listed as not checked as well.
+
+**Panel**: **Maintenance & Backups → Diagnostics → Health check**.
 
 **See also**: [Diagnostics](/en/operations/monitoring#diagnostics), [Troubleshooting](/en/operations/troubleshooting#first-steps).
 
@@ -151,9 +157,9 @@ Checks the installed and available versions of felis-api and changes nothing.
 sudo felis update [--window-check]
 ```
 
-- A release compares the installed version with the newest stable release; a development snapshot compares the commit it was built from with the newest commit on `main`.
+- A release compares the installed version with the newest stable release; a development snapshot compares the commit it was built from with the newest published development snapshot.
 - The CronJob `felis-update-check` runs `felis update --record` daily and keeps the result for the panel.
-- A cluster install is upgraded by running the install command again on the controller host. The check ends by pointing to that command, and `--apply` is refused.
+- A cluster install is upgraded by running the install command again on the controller host. When an update is available, the check ends with the full upgrade command, which includes `--dev` for a development snapshot; `--apply` is refused.
 - Only felis-api has a version check. For any other component selected with a flag (`--all` selects every component), the command only states that the install command upgrades it. `--velocity-jar` has no effect.
 - `--window-check` only checks the maintenance window set in the panel: the exit status is 1 when a window is set and has not opened yet. The install command runs this check before an upgrade.
 
@@ -196,16 +202,18 @@ sudo felis db recover [-yes] [backup name]
 
 ### felis mirror-build-tools {#mirror-build-tools}
 
-Creates a Job from the CronJob `felis-build-tools` right away, which copies the Java runtimes servers need, BuildKit, Trivy and its vulnerability database into the in-cluster registry.
+Creates a Job from the CronJob `felis-build-tools` right away, which copies the Java runtimes servers need into the in-cluster registry. With custom container images turned on, it also copies BuildKit, Trivy and its vulnerability databases. The copy uses the [proxy given at installation](/en/guide/deployment#proxy).
 
 ```bash
 sudo felis mirror-build-tools [-only tool,…]
 ```
 
-With `-only`, only the listed tools are synced; separate their names with commas. The command returns as soon as the Job is created. To follow its progress:
+With `-only`, only the listed tools are synced; separate their names with commas. The available names, in the order they are copied, are `runtime-java25`, `runtime-java21`, `runtime-java17`, `runtime-java8`, `buildkit`, `buildkit-rootless`, `trivy`, `trivy-db` and `trivy-java-db`. If a name is wrong, the Job fails and its log lists all available names.
+
+Once the Job is created, the command prints `job.batch/<Job name> created` and returns immediately. Use the Job name in that line to follow the progress:
 
 ```bash
-sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50 -f
+sudo k3s kubectl -n felis logs -f job/<Job name>
 ```
 
 ## Platform maintenance {#maintenance}
@@ -233,8 +241,8 @@ sudo felis domain check
 sudo felis domain set [-yes] <root domain>
 ```
 
-- `check` reports, item by item, whether the config Secrets, the running felis-api, the login space, the game proxy and DNS use the current domain; the exit status is 1 while any item lags behind.
-- Without `-yes`, `set` only describes the effect of the change and changes nothing; with `-yes`, it makes the change. felis-api restarts once the change is saved, which can end the command early; run `sudo felis domain check` when felis-api is back to confirm the result.
+- `check` reports, item by item, whether the config Secrets, the running felis-api, the login space, the game proxy and DNS use the current domain; the exit status is 1 while any item lags behind. The DNS line lists the addresses each name resolves to. A name that does not resolve, goes through the Cloudflare proxy or points to another public address is marked `warn` and does not affect the exit status.
+- Without `-yes`, `set` only prints the effect of the change, the new addresses, what to prepare and the command that recovers access, and changes nothing; with `-yes`, it makes the change. felis-api restarts once the change is saved, which can end the command early; run `sudo felis domain check` when felis-api is back to confirm the result.
 
 **What it changes**: changing the domain restarts felis-api and the game proxy, which disconnects every player, and every user signs in again. For prerequisites and follow-up steps, see [Setting or changing the root domain](/en/operations/access#change-domain).
 
@@ -262,7 +270,7 @@ felis node fence [-yes] -name <node>
 | Verb | Effect |
 | --- | --- |
 | `list` | Lists the cluster nodes, the same as `k3s kubectl get nodes -o wide`. |
-| `token` | Creates a one-time worker join token. The lifetime defaults to `10m`, at most `1h`. A token is revoked once as many new worker nodes are ready as join tokens are open, or when it expires; with a single token, that is when the first new worker node is ready. With `--out`, it is written to a new file readable by root only; otherwise it is printed to the terminal. |
+| `token` | Creates a one-time worker join token. The lifetime defaults to `10m`, at most `1h`. A token is revoked once as many new worker nodes are ready as join tokens are open, or when it expires; with a single token, that is when the first new worker node is ready. With `--out`, it is written to a new file readable by root only; otherwise it is printed to the terminal, followed by the next steps for joining and approving the node. |
 | `token list` | Lists the valid join tokens. |
 | `token revoke` | Revokes an unused join token; the token ID is 6 characters. |
 | `allow-peer` | Allows the given address to reach the k3s API (6443/tcp) and VXLAN (8472/udp) in firewalld. |
@@ -270,14 +278,14 @@ felis node fence [-yes] -name <node>
 | `allow-controller` | Allows another controller to reach the k3s API (6443/tcp), etcd (2379–2380/tcp), the kubelet (10250/tcp) and VXLAN (8472/udp) in firewalld. |
 | `revoke-controller` | Removes the rules `allow-controller` added. |
 | `approve` | Approves a joined worker so that it can run game servers; for the checks, see [If approval is refused](/en/guide/distributed#node-approval). |
-| `fence` | Fences a lost worker or controller: marks it unschedulable, withdraws its approval and releases its servers so that they can start on another node. Without `-yes`, it only describes the effect and changes nothing. |
+| `fence` | Fences a lost worker or controller: marks it unschedulable, withdraws its approval and releases its Pods. User servers stay bound to the node; bring them back on another node with a [failover](/en/guide/distributed#manual-failover) in the panel, which fences the node by itself and does not need this command first. Without `-yes`, it only describes the effect and changes nothing. |
 
 - `allow-peer`, `revoke-peer`, `allow-controller` and `revoke-controller` need firewalld to be running; otherwise the command lists the ports to configure by hand and the exit status is 1.
 - `allow-peer` and `allow-controller` add the rules to the firewalld zone of the network interface that leads to the address, and print the name of that zone; `revoke-peer` and `revoke-controller` remove the rules from every zone.
 - `approve` and `fence` run in felis-api as platform tasks. `fence` accepts only a node that has gone offline, and refuses the controller felis-api runs on and the last online controller.
 - A worker joins the cluster with `felis node join` on the worker itself; see [Adding worker nodes](/en/guide/distributed#add-workers).
 
-**Panel**: **Platform settings → Distributed → Execution nodes**.
+**Panel**: **Platform settings → Distributed → Cluster nodes**.
 
 **See also**: [Multi-node deployment](/en/guide/distributed#overview), [Isolation and network requirements](/en/guide/distributed#isolation).
 
@@ -292,14 +300,16 @@ felis server-migrate retry -name <server> -id <operation ID>
 felis server-migrate abort -name <server> -id <operation ID>
 ```
 
+- `<server>` is the ID of the server, the part of the panel address after `/servers/`.
 - The command prints the migration's current state as JSON; felis-api carries the migration forward in the background.
 - The target node must be online, approved and not fenced; the controller can be a target too.
 - While a platform task runs, `start`, `retry` and `abort` are refused.
 - `start` and `retry` are refused for a server that does not exist or is being deleted.
 - `start`, `retry` and `abort` are recorded in the audit log with the actor `command-line`.
+- With a missing flag or an unknown verb, the command prints an example, and the exit status is 2.
 - Without a multi-node deployment, the command exits with an error.
 
-**Panel**: **Migrate world** on the server's console page.
+**Panel**: **Migrate world** to the right of the server in the **Servers** list, shown to administrators once multi-node deployment is enabled.
 
 **See also**: [Stopped-server migration](/en/guide/distributed#migrate-server).
 

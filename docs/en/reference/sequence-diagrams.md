@@ -61,7 +61,7 @@ sequenceDiagram
         Velocity->>Player: Connect request to backend
         Player->>Backend: connect
         Velocity->>API: POST /api/v1/internal/servers/{name}/join-event {mc_uuid}
-        API->>API: RecordJoin#59; refresh activity and allowlist UUID
+        API->>API: RecordJoin#59; refresh activity and add the UUID to the wake list
         API-->>Velocity: 204
     else backend not ready, wake request refused
         Velocity->>API: POST /api/v1/internal/servers/{name}/wake {mc_uuid}
@@ -122,7 +122,7 @@ sequenceDiagram
 
 ## Account linking {#account-link}
 
-When a player runs `/link` in the game, the plugin reads the verified online-mode UUID and asks felis-api to mint a one-time 8-character binding code, which it shows in chat. When no authentication source is given, felis-api derives it from the UUID version: a version 3 UUID is treated as a third-party authentication source, anything else as Mojang. The player then submits the code in the panel; felis-api trims surrounding whitespace, converts it to upper case and checks it. A valid code writes the link and deletes the code; repeating the verification as the same user creates no duplicate, and the link of a deleted user is taken over. When the game profile is linked to another user, including a disabled one, the request returns `409 already_linked` and the code becomes invalid. See [Linking a Minecraft account](/en/guide/account#account-linking) for how players use it.
+When a player runs `/link` in the game, the plugin reads the verified online-mode UUID and asks felis-api to mint a one-time 8-character binding code, which it shows in chat. When felis-api knows the panel's address, `panel_url` in the response points to the panel's binding page, `https://<panel address>/login?tab=bind`, and the chat shows that link as well. When no authentication source is given, felis-api derives it from the UUID version: a version 3 UUID is treated as a third-party authentication source, anything else as Mojang. The player then submits the code in the panel; felis-api trims surrounding whitespace, converts it to upper case and checks it. A valid code writes the link and deletes the code; repeating the verification as the same user creates no duplicate, and the link of a deleted user is taken over. When the game profile is linked to another user, including a disabled one, the request returns `409 already_linked` and the code becomes invalid. See [Linking a Minecraft account](/en/guide/account#account-linking) for how players use it.
 
 ```mermaid
 sequenceDiagram

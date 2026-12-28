@@ -5,7 +5,7 @@ description: 安装选项、Helm 参数、felis.toml 的配置节与配置项、
 
 # 配置参考 {#configuration}
 
-本页列出运维人员可对 Felis 进行的全部设置：安装命令的选项、Helm 参数、`felis.toml` 的配置节与配置项、Felis 使用的 Secret 与数据卷，以及面板中保存的设置及其优先级。适用于安装、配置和维护 Felis 的运维人员。
+本页列出 Felis 的常用设置：安装命令的选项、Helm 参数、`felis.toml` 的配置节与配置项、Felis 使用的 Secret 与数据卷，以及面板中保存的设置及其优先级。适用于安装、配置和维护 Felis 的运维人员。
 
 ## 设置的存放位置 {#overview}
 
@@ -18,7 +18,7 @@ Felis 的配置分为四层：
 
 ## 安装选项 {#installer-variables}
 
-安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入主机的公网地址、游戏服务器的出站拒绝列表、带 `--accept-eula` 时的 `velocity.lobbyEula=true`，以及集群中有工作节点或控制节点高可用时的多机模式参数。
+安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入主机的公网地址、游戏服务器的出站拒绝列表、带 `--accept-eula` 时的 `velocity.lobbyEula=true`、安装命令设置了 `https_proxy` 时的 `cronjobs.buildTools.httpsProxy`，以及集群中有工作节点或控制节点高可用时的多机模式参数。
 
 ## Helm 参数 {#helm-values}
 
@@ -43,6 +43,7 @@ Felis 的配置分为四层：
 | `velocity.xmx` | `512M` | 游戏代理的堆内存上限。在面板中设置过内存上限后以面板的值为准，见[调整游戏代理内存](/guide/requirements#proxy-heap)。 |
 | `velocity.lobbyEula` | `false` | 同意 Minecraft EULA 并在安装时启动正式大厅，等同于安装命令的 `--accept-eula`。 |
 | `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper`、`offsite` 的开关与 cron 表达式。`dbBackup` 还须开启 `backups.enabled`。在面板中设置过数据库每日备份时间后，`cronjobs.dbBackup.schedule` 不再生效，见[修改备份时间与份数](/operations/backup#daily-schedule)。 |
+| `cronjobs.buildTools.httpsProxy` | 空 | 同步 Java 运行时与构建工具时使用的代理，例如 `http://192.168.1.10:7890`，须能从集群内的 Pod 访问。安装命令设置了 `https_proxy` 时由安装器填写，保存在 Secret `felis-build-tools-proxy` 中，见[通过代理安装](/guide/deployment#proxy)。 |
 | `networkPolicies.serverEgressAllowCIDRs` | 空 | 允许游戏服务器访问的额外网段，见[网络隔离](/reference/architecture#network-isolation)。 |
 | `networkPolicies.velocityCIDRs` | 空 | 允许访问游戏服务器端口 25565 的额外网段，例如集群外的代理。 |
 | `networkPolicies.packageSourceCIDRs` | 空 | 构建 Pod 可以访问的外部软件源网段。为空时构建 Pod 无法访问外网。 |
@@ -57,6 +58,8 @@ Felis 的配置分为四层：
 | `controllerHA.storageClassName` | `felis-replicated` | chart 在 Longhorn 上创建的复制存储类名称，控制面数据卷以及登录空间与正式大厅的世界使用该存储类。 |
 | `controlPlane.requireControlPlaneNode` | `true` | 将控制面工作负载固定到控制节点上。 |
 
+其余参数见 [values.yaml](https://github.com/FelisMC/Felis/blob/main/charts/felis/values.yaml)。
+
 修改参数时，先查看当前的 chart 版本，再以 `--reset-then-reuse-values` 只修改所需的参数：
 
 ```bash
@@ -64,6 +67,16 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm list -n felis
 sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
   --version <CHART 列中 felis- 之后的版本> -n felis --reset-then-reuse-values --set velocity.xmx=1G
 ```
+
+值为列表的参数写在花括号中，并加单引号，多个值以逗号分隔。每次设置都会替换整个列表，须写全所有地址。例如，允许游戏服务器访问局域网中的数据库：
+
+```bash
+sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felismc/charts/felis \
+  --version <CHART 列中 felis- 之后的版本> -n felis --reset-then-reuse-values \
+  --set 'networkPolicies.serverEgressAllowCIDRs={192.168.1.10/32}'
+```
+
+该参数只填写目标主机的地址（`/32`）。网段中包含 Felis 主机或工作节点的地址时，服务器无法启动。
 
 修改后的参数在重新运行安装命令和升级后继续生效。
 
@@ -97,7 +110,7 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
      --dry-run=client -o yaml | sudo k3s kubectl apply -f -
    ```
 
-4. 重新运行[安装命令](/operations/upgrade#update)，同步 `minecraft` 命名空间中的副本。
+4. 重新运行[安装命令](/operations/upgrade#update)，同步 `minecraft` 命名空间中的副本。有新版本时，该命令同时升级 Felis，并断开全部玩家。
 5. 重启 felis-api：
 
    ```bash
@@ -145,7 +158,7 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
      --dry-run=client -o yaml | sudo k3s kubectl apply -f -
    ```
 
-3. 重新运行[安装命令](/operations/upgrade#update)，同步 `minecraft` 命名空间中供提醒邮件使用的副本，再重启 felis-api：
+3. 重新运行[安装命令](/operations/upgrade#update)，同步 `minecraft` 命名空间中供提醒邮件使用的副本。有新版本时，该命令同时升级 Felis，并断开全部玩家。完成后重启 felis-api：
 
    ```bash
    sudo k3s kubectl -n felis rollout restart deploy/felis-api
@@ -182,17 +195,17 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `local_path` | `/backups` | 世界归档卷在备份任务中的挂载路径，由 chart 写入。缺少该项或留空时同样使用默认值。 |
 | `retention` | `90d` | 已移除世界（因空闲被回收、被释放或被删除）的归档保留时长。 |
 | `warn_before` | `["3d", "1d"]` | 空闲世界被回收前多久向其所有者发送提醒邮件。世界在空闲 15 天后被回收。最多发送两次提醒，每项须短于 15 天；多余或过长的项被忽略，并记入日志。 |
-| `max_local_bytes` | 无上限 | 备份存储的软上限，例如 `"50Gi"`。达到上限时，所有者备份和定时恢复点暂停，reaper 提前移除最早的所有者备份。 |
-| `manual_retention` | `30d` | 所有者备份的保留时长。 |
-| `manual_keep` | `5` | 每台服务器保留的所有者备份数量，超出时先删除最早的。 |
-| `manual_cooldown` | `10m` | 同一台服务器两次所有者备份之间的最短间隔。失败的备份不计入，管理员不受此限制。 |
-| `scheduled_every` | `1d` | 为自上次恢复点以来有人游玩的世界创建恢复点的间隔。`"0s"` 表示关闭。 |
-| `scheduled_keep` | `7` | 每台服务器保留的恢复点数量。 |
-| `scheduled_retention` | `90d` | 每个恢复点的保留时长。 |
+| `max_local_bytes` | 无上限 | 备份存储的软上限，例如 `"50Gi"`。达到上限时，手动备份和定时备份暂停，reaper 提前移除最早的手动备份。 |
+| `manual_retention` | `30d` | 手动备份的保留时长。 |
+| `manual_keep` | `5` | 每台服务器保留的手动备份数量，超出时先删除最早的。 |
+| `manual_cooldown` | `10m` | 同一台服务器两次手动备份之间的最短间隔。失败的备份不计入，管理员不受此限制。 |
+| `scheduled_every` | `1d` | 为自上次定时备份以来有玩家加入过的服务器创建定时备份的间隔。`"0s"` 表示关闭。 |
+| `scheduled_keep` | `7` | 每台服务器保留的定时备份数量。 |
+| `scheduled_retention` | `90d` | 每份定时备份的保留时长。 |
 
 `retention`、`manual_retention` 与 `scheduled_retention` 须大于零，时间跨度不能为负。`[archive]` 有误或无法读取面板中的保留设置时，reaper 不删除任何内容。
 
-面板中的「备份与审计保留」卡片会覆盖本表中除 `local_path` 与 `warn_before` 以外的全部配置项。另见[世界备份的类型](/operations/backup#world-backups)和[每日恢复点](/operations/backup#restore-points)。
+面板中的「备份与审计保留」卡片会覆盖本表中除 `local_path` 与 `warn_before` 以外的全部配置项。另见[世界备份的类型](/operations/backup#world-backups)和[每日自动备份](/operations/backup#restore-points)。
 
 ### [audit] {#audit}
 
@@ -273,7 +286,10 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `felis-api-tls` | 面板的 TLS 证书和私钥，见[自签名证书](/operations/access#tls)。 |
 | `felis-smtp` | `[smtp]` 所用中继的密码，由运维人员创建，见[中继密码](#smtp-password)。 |
 | `felis-uploads-s3` | 上传存储桶的凭据，由面板写入。 |
+| `felis-offsite` | 异地副本存储桶的访问密钥与副本的加密密钥，由面板写入，见[加密密钥](/operations/offsite#offsite-key)。 |
+| `felis-archive-key` | 访问世界归档服务的密钥，`minecraft` 命名空间中另有一份。 |
 | `felis-cloudflared` | Cloudflare Tunnel 的令牌，使用该访问方式时由面板写入。 |
+| `felis-build-tools-proxy` | 同步 Java 运行时与构建工具所用的代理地址，包括其中的用户名与密码。仅在设置了 `cronjobs.buildTools.httpsProxy` 时存在。 |
 
 ::: danger 危险
 上述 Secret 以及每个数据库备份包都可用于完全控制本安装。切勿将其复制到不可信的位置，也切勿把其内容粘贴到求助信息中。
@@ -294,6 +310,14 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | 转发密钥 | `felis-forwarding-secret` 及其 `minecraft` 副本 | 游戏代理与所有运行中的游戏服务器重启，所有玩家被断开。正在备份、恢复或写入文件的服务器保持运行，任务日志列出这些服务器，须在其操作结束后于面板中停止再启动。自定义 jar 将密钥保存在平台不写入的文件中时，须自行更新，见[自定义 jar 的转发密钥](/guide/software#custom-jar-forwarding)。 |
 | 数据库密码 | `felis-db-password`，以及两份 `felis.toml` | 数据库角色 `felis` 的密码更换后，面板重启。新密码未能写入 `felis.toml` 时，任务恢复原密码。 |
 
+轮换绑定模组令牌后，在主控上读取新令牌，面板在轮换完成后显示同一命令：
+
+```bash
+sudo k3s kubectl -n felis get secret felis-mod-token -o jsonpath='{.data.token}' | base64 -d
+```
+
+将其写入各服务器 `felis-link.properties` 的 `service-token`，模组自动读取，无需重启。通过环境变量 `FELIS_SERVICE_TOKEN` 提供令牌的服务器，须更新该变量并重启。
+
 轮换以 `platform.host.rotate-token` 记入审计日志。chart 在升级时沿用 Secret 中的现值，因此轮换后的凭据在升级与重新运行安装器后保持不变。
 
 ### 数据卷 {#volumes}
@@ -306,6 +330,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `felis-backups` | `felis` | 数据库备份包。 |
 | `felis-registry-data` | `felis` | 镜像仓库。 |
 | `felis-uploads` | `felis` | 上传的构建上下文。 |
+| `felis-artifacts` | `felis` | 服务端软件的下载缓存。 |
 | `felis-watchdog` | `felis` | 看门狗在各次运行之间保存的告警状态。 |
 | `felis-backups` | `minecraft` | 世界备份与归档。 |
 | 各服务器的世界卷 | `minecraft` | 游戏服务器的世界与配置文件。 |

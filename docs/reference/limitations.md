@@ -15,14 +15,14 @@ Felis 处于早期开发阶段，仅供测试，不应用于生产环境。本�
 
 - **仅支持 Minecraft Java 版。** 基岩版（手机、平板、主机与 Windows 基岩版）无法加入。
 - **不接受离线账号。** 没有正版账号的玩家可以使用第三方认证站的账号，见[添加第三方认证站](/guide/player-entry#add-auth-source)。
-- **服务器列表中的介绍文字由平台生成。** 列表显示服务器的状态与在线人数，不显示服务器自身的 MOTD。刷新服务器列表不会启动服务器。
+- **服务器列表中的介绍文字由平台生成。** 列表显示服务器的状态与在线人数，不显示服务器自身的 MOTD。连接地址没有对应的服务器时，列表显示平台的通用说明。刷新服务器列表不会启动服务器。
 - **用户名冲突须人工处理。** 平台不会自动检测更换用户名造成的冲突，也没有转移原有数据的功能。
 - **`/link` 模组须手动安装。** Fabric、Forge 与 NeoForge 的 `/link` 模组仅适用于 Minecraft 1.20.x 的独立服务器。经由游戏代理进入的玩家可以在任何服务器中使用 `/link`，无需该模组，见[服务端插件](/reference/plugins#overview)。
 
 ## 管理服务器 {#managing-servers}
 
 - **不提供 SFTP 与 FTP。** 使用面板的「文件」标签页上传与下载，见[文件管理](/guide/files)。
-- <span id="host-network"></span>**服务器默认无法访问局域网。** 插件需要连接局域网中的数据库时，须通过 Helm 参数 `networkPolicies.serverEgressAllowCIDRs` 添加例外，见[网络隔离](/reference/architecture#network-isolation)。
+- <span id="host-network"></span>**服务器默认无法访问局域网。** 插件需要连接局域网中的数据库时，须通过 Helm 参数 `networkPolicies.serverEgressAllowCIDRs` 添加例外，设置方法见[Helm 参数](/reference/configuration#helm-values)。
 
 ## 安装与升级 {#installation}
 

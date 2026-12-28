@@ -61,7 +61,7 @@ sequenceDiagram
         Velocity->>Player: 请求连接后端
         Player->>Backend: 连接
         Velocity->>API: POST /api/v1/internal/servers/{name}/join-event {mc_uuid}
-        API->>API: RecordJoin#59; 更新活跃时间和 UUID 白名单
+        API->>API: RecordJoin#59; 更新活跃时间，并把 UUID 加入唤醒名单
         API-->>Velocity: 204
     else 后端未就绪，唤醒请求被拒绝
         Velocity->>API: POST /api/v1/internal/servers/{name}/wake {mc_uuid}
@@ -122,7 +122,7 @@ sequenceDiagram
 
 ## 账号绑定 {#account-link}
 
-玩家在游戏中执行 `/link` 时，插件读取已验证的 online-mode UUID，请求 felis-api 生成一次性的 8 位绑定码并显示在聊天中。未提供认证来源时，felis-api 根据 UUID 的版本推导：版本 3 的 UUID 视为第三方认证源，其余视为 Mojang。玩家随后在面板中提交绑定码；felis-api 去掉首尾空白并转为大写后核对。绑定码有效时写入绑定关系并删除绑定码；同一用户重复验证不会产生重复记录，已删除用户的绑定会被接管。游戏角色已绑定到其他用户（包括已停用的用户）时，返回 `409 already_linked`，绑定码随之失效。玩家使用方式见[关联 Minecraft 账号](/guide/account#account-linking)。
+玩家在游戏中执行 `/link` 时，插件读取已验证的 online-mode UUID，请求 felis-api 生成一次性的 8 位绑定码并显示在聊天中。felis-api 已知面板地址时，响应中的 `panel_url` 指向面板的绑定页 `https://<面板地址>/login?tab=bind`，聊天中同时显示该链接。未提供认证来源时，felis-api 根据 UUID 的版本推导：版本 3 的 UUID 视为第三方认证源，其余视为 Mojang。玩家随后在面板中提交绑定码；felis-api 去掉首尾空白并转为大写后核对。绑定码有效时写入绑定关系并删除绑定码；同一用户重复验证不会产生重复记录，已删除用户的绑定会被接管。游戏角色已绑定到其他用户（包括已停用的用户）时，返回 `409 already_linked`，绑定码随之失效。玩家使用方式见[关联 Minecraft 账号](/guide/account#account-linking)。
 
 ```mermaid
 sequenceDiagram

@@ -9,7 +9,7 @@ This page describes the image the Felis lobby (the system server `lobby`) runs: 
 
 ## Overview {#overview}
 
-The lobby is the optional hub server. Its image combines Paper 26.3, the Felis lobby plugin (`felis-paper`) and LuckPerms. felis-api creates the lobby as a system server when it starts, exempt from idle stop and world cleanup: running (`DesiredState=Running`) when the Minecraft EULA was accepted at install time (the install command's `--accept-eula`), otherwise stopped (`DesiredState=Stopped`), after which it can be enabled or disabled at any time under [Player entry policy](/en/guide/player-entry#entry-policy). The Helm value `velocity.lobbyImage` names the image; when it is empty, the official image matching the Felis version is used.
+The lobby is the optional hub server. Its image combines Paper 26.3, the Felis lobby plugin (`felis-paper`) and LuckPerms. felis-api creates the lobby as a system server when it starts, exempt from idle stop and world cleanup: running (`DesiredState=Running`) when the Minecraft EULA was accepted at install time (the install command's `--accept-eula`), otherwise stopped (`DesiredState=Stopped`), after which it can be enabled or disabled at any time under **Platform → Platform settings → General**, in [Runtime mode and optional components](/en/guide/player-entry#lobby). The Helm value `velocity.lobbyImage` names the image; when it is empty, the official image matching the Felis version is used.
 
 The lobby provides the `/menu` server menu; see [Lobby menu](/en/reference/plugins#lobby-menu) for its behaviour.
 
@@ -73,7 +73,7 @@ The **Content & maintenance** part provides:
 - **Console & runtime logs**: read the logs and run lobby commands, for example to set the spawn or manage players.
 - **Map backups & restore**: save a backup before changing the map, plugins or image, or restore an existing backup.
 - **Lobby builder access**: enter a Minecraft profile name and choose **Allow building** or **Deny building**. Changing builder access requires the lobby to be running. A player who receives the permission is switched from the default adventure or spectator mode to creative the next time they enter the lobby; a player who is already there has to enter again.
-- **Manage images & versions**: change the lobby image and resource settings. An image selected here stays in place when felis-api restarts and when Felis is upgraded; it no longer follows new versions, and the log of felis-api names it. Once the Helm value `velocity.lobbyImage` names the same image, the lobby follows that value again; see [Build the image](#build).
+- **Manage images & versions**: change the lobby image and resource settings. The entry appears only when **Custom container images** is on. An image selected here stays in place when felis-api restarts and when Felis is upgraded; it no longer follows new versions, and the log of felis-api names it. Once the Helm value `velocity.lobbyImage` names the same image, the lobby follows that value again; see [Build the image](#build).
 
 To let every player build, turn off **Protect against building and damage** and set the **Default player game mode** to a mode other than adventure, which itself prevents breaking and placing blocks.
 
