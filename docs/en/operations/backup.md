@@ -45,7 +45,13 @@ Before a server is deleted, given up or reclaimed for idleness, its world is arc
 2. Open the **Archives** page and find the archive of the original server.
 3. Choose the receiving server under **Restore into** and select **Restore this backup**.
 
-The existing world of the receiving server is replaced. The Owner and admins see all archives. Other users see only the archives of servers they used to own.
+The existing world of the receiving server is replaced.
+
+Who sees which archives:
+
+- The platform Owner sees all archives.
+- Admins see all archives except those of servers that were [protected](/en/guide/servers#permissions) when they were deleted.
+- Other users see only the archives of servers they used to own.
 
 **Delete backup** deletes an archive permanently. It may be the only copy of the world and cannot be recovered afterwards.
 

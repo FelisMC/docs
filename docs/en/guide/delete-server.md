@@ -37,7 +37,7 @@ In a [multi-node deployment](/en/guide/distributed), a world on a lost node cann
 ## Recovering a removed world {#recover}
 
 1. Prepare a server to receive the world: [claim](/en/guide/create-server#claim) the original server again, or [create a new one](/en/guide/create-server#create-server). Use the same server software and game version as the original server; the name may differ.
-2. Open **Archives** in the sidebar of the panel and find the archive by the name of the original server. Users see the archives of servers they owned; admins see all archives.
+2. Open **Archives** in the sidebar of the panel and find the archive by the name of the original server. Users see the archives of servers they owned; admins also see those of other users. The archives of a server that was [protected](/en/guide/servers#permissions) when it was deleted are visible only to the platform Owner and its former owner.
 3. Select **Restore**, choose the receiving server under **Restore into**, and select **Confirm restore**.
 
    All existing files of that server are replaced.
