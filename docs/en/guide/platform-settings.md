@@ -23,8 +23,8 @@ If somebody else has changed the same setting during editing, saving is refused,
 | --- | --- | --- |
 | Suitable for | Servers created and managed centrally by admins | Players who own and manage their own servers |
 | Who can sign in to the panel | The Owner, admins, and the owners and collaborators of servers | All players |
-| Regular users can create or claim servers | No | Yes, within their [quotas](/en/guide/administration#quotas) |
-| Submitting modpacks | No | Yes, when **Allow member submissions** is on |
+| Regular users can create or claim servers | No | Claiming is available. Creating is off by default and is [turned on](/en/guide/administration#self-service) under **Users → Self-service servers and default quota**. Both are subject to [quotas](/en/guide/administration#quotas) |
+| Submitting modpacks | Owners and collaborators of servers only, when **Allow member submissions** is on; admins always | Yes, when **Allow member submissions** is on; admins always |
 | [Require panel account linking](/en/guide/player-entry#web-login) | Off by default | On by default |
 | Reclaiming worlds nobody plays | Never | Servers nobody has joined for 15 days in a row are archived and released, except protected servers; see [World cleanup](/en/operations/backup#world-cleanup) |
 
@@ -46,9 +46,9 @@ With **Require panel account linking** on in Team operations mode, new players e
 
 | Setting | Description |
 | --- | --- |
-| Dedicated lobby server | When on, players choose a server and wait for it to start on a Paper lobby server, which uses about 0.7–0.85 GB of additional memory. When off, the lightweight login space is used. Turning it on for the first time requires accepting the Minecraft EULA. |
-| Custom container images | Turns on the [image whitelist, builds and reviews](/en/guide/images). The platform then downloads the tools needed for builds automatically. When it is turned off, servers that already use a custom image keep running. |
-| Allow member submissions | Allows signed-in regular users to upload modpacks, which are built after review by an admin. |
+| Dedicated lobby server | When on, players can choose a server and wait for it to start on a Paper lobby server, which uses about 800 MB of additional memory. Players whose address matches no server enter the lobby if no default destination is set; players who connect with the address of a server enter that server directly. To send all players to the lobby first, select **Lobby** on the **Player entry** tab. When off, the lightweight login space is used; before saving, confirm **Turn off the lobby?** with **Turn off and save**. For the effects, see [Lobby](/en/guide/player-entry#lobby). Turning it on for the first time requires accepting the Minecraft EULA. |
+| Custom container images | Turns on the [image whitelist, builds and reviews](/en/guide/images). The platform then downloads the tools needed for builds automatically. Builds started before the download has finished stay on **Building** and fail after the time limit (30 minutes by default); to follow the download, see [mirror-build-tools](/en/reference/cli#mirror-build-tools). When it is turned off, servers that already use a custom image keep running. |
+| Allow member submissions | Allows signed-in regular users to upload modpacks, which are built after review by an admin. The switch is under **Admin → Images & builds → Submissions**. Admins and the Owner can always submit. |
 
 ## Mail service {#mail-relay}
 
@@ -62,7 +62,7 @@ The mail service sends sign-in codes, alert e-mails and [server notifications](/
    | Server host | For example `smtp.example.com` |
    | Port | 587 (recommended), 465, 25 or 2525 |
    | Sender address | An address that the provider allows for this account, without a display name |
-   | User name, Password | The SMTP account. When other settings are changed later, an empty password field keeps the saved password |
+   | User name, Password | The SMTP account. QQ Mail, 163 Mail, Gmail and similar services need an authorization code (app password). An empty password field keeps the current password; enter it again when the server host, port or user name changes |
    | Hourly mail cap | At or below the limit of the provider. 120 messages if left empty. Codes, account notices and server notifications are counted together |
    | Require an encrypted connection | Keep this on. Turn it off only for a mail server in a trusted internal network |
 
@@ -94,7 +94,7 @@ These settings are under **Player entry → Startup and wake policy** and take e
 | Setting | Description |
 | --- | --- |
 | Running server limit | 0–10000; `0` means no limit. Once the limit is reached, no further servers can be started, whether from the panel, by joining players or by schedules. Lowering the limit does not stop running servers. |
-| Wake cooldown | 0–3600 seconds; `0` means no limit. The shortest time between two wakes of the same server. |
+| Wake cooldown | 0–3600 seconds, 30 by default; `0` means no limit. The shortest time between two wakes of the same server. |
 
 If the host is short of memory, a server waits until memory is released, even if the limit has not been reached.
 
@@ -116,7 +116,7 @@ These settings are under **Notifications and retention → Backup and audit rete
 | Manual backups | Kept per server | 1–100 | 5 |
 | | Days kept | 1–3650 | 30 |
 | | Minutes between two backups | 0–1440; `0` means no limit | 10 |
-| Scheduled restore points | Interval (hours) | 0–720; `0` turns them off | 24 |
+| Scheduled backups | Interval (hours) | 0–720; `0` turns them off | 24 |
 | | Kept per server | 1–100 | 7 |
 | | Days kept | 1–3650 | 90 |
 | Store and audit | Days a removed world's archive is kept | 1–3650 | 90 |
@@ -127,7 +127,7 @@ How a change affects existing backups:
 
 - A shorter number of days applies only to backups created afterwards. A longer one also extends existing backups.
 - After the number of backups kept has been lowered, each server deletes its surplus backups when it creates the next backup of the same kind.
-- Setting a backup store cap does not delete existing backups. When the cap is reached, manual backups of regular users are paused, and a scheduled restore point is created only for a server that already has its full number, where it replaces the oldest one. The cap is divided equally among the users who own a server or have backups; admins are not limited.
+- Setting a backup store cap does not delete existing backups right away. When the cap is reached, manual backups of regular users are paused, and a scheduled backup is created only for a server that already has its full number, where it replaces the oldest one. At the cap, the platform also deletes older backups, including manual ones, before it archives a world that is about to be removed; see [Backup store cap](/en/operations/backup#retention). The cap is divided equally among the users who own a server or have backups; admins are not limited.
 
 To free disk space immediately, see [Freeing disk space](/en/operations/storage#free-space).
 
@@ -159,11 +159,11 @@ Images must be PNG or WebP files, and a PNG may be at most 4096 pixels wide and 
 
 ## Default interface language {#default-language}
 
-Under **General → Default interface language**, choose **Follow browser language**, 简体中文 or English for users who open the panel for the first time. The language that a user chooses takes precedence. With **Follow browser language**, the panel is shown in English if the browser language is not supported. Notification e-mails always contain both Chinese and English.
+Under **General → Default interface language**, choose **Follow browser language**, 简体中文 or English for users who open the panel for the first time. The language that a user chooses takes precedence. It can also be changed on the sign-in page and in the setup wizard. With **Follow browser language**, the panel is shown in English if the browser language is not supported. Notification e-mails always contain both Chinese and English.
 
 ## Access and security {#access-security}
 
-Actions on the **Access and security** tab restart the panel or the game proxy. The panel is briefly unavailable after a change of the access method, the domain or the upload storage. A change of the domain or of the game proxy memory also disconnects all online players. Only one action can run at a time, and its progress and log are shown on the page.
+Actions on the **Access and security** tab restart the panel or the game proxy. The panel is briefly unavailable after a change of the access method, the domain or the upload storage. A change of the domain or of the game proxy memory, or a switch between **Direct access** and another access method, also disconnects all online players, who can rejoin shortly afterwards. Only one action can run at a time, and its progress and log are shown on the page.
 
 **System server completion** creates a missing login space or lobby again, and sets the default idle action for servers that have none; see [A system server is missing](/en/operations/troubleshooting#system-servers-missing).
 
@@ -178,8 +178,8 @@ Open **Platform → Audit log**. The latest records are shown first. The followi
 | Filter | How it matches | Example |
 | --- | --- | --- |
 | Actor | Contains the text | `alice` |
-| Action | Starts with the text | `server.` (all server actions), `file.delete` |
-| Target | Matches exactly | The name of a server |
+| Action | All or part of a name shown in the table, or the start of an action code | Stop, `file.delete`, `server.` (creating, changing, restarting and deleting servers) |
+| Target | Matches exactly | Server ID, node name, username |
 | From, Until | In the time zone of the browser | |
 | Keyword | Searches the actor, action, target and parameters | `op.` |
 
@@ -189,11 +189,12 @@ Common actions:
 | --- | --- |
 | Who deleted or changed files | `file.` |
 | Who created, assigned or deleted servers | `server.` |
+| Who started or stopped a server | `wake`, `stop`, `emergency_stop` |
 | Backups created, downloaded or deleted | `backup.` |
 | Changes to platform settings | `platform.`; `smtp.` for the mail service, `auth_sources.` for authentication sources |
 | Refused sign-ins | `auth.` |
 
-Select a record to see the client address, the browser and the parameters. Records of changes show the values before and after. The time of a record is the time of the action.
+Select a record to see the client address, the browser and the parameters. Records of changes show the values before and after. The time of a record is the time of the action. Records of user operations include the username; some records left by older versions hold only the account ID.
 
 In the records of file operations, the parameter `state` describes the result: `started` means that a background operation was started, whose result is shown under **Background operations** on the **Files** tab; `unknown` means that the result could not be determined and the files may have changed. Records of downloads from a URL contain the address without its query and fragment.
 

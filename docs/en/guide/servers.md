@@ -27,7 +27,7 @@ The tabs shown depend on the permissions of the current account; see [Permission
 
 ## Server list {#server-list}
 
-Admins see all servers. Other accounts see the servers they own, collaborate on or can claim. The list can be searched, filtered by status, and sorted by name, status or number of players online.
+Admins see all servers. Other accounts see the servers they own, collaborate on or can claim. The list can be searched, filtered by status, and sorted by name, status or number of players online. The search also accepts a full join address. Returning from a server page keeps the search, filters, order and page.
 
 ### Servers per page {#page-size}
 
@@ -35,7 +35,7 @@ The list shows 10 servers per page by default. **Servers per page** can be chang
 
 ### Tags {#tags}
 
-Tags group servers. On the **Settings** tab of a server, type a tag in the **Tags** row and press Enter or type a comma to add it. When tags exist, a **Tags** button appears above the server list; open it and select a tag to filter by it. When several tags are selected, only servers that have all of them are shown.
+Tags group servers. On the **Settings** tab of a server, type a tag in the **Tags** row, press Enter or type a comma to add it, then select **Save Config**. When tags exist, a **Tags** button appears above the server list; open it and select a tag to filter by it. When several tags are selected, only servers that have all of them are shown.
 
 - A server can have up to 6 tags. A tag has 1 to 20 characters and cannot contain commas or control characters.
 - Tags that differ only in letter case are the same tag, and the first spelling is kept.
@@ -48,7 +48,7 @@ Tags group servers. On the **Settings** tab of a server, type a tag in the **Tag
 2. In the bar that appears above the list, select **Wake**, **Stop** or **Restart**.
 3. For **Stop** and **Restart**, review the servers that have players online in the confirmation dialog, then confirm.
 
-The servers are processed one by one in list order. When all are done, the result for each server appears below the bar; servers that failed stay selected and can be tried again. Each server follows the same rules as a single action. Giving up and deleting servers are not available as batch actions, and system services cannot be selected.
+The servers are processed one by one in list order. When all have been submitted, the result of each submission appears below the bar, and the status in the list shows the progress; servers whose submission failed stay selected and can be tried again. Each server follows the same rules as a single action. Giving up and deleting servers are not available as batch actions, and system services cannot be selected.
 
 ## Permissions {#permissions}
 
@@ -69,4 +69,4 @@ Each server has one owner: the account that created it, claimed it or was assign
 
 The platform Owner has every admin permission and is the only one who can assign a server to another account (Community hosting only), turn on **Protected server**, use [Emergency stop](/en/guide/server-power#emergency-stop) and change the [forwarding mode](/en/guide/server-settings#forwarding-mode). A server cannot be assigned while it is being restored, backed up or migrated, or while its files are being changed.
 
-While **Protected server** is on, only the platform Owner, the owner of the server and its collaborators can manage it, and other admins can only view its status. A protected server cannot be claimed or given up, admins cannot delete it, and it is not removed when [nobody joins for a long time](/en/guide/delete-server#idle-removal). Protection does not affect [automatic start](/en/guide/server-power#autostart): a joining player still starts the server according to its autostart policy. Turning protection on withdraws a pending request to give up or delete the server. After the platform Owner deletes a protected server, only the platform Owner and the former owner can view, download, restore and delete its archives.
+While **Protected server** is on, only the platform Owner, the owner of the server and its collaborators can manage it, and other admins can only view its status. A protected server cannot be claimed or given up, admins cannot delete it, and it is not removed when [nobody joins for a long time](/en/guide/delete-server#idle-removal). Protection does not affect [automatic start](/en/guide/server-power#autostart): a joining player still starts the server according to its autostart policy. Turning protection on withdraws a pending request to give up or delete the server. After the platform Owner deletes a protected server, only the platform Owner and the former owner can view, restore and delete its archives.

@@ -23,11 +23,11 @@ The tab works while the server is running or stopped. A hibernated server must b
 
 1. Open the **Files** tab and go to the target directory.
 2. Select **Upload** or **Upload folder**, or drag files or folders into the list.
-3. If a file with the same name exists, choose **Replace** or **Skip**.
+3. If files with the same names exist, choose **Replace** or **Skip** before the transfer starts.
 
 Large files are uploaded in parts and can be continued after an interruption. While a backup, a restore or another file operation uses the world, uploads wait and then continue by themselves. Compress a folder with many small files to a `.zip` file on your computer first, then upload it and [extract](#archives) it on the server.
 
-If a file has a public download URL, select **Download from URL**. The path to save it to is relative to the root directory of the server files, for example `plugins/example.jar`. If the path ends with `/`, the file keeps its name from the URL. The URL must be a public HTTP or HTTPS address without a user name or password. The file is stored exactly as the source sends it.
+If a file has a public download URL, select **Download from URL**. The path to save it to is relative to the server root, for example `plugins/example.jar`. If the path ends with `/`, the file keeps its name from the URL. The URL must be a public HTTP or HTTPS address without a user name or password. If the URL returns a web page, nothing is saved; use the direct download link of the file. The file is stored exactly as the source sends it.
 
 ## Downloading files {#download}
 
@@ -37,14 +37,14 @@ To download a complete world, [Export world](/en/guide/server-backups#download) 
 
 ## Extracting and compressing {#archives}
 
-- **Extracting**: select the extract icon in the row of the archive. The content is extracted to the current directory. Supported formats are `.zip`, `.tar`, `.tar.gz` and `.tgz`. If existing files would be overwritten, the panel lists them for confirmation.
+- **Extracting**: select the extract icon in the row of the archive. The content is extracted to the current directory. Supported formats are `.zip`, `.tar`, `.tar.gz` and `.tgz`. To extract into a separate folder, create the folder first and upload the archive into it. If existing files would be overwritten, the panel lists them for confirmation.
 - **Compressing**: select several items and then **Archive selected**. A `.zip` file is created on the server. The `.zip` ending is added if the name does not have it. Symbolic links, device files, sockets, protected files and files deleted while the archive is created are left out; their number is shown under **Background operations**.
 
 `.rar`, `.7z` and `.mrpack` files must first be converted to `.zip` on a computer. Archives with a password and `.zip` files packed with a method other than Deflate, for example LZMA, Deflate64 or Zstandard, cannot be extracted. Create them again without a password, as a `.zip` with Deflate or as `.tar.gz`.
 
 ## Editing, moving and deleting {#edit}
 
-- **Editing**: select a text file to edit it in the browser. The limit is 5 MiB. Common configuration files can also be [changed with a form](/en/guide/game-settings#server-properties). If another user or the server has changed the file since it was opened, the edit is not saved; choose **Load latest** or **Overwrite anyway**.
+- **Editing**: select a text file to edit it in the browser. The limit is 5 MiB. Only UTF-8 files can be edited; convert files in other encodings, such as GBK, on a computer first. Common configuration files can also be [changed with a form](/en/guide/game-settings#server-properties). If another user or the server has changed the file since it was opened, the edit is not saved. **Load latest** discards the current edits; **Overwrite anyway** replaces the file with the entire current content. When `server.properties` is edited in the form, **Overwrite anyway** applies only the changed fields to the latest version.
 - **Copying and moving**: select the items, choose **Copy** or **Cut**, go to the target directory and paste them. Pasting is not possible in a directory that already contains a selected item or lies inside a selected folder.
 - **Searching**: the search looks for file names in the current directory and its subdirectories and shows up to 500 results. Directories named `region`, `entities` or `poi` are skipped if they contain chunk files (`.mca` or `.mcr`).
 - **Deleting**: files are permanently deleted after confirmation. [Back up](/en/guide/server-backups#back-up-now) important content first. If deleting several items is interrupted, the remaining ones stay selected. After a very large folder has disappeared from the list, its contents are still being deleted in the background, and a stopped server cannot be started until this has finished. The deletion is shown under **Background operations** and cannot be cancelled.
@@ -54,7 +54,7 @@ The "…" menu to the right of a file can also be opened with a right-click, or 
 ## Changing files while the server is running {#while-running}
 
 - Changes to plugins and configuration usually take effect after a restart.
-- The running game rewrites `server.properties`, for example after the console command `whitelist on`, and changes in the file may then return to their old values. Stop the server before changing this file.
+- The running game rewrites `server.properties`, for example after the console command `whitelist on`, and changes in the file may then return to their old values. After changing this file on a running server, restart the server before running such commands; see [Editing server.properties](/en/guide/game-settings#change-settings).
 - A running server may overwrite changes to world files, so the panel asks for an additional confirmation. Stop the server before changing a world.
 - If files are uploaded or downloaded while the server is stopped, it can start only after the transfer has finished. To start it immediately, select **End download** under **Recent operations** on the **Backups** tab. This interrupts all file downloads of the server, including those started by other users.
 - File operations are not available during a backup, restore or migration.

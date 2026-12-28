@@ -50,7 +50,7 @@ Felis writes the following settings at each start. They are read-only in the for
 | `enable-rcon`, `rcon.port`, `rcon.password`, `broadcast-rcon-to-ops` | Used by the panel for the console and the number of players online |
 | `max-tick-time` | Always `-1`, only when the idle action is hibernation. Not shown in the form |
 
-The server list in the game shows the server name, status and number of players online as provided by Felis. `motd` and `server-icon.png` are not shown to players. The name is changed under **Display name** on the **Settings** tab.
+The server list in the game shows the server name, status and number of players online as provided by Felis. `motd` and `server-icon.png` are not shown to players. The name is changed under **Display name** on the **Settings** tab. When the address matches no server, the list shows the platform's general description.
 
 ## Game commands {#commands}
 
@@ -67,12 +67,14 @@ The names of game rules vary between game versions. If a name is reported as inv
 
 ## Changing the world seed {#seed}
 
-The seed is only used when a world is generated. To generate the world again with a new seed:
+The seed is only used when a world is generated. To reset the world and use a new seed:
 
 1. [Back up the server](/en/guide/server-backups#back-up-now), then stop it.
 2. Enter the **World seed** in the form of `server.properties` and save.
 3. In **Files**, rename or delete `world`, `world_nether` and `world_the_end`.
 4. Start the server. A new world is generated.
+
+If the server has never been started, no world has to be generated first: clear **Start after creation** when creating it, select **New file** in the root directory under **Files**, name the file `server.properties`, enter the **World seed** in the form and save, then select **Wake**.
 
 ## Other configuration files {#server-properties}
 

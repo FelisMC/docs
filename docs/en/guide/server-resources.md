@@ -12,7 +12,7 @@ Each server has its own memory limit, CPU limit and disk quota, which are change
 
 ## Resource usage {#resource-usage}
 
-The **Monitoring** tab shows the current CPU, memory and disk usage, and charts of CPU and memory for the last hour. It updates every 15 seconds.
+The **Monitoring** tab shows the current CPU, memory and disk usage, and charts of CPU and memory for the last hour with their peak values. It updates every 15 seconds. Usage is also shown while the server is starting. After the server stops, the page shows the charts of the hour before the stop.
 
 | Item | Meaning |
 | --- | --- |
@@ -26,10 +26,12 @@ After **Memory** or **CPU Limit** is changed, usage is shown against the limits 
 
 ## Memory {#memory}
 
+To change the memory (RAM) of a server:
+
 1. Open the **Settings** tab and change **Memory** under **Resources**.
 2. Select **Save Config**, then **Restart**.
 
-The Java heap is sized from this value, so `-Xmx` is not needed. Memory cannot exceed the [quota](#quotas) of the account and is also limited by the memory available on the host.
+The Java heap is sized from this value, so `-Xmx` is not needed. Memory cannot exceed the [quota](#quotas) of the account and is also limited by the memory available on the host. The highest value that the account quota allows is shown below **Memory**. Administrators see the highest value that the free memory of the host allows; a higher value can still be saved, but the server may then fail to start after a restart for lack of memory.
 
 If the console shows "The server process exceeded its memory limit", add memory, remove some plugins or mods, or reduce the view distance.
 
@@ -38,8 +40,8 @@ If the console shows "The server process exceeded its memory limit", add memory,
 Check in this order:
 
 1. **Resource usage**: look at the CPU and memory charts for the last hour on the **Monitoring** tab.
-2. **CPU close to the limit**: raise or clear **CPU Limit** in **Settings**. The change takes effect after a restart.
-3. **Memory close to the limit**: [add memory](#memory).
+2. **CPU close to the limit**: if **CPU Limit** is set and usage is close to 100%, raise or clear it in **Settings**. The change takes effect after a restart. The game mainly uses one CPU core. If usage stays around one core or above, more cores help little; lower the view distance or remove plugins, and check the result with `mspt`.
+3. **Out of memory**: if **Activity** or the log reports running out of memory (`OutOfMemoryError`), [add memory](#memory). Java gradually uses the memory it is given, so usage that stays close to the limit is normal.
 4. **View distance**: lower **View distance (chunks)** and **Simulation distance (chunks)** in `server.properties`, for example to 8 and 6. The change takes effect after a restart.
 5. **Plugins and mods**: on the **Plugins and mods** tab, disable recently installed items one at a time, restart, and see whether the lag improves.
 6. **Profiling**: run `mspt` or `tps` in the console (Paper and Purpur). For a detailed analysis, install [spark](https://spark.lucko.me/) and run `spark profiler`. The panel does not show TPS.
@@ -84,4 +86,4 @@ All servers count towards the quota, including stopped ones. Lowering a quota do
 
 If the account has a CPU quota, every server must have a **CPU Limit** before its memory or storage can be increased.
 
-On a server without an owner, managers can only reduce the memory, storage and CPU limit; only a platform administrator can raise them.
+If a server has no owner, or its owner has no quota, the owner and managers can only reduce the memory, storage and CPU limit; only a platform administrator can raise them.

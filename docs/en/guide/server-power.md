@@ -23,7 +23,7 @@ Entering `stop` in the console has the same effect. When `/stop` is run in the g
 
 ## Restarting {#restart}
 
-Select **Restart** and confirm. The server saves the world and starts again; online players are disconnected. Changes to plugins, mods and most settings take effect after a restart.
+Select **Restart** and confirm. The server saves the world and starts again. Online players are disconnected at once, without an in-game notice or countdown; to warn them first, send an announcement with `say` in the console. Changes to plugins, mods and most settings take effect after a restart.
 
 Entering `restart` in the console has the same effect.
 
@@ -76,13 +76,13 @@ The autostart policy determines whether a stopped or hibernated server starts wh
 | --- | --- |
 | **Public — any player join wakes it** | A connection from any player starts the server. A [whitelist](/en/guide/server-players#whitelist) is recommended with this policy. |
 | **Wake list — previous players with wake permission can start the server** | Players who have joined while the server was running can start it. First-time players cannot. |
-| **Owner only — wake from the panel** | A player connection does not start the server. In Team operations mode, this policy is shown as **Manual start only — do not wake on join**. |
+| **Owner only — other players joining does not start it** | The server starts only when its owner, a collaborator or an admin connects. |
 
-The server owner, collaborators and admins can always start the server in the panel. The policy does not restrict who can join a running server; that is the purpose of the [whitelist](/en/guide/server-players#whitelist).
+The policy does not apply to the server owner, collaborators and admins: they can start the server in the panel, or by connecting with their linked Minecraft account. The account of an admin must be [confirmed in the game](/en/guide/account#link-existing). The policy does not restrict who can join a running server; that is the purpose of the [whitelist](/en/guide/server-players#whitelist).
 
 ### Wake list {#wake-list}
 
-With the wake list policy, players are added to the list when they first join. Under **Wake list** on the **Players** tab, **Revoke** takes the permission away from a player and **Allow again** restores it. A revoked player does not regain the permission by joining again.
+With the wake list policy, players are added to the list when they first join. Under **Wake list** on the **Players** tab, **Revoke** takes the permission away from a player and **Allow again** restores it. A revoked player does not regain the permission by joining again. The list shows the in-game name each player had at the latest join; a player without a recorded name is shown as **Unknown player** until the next join.
 
 When a server is given up, the list is cleared and the policy returns to **Owner only**. Both stay unchanged when the server is assigned to another account or moves with an account transfer.
 

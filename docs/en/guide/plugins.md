@@ -21,7 +21,7 @@ If the server software does not fit, [change it](/en/guide/software#change) firs
 ## Installing {#install}
 
 1. Download the `.jar` file from a site such as Modrinth, CurseForge or Hangar, and make sure that it supports the software and game version of the server. The panel has no online plugin catalogue.
-2. Open the **Plugins and mods** tab of the server. Under **Upload directory**, choose **Plugins · plugins/** or **Mods · mods/**.
+2. Open the **Plugins and mods** tab of the server. **Upload directory** is already set to **Plugins · plugins/** or **Mods · mods/** according to the server software and can be changed.
 3. Select **Upload JAR**, choose one or more files, and wait for the upload to finish.
 4. Select **Restart**. Plugins and mods are loaded when the server restarts.
 5. Read the log on the **Console** tab and make sure that there are no loading errors. On Paper and Purpur, `plugins` lists the loaded plugins.
@@ -39,14 +39,24 @@ The **Plugins and mods** tab lists the JAR files in `plugins/` and `mods/` with 
 - **Delete**: after confirmation, the JAR is permanently deleted. Its configuration files are kept.
 - **Change the configuration**: select **Open configuration** and edit the files in the file manager.
 
-A file marked **Metadata could not be read** contains no recognisable plugin or mod information. It can still be disabled or deleted. If there are too many files, the list shows only some of them; the others are managed on the **Files** tab.
+Files marked **Installed by the platform** are needed for players to join with their verified identity. The platform installs them at every start, and they cannot be disabled or deleted. If there are too many files, the list shows only some of them; the others are managed on the **Files** tab.
+
+If a file is unlikely to load, the reason is shown below its entry:
+
+| Message | Solution |
+| --- | --- |
+| This file is for …. The server runs …, which normally does not load it. | Download the version for the software of the server. |
+| The server runs …, which loads files from … and normally does not read the directory this file is in. | Delete the file, change **Upload directory** and upload it again. |
+| More than one enabled file provides the same plugin or mod. | Keep one, and delete or disable the older version. |
+| No name or version was found. | If the server does not load the file, download it again and upload it. Mods for Forge 1.12.2 show no name or version; this does not affect loading. |
+| Vanilla servers do not load plugins or mods. | [Change the software](/en/guide/software#change) in **Settings**. |
 
 ## Modpacks {#modpacks}
 
 The panel cannot install modpacks in one step. The recommended way is the **server pack** provided by the author of the modpack, usually named "Server Pack":
 
-1. On the page of the modpack, look up the required loader, loader version, Minecraft version and Java version, and download the server pack as a `.zip` file.
-2. [Create a server](/en/guide/create-server#create-server) with the software, game version, loader version and Java version required by the modpack, and the amount of memory suggested by its author. **Do not start it yet.**
+1. On the page of the modpack, look up the required loader, loader version, Minecraft version and Java version, and download the server pack as a `.zip` file. If the modpack uses Forge for Minecraft 1.20.1 or earlier, players with the mods installed cannot join; choose another modpack or version.
+2. [Create a server](/en/guide/create-server#create-server) with the software, game version, loader version and Java version required by the modpack, and the amount of memory suggested by its author. Clear **Start after creation** in the dialog.
 3. Open the **Files** tab and upload the `.zip` file to the root directory.
 4. Select the extract icon in the row of the file to extract it into the current directory.
 5. Make sure that the `mods` and `config` folders are directly in the root directory. If the archive contains an extra folder level, cut its contents and paste them into the root directory.

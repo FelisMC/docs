@@ -42,7 +42,7 @@ Worlds, player inventories, plugins, mods, configuration, the whitelist and oper
 :::
 
 1. On the **Backups** tab, find the backup by its **Backup Time** and select **Restore**.
-2. Leave **Take a safety snapshot of the current world first (recommended)** selected, and select **Confirm restore**. If the server is running, the panel stops it first and waits up to 15 minutes; online players are notified 30 seconds in advance. During this time, keep the browser tab open and stay signed in; other pages of the panel can be opened in it.
+2. Check the time and size of the backup shown in the dialog, leave **Take a safety snapshot of the current world first (recommended)** selected, and select **Confirm restore**. If the server is running, the panel stops it first and waits up to 15 minutes; online players are notified 30 seconds in advance. During this time, keep the browser tab open and stay signed in; other pages of the panel can be opened in it.
 3. Wait for the restore to finish under **Recent operations**.
 4. Select **Wake**. The server does not start by itself after a restore.
 
@@ -125,5 +125,7 @@ Select **Delete backup** and confirm. The backup disappears from the list immedi
 | A message says that the world has more than 2,000,000 files and folders | Such a world cannot be backed up. Delete files that are not needed, for example old web map tiles and old logs, and back up again. |
 | A restore failed partway and the server refuses to start | The world may be incomplete. In this state it cannot be backed up, and another restore creates no pre-restore snapshot. Restore a backup again; the server can then start. To keep the current world instead, delete `.felis-restore-incomplete` in the root directory on the **Files** tab. |
 | **Recent operations** shows a failure | Check the reason shown in the entry; see [A world backup fails](/en/operations/troubleshooting#backup-failures). |
+
+Under **Recent operations**, backups and restores stay listed for about 24 hours, downloads for about 10 minutes.
 
 Collaborators at the **Operator** level can only view the list and use **Back up now**.

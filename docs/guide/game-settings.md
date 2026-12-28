@@ -50,7 +50,7 @@ searchWords:
 | `enable-rcon`、`rcon.port`、`rcon.password`、`broadcast-rcon-to-ops` | 供面板的控制台与在线人数使用 |
 | `max-tick-time` | 仅在空闲处理方式为休眠时固定为 `-1`，不在表单中显示 |
 
-游戏内的服务器列表显示由 Felis 提供的服务器名称、运行状态与在线人数，`motd` 与 `server-icon.png` 不会显示给玩家。显示的名称在「设置」标签页的「显示名称」中修改。
+游戏内的服务器列表显示由 Felis 提供的服务器名称、运行状态与在线人数，`motd` 与 `server-icon.png` 不会显示给玩家。显示的名称在「设置」标签页的「显示名称」中修改。连接地址没有对应的服务器时，列表显示平台的通用说明。
 
 ## 游戏命令 {#commands}
 
@@ -67,12 +67,14 @@ searchWords:
 
 ## 更换世界种子 {#seed}
 
-世界种子只在生成世界时使用。以新种子重新生成世界：
+世界种子只在生成世界时使用。重置世界并使用新种子的步骤如下：
 
 1. [立即备份](/guide/server-backups#back-up-now)，然后停止服务器。
 2. 在 `server.properties` 的表单中填写「世界种子」并保存。
 3. 在「文件」中重命名或删除 `world`、`world_nether` 与 `world_the_end`。
 4. 启动服务器，新世界随即生成。
+
+服务器从未启动过时，无需先生成世界：创建时取消勾选「创建后启动」，在「文件」的根目录中选择「新建文件」，名称填写 `server.properties`，在表单中填写「世界种子」并保存，然后选择「启动」。
 
 ## 其他配置文件 {#server-properties}
 

@@ -28,11 +28,13 @@ The whitelist limits which players can join the server. It is off by default.
 
 For players with an account from a third-party authentication site, the recommended way is to let them join once while the whitelist is off, and then add them with **Players who joined this server**, using the name shown on the server.
 
-To remove a player, select the remove button of the entry and confirm.
+To remove a player, select the remove button of the entry and confirm. While the whitelist is on, a removed player is refused at the next join. A player who is still online must be kicked under **Online players**.
 
 ### Turning on the whitelist {#whitelist-on}
 
-While the server is running, run `whitelist on` on the **Console** tab. It takes effect immediately. Alternatively, enable **Whitelist** in the form of `server.properties`; this takes effect after a restart.
+While the whitelist is off, the **Players** tab shows "The whitelist is off. Players who are not listed can also join the server." Add yourself to the list before turning it on.
+
+While the server is running, run `whitelist on` on the **Console** tab. It takes effect immediately. Alternatively, enable **Whitelist** in the form of `server.properties`; this takes effect when the server next starts.
 
 ::: tip Whitelist and wake list
 The whitelist determines who can join the server. The wake list determines who can start a stopped server by connecting to it; see [Autostart policy](/en/guide/server-power#autostart).
@@ -56,36 +58,41 @@ While the server is running, the list of online players on the **Players** tab o
 - **Kick** disconnects the player, who can join again.
 - **Ban** disconnects the player and prevents them from joining again.
 
-To ban a player who is not online, choose the account source in the ban list, enter the player name and add it. While the server is running, only players who joined recently can be banned or pardoned; to ban others, stop the server first.
+To ban a player who is not online, choose the account source in the ban list, enter the player name and add it. While the server is running, only players who joined within the last month can be banned; to ban others, stop the server first.
 
 The ban list shows when a temporary ban ends, and marks bans that have ended as no longer in effect. Banning a player whose listed ban has an end makes the ban permanent.
 
 If the server does not answer a kick or ban in time, the panel reports that the command may have run. Check the console log before repeating it.
 
-To lift a ban, select **Pardon** in the ban list.
+To lift a ban, select **Pardon** in the ban list. If a player has not joined for over a month, the running server may be unable to confirm the player. For a player with a Minecraft account, run `pardon <player name>` on the **Console** tab, or stop the server and then pardon the player. For any other player, stop the server first.
 
 ## Rules for the lists {#access-lists}
 
-- The whitelist and bans are stored by player UUID. Players with the same name may come from different account sources. With the wrong source, the player is still treated as not listed.
+- The whitelist and bans are stored by player UUID. Players with the same name may come from different account sources. With the wrong source, the player is still treated as not listed. On servers with identity forwarding, each entry is marked **Official**, **Third-party** or **Offline**. An entry marked **Offline** has no effect on Minecraft accounts or third-party accounts; remove it and add the player again.
 - On a server marked **Identity not forwarded**, entries are stored by the offline-mode UUID calculated from the player name; see [Player identity](/en/guide/software#identity). For a custom jar with identity forwarding set up by hand, a player must have joined once before entries are stored by the forwarded UUID.
 - If a player from a third-party authentication source has the same name as a player with a Minecraft account or a profile of a third-party source listed earlier, the name has a prefix, for example `LS_Kitty`. If that name is taken as well, the first six characters of the UUID are added. For the rules, see [Adding a third-party authentication site](/en/guide/player-entry#add-auth-source).
 - The lists can be changed while the server is running or fully stopped. While it is hibernated, starting or stopping, wait until it runs or has fully stopped.
-- Changes take effect immediately while the server is running, and at the next start while it is stopped.
+- While the server is running, bans take effect immediately, and the server reads whitelist changes immediately and applies them while the whitelist is on. While it is stopped, changes take effect at the next start.
 
 If the list of online players cannot be displayed, select **View raw server reply** to see what the server returned.
 
 ## LuckPerms permissions {#luckperms}
 
-[LuckPerms](https://luckperms.net/) is a widely used permission plugin that assigns in-game permissions by group. Once LuckPerms is [installed](/en/guide/plugins#install) and running on the server, permissions can be edited on the **LuckPerms** tab:
+[LuckPerms](https://luckperms.net/) is a widely used permission plugin that assigns in-game permissions by group. Once LuckPerms is [installed](/en/guide/plugins#install) and running on the server, permissions can be edited on the **LuckPerms** tab. An uploaded file loads only after the server is restarted. If the page states that LuckPerms is not loaded, select **Open Plugins and mods** to check it.
 
-1. Select an online player, or look up a player by name. Lookup by name works only for players who have joined the server since LuckPerms was installed.
-2. Select **Add Parent Group** or **Remove Parent Group** to change the groups of the player. The group must already exist in LuckPerms.
+1. Select an online player, or enter a player name and select **Look up**. Lookup by name works only for players who have joined the server since LuckPerms was installed. If there is no record, ask the player to join once, then look the name up again.
+2. Select **Add Parent Group** or **Remove Parent Group** to change the groups of the player. When a group that does not exist is added, **Create group and add player** is offered.
 3. To grant a single permission, enter the permission node (for example `essentials.fly`), its value (grant or deny) and an optional world, and select **Add Permission**.
+
+- A new group has no permissions. Set them on the **Console** tab with `lp group <group> permission set <node> true`.
+- When `default` is the player's only group, it cannot be removed, because LuckPerms adds it back.
+- Permission nodes are defined by the plugin or mod they belong to; see its documentation. `essentials.*` nodes, for example, require EssentialsX. LuckPerms does not check whether a node exists, so a misspelled node is added as well.
+- **Permissions set on this player** lists only permissions set on the player. Permissions that come from groups are not included.
 
 Removing a group or permission also removes a temporary entry with the same name. Entries with conditions other than a world (for example `server=survival`) are marked **Console only** and must be changed with `lp` commands on the console.
 
 LuckPerms may not return a complete reply. The panel then states that the lists may be incomplete; select **Query again** to read them once more. A change whose result was not received is marked **Result not confirmed**; query the player again to verify it.
 
-**Recent Actions History** lists the changes made; **Revert** undoes one. **Revert** is offered only when the panel read the player's earlier state completely before the change.
+**Recent Actions History** lists the changes made while the page is open; switching tabs or reloading clears it. **Revert** undoes a change. **Revert** is offered only when the panel read the player's earlier state completely before the change.
 
 Fabric servers return the permissions without their values, which are then shown as **Unknown**. On these servers, **Revert** is not offered after a permission has been removed or an existing one has been changed.

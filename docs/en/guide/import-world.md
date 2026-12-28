@@ -19,14 +19,14 @@ When a newer game version opens an older world, the world is upgraded and can no
    - **Single-player world**: in the `saves` folder of the game directory, by default `.minecraft/saves` with the official launcher. It can also be opened from the game: select the world on the "Select World" screen and choose "Edit → Open World Folder".
    - **Another server**: usually the `world` folder in the root directory of the server. With Paper or Spigot, also `world_nether` and `world_the_end`.
 2. Make sure that `level.dat` is directly inside the folder.
-3. Compress the whole folder into a `.zip` file. `.tar`, `.tar.gz` and `.tgz` are supported as well.
+3. Go up one level and compress the whole world folder into a `.zip` file. `.tar`, `.tar.gz` and `.tgz` are supported as well. "Open World Folder" shows the inside of the folder; do not compress the files there directly.
 
 ## Importing {#import}
 
-1. [Create a server](/en/guide/create-server#create-server) with the same game version as the world or a newer one. If the world uses mods, choose the same loader and install the same mods.
+1. [Create a server](/en/guide/create-server#create-server) with the same game version as the world or a newer one. If the world uses mods, choose the same loader and install the same mods. Clear **Start after creation** in the dialog.
 2. If the server is running or hibernated, select **Stop** and wait until the status is **Stopped**. A server that has never been started can be used directly.
 3. Open the **Files** tab. If the root directory already contains `world`, `world_nether` or `world_the_end`, rename the folder (for example to `world-old`) or delete it, so that old and new chunks are not mixed.
-4. Upload the archive and select the extract icon in its row.
+4. Upload the archive and select the extract icon in its row. If `level.dat` is at the top level of the archive, first create a folder named `world` with **New folder**, upload and extract the archive inside it, and skip step 5.
 5. Rename the extracted world folder to `world`.
 6. Open the `world` folder and make sure that `level.dat` is directly inside it. If `level.dat` is one level deeper, move the inner folder out and rename it to `world`.
 7. Go back to the server page and select **Wake**.

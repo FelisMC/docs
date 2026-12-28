@@ -45,6 +45,8 @@ In a [multi-node deployment](/en/guide/distributed), a world on a lost node cann
 
 An archive contains worlds, plugins, mods and configuration. Panel settings such as memory, autostart policy and collaborators must be entered again. Archives are permanently deleted after the time shown under **Expires**.
 
+To only save the world to a computer, restore it into a server as described above, then select **Export world** on the **Backups** tab of that server.
+
 ## Servers nobody joins {#idle-removal}
 
 In **Community hosting**, a server that no player has joined for 15 days in a row is archived and released automatically. Team operations mode (the default) has no such rule.

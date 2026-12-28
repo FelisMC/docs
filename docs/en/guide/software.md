@@ -9,6 +9,8 @@ Server software is the program that a server runs, such as Paper, Fabric or Forg
 
 ## Changing the software or version {#change}
 
+The steps are the same for changing the software and changing the version:
+
 1. Open the **Backups** tab of the server, select **Back up now**, and wait for the backup to finish. The platform does not create a backup for this change by itself.
 2. Open the **Settings** tab and select **Change server software** under **Server software**.
 3. Choose the software, the game version, the build (or loader version) and the Java version.
@@ -82,7 +84,7 @@ For a new server:
 1. In **New server**, choose **Custom jar**. Drag the jar onto the **Jar file** area, or select the area and choose the file.
 2. By default, the jar is uploaded to the root directory of the server and keeps its file name. To put it elsewhere, select **Use another location** and enter a path relative to the root directory, for example `pack/server.jar`.
 3. Choose the Java version, accept the Minecraft EULA, and select **Create**. The jar is then uploaded; if the upload fails, select **Retry upload**.
-4. Start the server.
+4. The server starts once the jar has been uploaded. If **Start after creation** was cleared, select **Wake** on the server page.
 
 For an existing server:
 
@@ -121,7 +123,9 @@ Mods such as LuckPerms read player data during login and need the forwarding com
 
 Offline-mode UUIDs differ from those of Minecraft accounts. Inventories, permissions and whitelists are stored by UUID and are not migrated when changing to a version with forwarding.
 
-Clients of Forge 1.12.2 or earlier that have mods installed cannot join a server through the game proxy.
+::: warning Forge for Minecraft 1.20.1 and earlier
+Clients with mods installed cannot join through the game proxy; reconnecting or reinstalling the mods does not help. For a modpack that players install, choose Fabric, NeoForge, or Forge for Minecraft 1.20.2 or later. Servers whose mods are installed only on the server and that accept vanilla clients are not affected.
+:::
 
 ### Forwarding secret of a custom jar {#custom-jar-forwarding}
 
@@ -132,10 +136,6 @@ If Velocity modern forwarding is already turned on in one of the following files
 - `config/proxy-compatible-forge.toml`
 
 Servers that were changed from Paper, Purpur, Forge or NeoForge to a custom jar usually have such a file. If the secret is stored elsewhere, for example in `config/FabricProxy-Lite.toml`, enter it yourself and update it after the secret has been rotated; see [Rotating credentials](/en/reference/configuration#rotate-credentials).
-
-::: warning Forge 1.13 to 1.20.1
-With these versions, moving a client from the login space or the waiting space to the server may fail, because it requires the Ambassador plugin on the proxy, which the Felis proxy does not include. Joining a running server directly is not affected. When the server is resumed from hibernation, players may have to reconnect after it has started.
-:::
 
 ## How the platform installs server software {#how-it-works}
 

@@ -13,7 +13,7 @@ After changing a setting, select **Save Config** at the bottom of the page. **Di
 
 | Setting | Description | Takes effect |
 | --- | --- | --- |
-| Display name | The name shown in the panel and in the server list. The ID and subdomain are fixed at creation. | Immediately |
+| Display name | The name shown in the panel and in the server list, up to 64 characters. In the server list of the game, a name longer than 32 characters is cut off and ends with "…". The ID and subdomain are fixed at creation. | Immediately |
 | Server software | Software, game version and Java version; see [Server software](/en/guide/software#change) | After a restart |
 | Memory | The memory limit of the whole server process, from which the Java heap is sized; see [Memory](/en/guide/server-resources#memory) | After a restart |
 | CPU Limit | In cores (`1.5`) or millicores (`500m`); empty for no limit | After a restart |
@@ -27,7 +27,9 @@ After changing a setting, select **Save Config** at the bottom of the page. **Di
 | Advanced startup settings | See [JVM and startup options](#startup-settings) | At the next start |
 | Access control and protection | See [Collaborators](/en/guide/collaborators) and [Permissions](/en/guide/servers#permissions) | Immediately |
 
-Saving alone does not restart a running server. If a setting that requires a restart is saved while the server is starting, the server starts again immediately with the new settings. If the same tags, extra ports or advanced startup settings have meanwhile been changed on another page or by another account, saving is refused; refresh the page and try again.
+Saving alone does not restart a running server; the message after saving lists the changes that need a restart. A hibernated server resumes with its previous settings; stop it and start it again for these changes to take effect. If a setting that requires a restart is saved while the server is starting, the server starts again immediately with the new settings.
+
+If the same tags, extra ports or advanced startup settings have meanwhile been changed on another page or by another account, saving does not finish, and the message lists the settings that were changed elsewhere, with the current content of tags and extra ports. Unsaved edits stay on the page; saving again replaces these settings with the content shown there.
 
 Increases of memory, CPU or storage cannot exceed the [quota](/en/guide/server-resources#quotas) of the server owner.
 
@@ -45,7 +47,7 @@ All servers share port 25565. Plugins such as Simple Voice Chat, Dynmap and Blue
    | [BlueMap](https://bluemap.bluecolored.de/wiki/FAQ.html) | TCP | 8100 |
 
 3. Select **Save Config**. The platform assigns an external port between 30000 and 32767 and shows the full address next to the entry.
-4. Allow the external port, with the same protocol, in the security group of the cloud provider and in the firewall of the host.
+4. Allow the external port, with the same protocol, in the security group of the cloud provider and in the firewall of the host. If the host is on a home or office network, also forward the port to the host in the router.
 5. Configure the client or plugin with the address shown:
    - **Simple Voice Chat**: keep `port` in the plugin configuration set to the internal port, set `voice_host` to the full address shown, and restart the server.
    - **Web maps**: open `http://<address shown>/` in a browser.
@@ -56,11 +58,11 @@ In a [multi-node deployment](/en/guide/distributed), the panel shows the externa
 
 ## E-mail notifications {#notifications}
 
-Server events can be sent to the server owner by e-mail. This requires that the platform Owner has set up a [mail service](/en/guide/platform-settings#mail-relay) and that the server owner has [verified an e-mail address](/en/guide/account#email).
+Server events can be sent to the server owner by e-mail. This requires that the platform Owner has set up a [mail service](/en/guide/platform-settings#mail-relay) and that the server owner has [verified an e-mail address](/en/guide/account#email). Otherwise, **Email notifications** shows "Mail delivery is not configured on this platform, so no notifications are sent." or "Your email address is not verified, so you do not receive notifications."
 
 | Notification | Default | Events |
 | --- | --- | --- |
-| Problems | On | Crashes and the results of automatic restarts, failed starts, failed resumes, a lost hibernation state, host restarts, disk usage reaching 90% and 100% of the quota, and starts blocked because the usage cannot be measured |
+| Problems | On | Crashes and the results of automatic restarts, failed starts, failed resumes, a lost hibernation state, host restarts, host memory or disk shortages, disk usage reaching 90% and 100% of the quota, and starts blocked because the usage cannot be measured |
 | Server started | Off | The server has started |
 | Server stopped | Off | The server has stopped, including when it was idle |
 
@@ -93,10 +95,9 @@ The forwarding mode determines how the game proxy passes the identity of a playe
 To turn on legacy forwarding:
 
 1. On the **Files** tab, open `spigot.yml`, set `bungeecord` to `true` and save the file. The file is created when the server starts for the first time.
-2. On the **Settings** tab, select **Change forwarding**, turn on **Use legacy forwarding** and select **Save**. New connections use the change after about 15 seconds.
-3. Restart the server.
+2. On the **Settings** tab, select **Change forwarding**, turn on **Use legacy forwarding** and select **Save**. This restarts a running server at once and disconnects its players; a hibernated server restarts after it wakes. The proxy applies the new mode within about 15 seconds.
 
-To return to modern forwarding, set `bungeecord` back to `false`, turn off **Use legacy forwarding** and restart the server.
+To return to modern forwarding, set `bungeecord` back to `false`, then turn off **Use legacy forwarding**; a running server restarts automatically.
 
 ::: warning
 A server with legacy forwarding trusts any identity that reaches its port. Do not expose the game port of such a server through an extra port or in any other way.

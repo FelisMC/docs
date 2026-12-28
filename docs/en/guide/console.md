@@ -36,7 +36,7 @@ If the connection is lost after a command is sent, the panel keeps the text and 
 | --- | --- |
 | Log of a running server | **Console** tab |
 | Log of the last run, after the server has stopped | **Saved log** on the **Console** tab; select **Load earlier lines** to go back |
-| Older logs | The `logs` directory on the **Files** tab |
+| Older logs | The `logs` directory on the **Files** tab. The files are compressed as `.log.gz`; download and extract them to read them, for example with 7-Zip on Windows |
 | Crash reports | The `crash-reports` directory on the **Files** tab |
 | Output before the last crash | The notice at the top of the **Console** tab |
 | Times and causes of starts, stops and crashes | **Activity** on the **Monitoring** tab |

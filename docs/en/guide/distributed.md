@@ -32,7 +32,7 @@ For the layout of the components, see [Architecture](/en/reference/architecture#
 
 The Owner manages nodes under **Platform settings → Distributed**:
 
-- **Execution nodes** shows the state of each node and the servers on it, with **Approve** and **Fail over**.
+- **Cluster nodes** shows the state of each node and the servers on it, with **Approve** and **Fail over**.
 - **Failover** sets automatic failover and world replicas; see [Automatic failover](#automatic-failover).
 
 When admins create a server, they choose the node under **Execution node**. For servers created by regular users, the platform chooses the node.
@@ -101,7 +101,7 @@ Step 6 runs the install command again on the controller. If there is a new versi
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --worker --dev
    ```
 
-   If the host has no swap space, the command also creates a [swap file](/en/guide/requirements#swap).
+   The installer shows its progress from `[1/4]` to `[4/4]`; the last item is **Installing the felis command**. If the host has no swap space, the command also creates a [swap file](/en/guide/requirements#swap).
 
 4. **Join the cluster.** Run this on the worker node:
 
@@ -127,7 +127,7 @@ Step 6 runs the install command again on the controller. If there is a new versi
 
    Repeat this step after adding any node. It also prevents game servers from reaching the address of the new node.
 
-7. **Approve the node.** Open **Platform settings → Distributed** and select **Approve** for the node under **Execution nodes**.
+7. **Approve the node.** Open **Platform settings → Distributed** and select **Approve** for the node under **Cluster nodes**. **Node operations** is then filled in with the node name; turn on the confirmation switch there and select **Execute operation**. When the task is complete, the node shows **Approved**.
 
 Existing servers keep running on their machine. To move them, [migrate](#migrate-server) them.
 
@@ -202,7 +202,7 @@ When a worker node is lost, its servers can be restored on another node from the
 
 ### Manual failover {#manual-failover}
 
-1. Open **Platform settings → Distributed**, find the lost node under **Execution nodes**, and select **Fail over**.
+1. Open **Platform settings → Distributed**, find the lost node under **Cluster nodes**, and select **Fail over**.
 2. Check the listed servers and the times of their backups. The following servers stay on the original node: those without an intact backup, those that have only backups older than their last restore, and those waiting to be given up or deleted.
 3. Choose the target node under **Restore on**.
 4. Enter the name of the node and select **Start failover**.
@@ -214,6 +214,12 @@ A server whose failover fails stays stopped, and the dialog shows the reason. So
 Servers without an intact backup cannot be failed over. Once it is certain that the world cannot be recovered, such a server can be deleted; see [Giving up or deleting a server](/en/guide/delete-server#give-up-or-delete).
 
 A server waiting to be given up or deleted is archived and removed once the node is back. To fail it over, withdraw the request on the server page first.
+
+If a lost worker node has no servers to fail over and is no longer needed, remove it on the controller; see [Uninstalling a worker node](/en/operations/uninstall#uninstall-worker):
+
+```bash
+sudo k3s kubectl delete node <node name>
+```
 
 ### Automatic failover {#automatic-failover}
 
@@ -246,8 +252,8 @@ At the interval set, the platform backs up servers that run on worker nodes, for
 
 A node that comes back stays isolated and does not run servers. How to use it again depends on the node:
 
-- **Worker node**: under **Node operations**, enter the node name and select **Execute operation**. If **Operation** is shown, set it to **Approve existing worker**.
-- **Controller**: under **Execution nodes**, select **Return to service** for the controller.
+- **Worker node**: under **Cluster nodes**, select **Approve** for the node, turn on the confirmation switch and select **Execute operation**.
+- **Controller**: under **Cluster nodes**, select **Return to service** for the controller.
 
 Servers that were failed over stay on their new node, and their original worlds are kept until an admin removes them or the server is deleted.
 
@@ -276,7 +282,7 @@ A platform installed without `--ha` cannot be converted directly, and no control
 
 If the disk is close to the minimum, the installer does not create a [swap file](/en/guide/requirements#swap). On a host without swap space, idle servers are stopped instead of hibernated.
 
-The installer installs Longhorn and the iSCSI components needed to replicate the data.
+The installer shows its progress from `[1/6]` to `[6/6]`. In `[4/6]`, **Setting up replicated storage (Longhorn)**, it installs Longhorn and the iSCSI components needed to replicate the data.
 
 ### Installing the controllers {#controller-ha-install}
 

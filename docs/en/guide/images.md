@@ -11,7 +11,7 @@ This feature is off by default. The Owner must first turn on **Custom container 
 
 ## Submitting a modpack {#submit-modpack}
 
-Before regular users can submit, the Owner must also turn on **Allow member submissions**.
+Before regular users can submit, the Owner must also turn on **Allow member submissions** under **Admin → Images & builds → Submissions**. Admins and the Owner can always submit.
 
 1. Prepare a `.tar.gz` archive with the `Dockerfile` at its top level and every file the build needs. The archive must not contain symbolic links, hard links or other special files. An archive that does not meet these requirements is refused at the end of the upload.
 2. Open **My Submissions**. Under **Submit New Modpack**, enter a **Display Name** and choose the archive.
@@ -26,7 +26,9 @@ Builds have no internet access, so `RUN` instructions in the `Dockerfile` cannot
 | 21 | `registry.felis.svc:5000/mirror/eclipse-temurin:21-jre` |
 | 25 | `registry.felis.svc:5000/mirror/eclipse-temurin:25-jre` |
 
-The submission then waits for review by an admin. After approval it is built automatically, and the finished image can be chosen when a server is created. Until it has been reviewed, a submission can be withdrawn with **Withdraw**, which deletes the uploaded file.
+The submission then waits for review by an admin. After approval it is built automatically. Until it has been reviewed, a submission can be withdrawn with **Withdraw**, which deletes the uploaded file.
+
+Only admins can select the finished image, either when they create a server or in the settings of an existing server; self-service creation cannot select it. The submitter can send the **Image Reference** to an admin.
 
 ### Submission limits {#submission-limits}
 
@@ -47,6 +49,13 @@ The limits for one archive and for all users can be changed in the `[registry]` 
 3. Select **Approve** to build the image and scan it for vulnerabilities, or select **Reject** and enter a reason, which is shown to the submitter.
 
 If the submitter uploads the file again during the review, **Approve** is refused. Reload the page and review the new version. To make sure that the downloaded file is the one shown on the page, compare the output of `sha256sum` with **Context SHA-256**.
+
+When a build fails, **Submissions** and **My Submissions** show **Build failed** beside the review status, with the cause. **How to fix this** opens the troubleshooting page.
+
+- If the archive is at fault, the submitter corrects it and creates a new submission.
+- For any other cause, once it is resolved, an admin selects **Trigger New Image Build** under **Build pipeline** and imports the submission to rebuild it.
+
+Deleting a submission also deletes its uploaded file. Images already built are kept, but they can no longer be rebuilt from it.
 
 ## Viewing and cancelling builds {#build-pipeline}
 
