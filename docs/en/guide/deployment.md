@@ -1,6 +1,8 @@
 ---
 title: Installation
 description: Install Felis on a Linux host, complete the setup through the setup link, check the result, and look up the options of the installer.
+searchWords:
+  proxy: mainland China mirror slow download failed timeout blocked GitHub Docker Hub
 ---
 
 # Installation {#deployment}
@@ -28,26 +30,28 @@ Felis is in early development, and an update may bring incompatible changes or d
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
    ```
 
-2. Wait for the installation to finish. The installer installs k3s and Helm, deploys Felis, and waits until the panel is ready.
-3. Copy the setup link near the end of the output.
-4. Read the line after the link that starts with `open to the internet`, and make sure that the ports it lists are allowed in the security group and the firewall.
+   If the message `sudo: command not found` or `curl: command not found` appears, [install `sudo` and `curl`](/en/guide/requirements#debian) first. If the host cannot reach GitHub or Docker Hub directly, see [Install through a proxy](#proxy).
 
-If the installer stops partway, solve the error it reports and run the same command again. Running it again does not lose data or saved settings. Only one run of the installer or the uninstall script is possible on a host at a time. For each error message, see [The installer stops](/en/operations/troubleshooting#installer-stops).
+2. Wait for the installation to finish. The installer shows its progress from `[1/5]` to `[5/5]`: it checks the host, prepares the firewall and swap space, installs k3s, deploys Felis, and waits until the panel is ready. On a fast connection this takes about 3 minutes.
+3. Near the end of the output, find the line that contains `open to the internet`, and make sure that the ports it lists are allowed in the security group and the firewall.
+4. Copy the setup link, which is the last line of the output.
+
+If the installer stops partway, solve the error it reports and run the same command again. Running it again does not lose data or saved settings. If the Owner account already exists, the panel address is shown at the end of the output. Only one run of the installer or the uninstall script is possible on a host at a time. For each error message, see [The installer stops](/en/operations/troubleshooting#installer-stops).
 
 ## Opening the setup link {#setup-link}
 
 The setup link looks like `https://<host address>:30443/setup#token=……`. It is valid for 30 minutes and can be used once.
 
-1. Check the host address in the link. On hosts of the major cloud providers it is the public IP address; see [Public address](/en/guide/requirements#public-address). If it is a private address starting with `10.`, `172.16`–`172.31` or `192.168.` and the panel is opened from the internet, replace it with the public IP address of the host and keep the `:30443/setup#token=……` part.
+1. Check the host address in the link. On hosts of the major cloud providers it is the public IP address; see [Public address](/en/guide/requirements#public-address). If it is a private address starting with `10.`, `172.16`–`172.31` or `192.168.` and the panel is opened from the internet, replace it with the public IP address of the host and keep the `:30443/setup#token=……` part. On the same local network as the host, keep the address.
 2. Open the link in a browser. Felis uses a self-signed certificate by default. When the browser warns that the certificate is not trusted, choose **Advanced** and continue.
 
 If the link has expired, was lost or has been used, create a new one:
 
 ```bash
-sudo felis setup-link -new-link
+sudo felis setup-link
 ```
 
-Without a domain, `-public-host <public IP>` can be added to set the address of the new link. Once the Owner has a sign-in method, this command no longer creates a link; if sign-in is impossible, see [Recovering Owner access](/en/operations/owner-recovery).
+Without a domain, `-public-host <public IP>` can be added to set the address of the new link. Creating a link invalidates earlier unused ones. Once the Owner has a sign-in method, this command prints only the panel address; if sign-in is impossible, see [Recovering Owner access](/en/operations/owner-recovery).
 
 If the link is no longer valid and the browser is already signed in to an account, the page reports that the link was refused and offers to continue as that account. The existing sign-in is not affected.
 
@@ -55,36 +59,36 @@ If the page does not open, see [The panel does not open](/en/operations/troubles
 
 ## Completing the setup {#setup-wizard}
 
-The **Instance initialization** page has five steps. Only the last one, **Admin credentials**, is required. The other settings can be changed after installation in **Platform settings**:
+The **Instance initialization** page has five steps. The first one, **Sign-in method**, is required. The other steps are optional, and their settings can also be changed after installation in **Platform settings**:
 
 | Step | Content | If in doubt |
 | --- | --- | --- |
-| Access & domain | How the panel is reached, and the root domain; see [Domains and HTTPS](/en/operations/access) | Keep the defaults and use the IP address |
-| Data storage | Where uploaded files are stored: on the local disk or in an S3-compatible bucket; see [Upload storage](/en/operations/storage#upload-storage) | Keep the local disk |
+| Sign-in method | How the Owner signs in; see [below](#owner-credentials) | Choose Authenticator app (TOTP) |
+| Access & domain | How the panel is reached, and the root domain; see [Domains and HTTPS](/en/operations/access) | Nothing to do; use the IP address |
+| Upload storage | Where files uploaded with image submissions are kept: on the local disk or in an S3-compatible bucket. Server worlds and backups are not affected; see [Upload storage](/en/operations/storage#upload-storage) | Keep the local disk |
 | Deployment mode | Team operations or Community hosting; see [Runtime mode](/en/guide/platform-settings#runtime-mode) | Keep Team operations |
-| SMTP mail service | Sends sign-in codes and alert e-mails; see [Mail service](/en/guide/platform-settings#mail-relay) | Set it up later |
-| Admin credentials | Sign-in methods of the Owner | Choose the TOTP authenticator |
+| Mail delivery | Sends sign-in codes and alert e-mails; see [Mail service](/en/guide/platform-settings#mail-relay) | Keep **Configure later** |
+
+Once any sign-in method is set, select **Open dashboard** at the bottom of the page to complete the setup. To change the other settings, select **Continue with optional settings**.
 
 ::: warning Save each step separately
-**Next** does not save the changes of the current step. After changing a setting, first select the save button of that step: **Apply access method**, **Set domain**, **Apply storage**, **Save mode & components** or **Check and save**. If there are unsaved changes, a confirmation dialog appears before the step is left.
+Moving to another step does not save the changes of the current one. After changing a setting, first select the save button of that step: **Apply access method**, **Set domain**, **Apply storage**, **Save mode & components** or **Check and save**. If there are unsaved changes, a confirmation dialog appears before the step is left.
 :::
 
 When a changed runtime mode is saved in the **Deployment mode** step, a dialog lists the settings that change with it and asks for confirmation; see [Runtime mode](/en/guide/platform-settings#runtime-mode).
 
-After a domain has been set or the access method changed, the panel restarts and may use a new address. Follow the instructions on the page.
+After a domain has been set or the access method changed, the panel restarts and may use a new address. In that case, open the new address as shown on the page, sign in with the authenticator app or password set in the first step, and continue with the other settings in **Platform settings**. A passkey registered at the old address does not work at the new one, so set an authenticator app or a password before the change.
 
 ### Sign-in methods of the Owner {#owner-credentials}
 
 | Sign-in method | Requirement |
 | --- | --- |
-| TOTP authenticator | An authenticator app on a phone |
-| Password | At least 12 characters |
-| E-mail code | A configured mail service |
-| Passkey | A domain, and a certificate that the browser trusts |
+| Authenticator app (TOTP) | An authenticator app on a phone |
+| Password sign-in | At least 12 characters |
+| Email verification code | A configured mail service |
+| Passkey | A domain, and a certificate that the browser trusts. When the page is opened with an IP address, it is marked **Requires domain** and cannot be registered |
 
 At least two methods are recommended, so that sign-in remains possible if one is lost. They can be added or changed later on the **Account** page; see [Sign-in for the Owner and admins](/en/guide/administration#staff-sign-in).
-
-Select **Finish & open dashboard** to complete the setup.
 
 ## Checking the installation {#verify-install}
 
@@ -99,11 +103,11 @@ Select **Finish & open dashboard** to complete the setup.
 
 | Purpose | With the IP address | With a domain |
 | --- | --- | --- |
-| Admin console (Owner, admins) | `https://<host address>:30443` | `https://op.console.<root domain>` |
-| Panel (other accounts) | `https://<host address>:30443` | `https://console.<root domain>` |
-| Joining the game | `<host address>` | `<server name>.<root domain>` |
+| Admin console (Owner, admins) | `https://<host address>:30443` | `https://op.console.<root domain>:30443` |
+| Panel (other accounts) | `https://<host address>:30443` | `https://console.<root domain>:30443` |
+| Joining the game | `<host address>` | `<subdomain>.<root domain>`, shown at the top of the server page |
 
-With direct access, panel addresses with a domain also need `:30443` at the end. If something does not work, see [Installation and platform problems](/en/operations/troubleshooting#first-steps).
+With a reverse proxy or Cloudflare Tunnel, the panel addresses with a domain have no `:30443`. If something does not work, see [Installation and platform problems](/en/operations/troubleshooting#first-steps).
 
 ## Next steps {#next-steps}
 
@@ -173,7 +177,7 @@ Environment variables are written between `sudo` and `bash`, for example `sudo F
 | Workloads or volumes of other software in the `felis` namespace of k3s | A first installation stops and leaves the namespace unchanged. Choose another name with `FELIS_NAMESPACE`; see [Installer options](#installer-variables). |
 | A k3s worker node (`k3s-agent.service`) | Installing a controller stops. Remove the worker node first with `sudo /usr/local/bin/k3s-agent-uninstall.sh`. |
 | Helm | Version 3.14 or later, including Helm 4, is used as it is. With an older version, the installer stops before it changes the host; upgrade or remove that Helm. |
-| `/etc/rancher/k3s/registries.yaml` with other registries | Keeps the file unchanged and asks for `registry.felis.svc:5000` to be added. Until it has been added and k3s restarted, game servers cannot start. |
+| `/etc/rancher/k3s/registries.yaml` with other registries | Keeps the file unchanged and prints the lines to add at the end of the installation; see [Use a registry mirror](#registry-mirrors). Until they have been added and k3s restarted, game servers cannot start. |
 
 For the rules that apply to k3s upgrades, see [Upgrading k3s](/en/operations/upgrade#k3s).
 
@@ -187,7 +191,7 @@ For the rules that apply to k3s upgrades, see [Upgrading k3s](/en/operations/upg
 - If firewalld is enabled, rules that allow 30443/tcp and 25565/tcp.
 - If the host has no swap space, a swap file in `/var/lib/felis/swap`; see [Swap space](/en/guide/requirements#swap).
 
-Before it finishes, the installer runs a database backup, a version check and the copy of the Java runtimes once. For what each component does and where the data is stored, see [Components](/en/operations/#components).
+Before it finishes, the installer runs a database backup, a version check and the copy of the Java runtimes once. A first installation waits up to 10 minutes for the Java runtimes; if they are not complete by then, it prints a notice and the copy continues in the background. For what each component does and where the data is stored, see [Components](/en/operations/#components).
 
 ### Offline environments {#offline-install}
 
@@ -207,13 +211,62 @@ Offline installation is not supported. A host with restricted outbound access mu
 | `files.minecraftforge.net`, `maven.minecraftforge.net`, `maven.neoforged.net` | Forge and NeoForge |
 | `api.modrinth.com`, `cdn.modrinth.com` | Mods needed to connect to the game proxy |
 | `repo1.maven.org`, `repo.maven.apache.org` | Libraries needed by the server software |
+| `api.github.com` | Checking for new versions of Felis, and comparing a development snapshot with a release |
+| `www.postgresql.org` | Checking for new versions of the database |
+| `mirror.gcr.io` | Vulnerability databases for image scans, needed only if custom images are enabled |
 
 These services may redirect downloads to other content delivery hostnames, which must be allowed as well. Addresses of server software that is not used need not be allowed.
 
-The downloads of the installer can go through a proxy. Write the variable between `sudo` and `bash`:
+### Install through a proxy {#proxy}
+
+If the host cannot reach GitHub or Docker Hub directly, Felis can be installed through an HTTP proxy. The proxy address has the form `<host>:<port>` and is written in two places: the first is used to download the install script, the second during the installation.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy=http://<proxy address> bash -s -- --dev
+curl -x http://<proxy address> -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy=http://<proxy address> bash -s -- --dev
 ```
 
-Server software and mods are downloaded by Pods in the cluster and do not use this proxy.
+k3s and the job that copies the Java runtimes use this proxy as well, and keep it after the installation. Write the install command of a worker node in the same way.
+
+- If the proxy program runs on the same host, let it listen on the network address of the host and accept connections from `10.42.0.0/16`, and enter that address, for example `192.168.1.10:7890`. Pods in the cluster cannot reach a proxy at `127.0.0.1`, so with that address the Java runtimes are copied without a proxy.
+- Special characters in a user name or password are percent-encoded; `#`, for example, is written as `%23`.
+- Private networks and the known cluster nodes are reached without the proxy. If the nodes connect to each other at public addresses, add `no_proxy=` after `https_proxy=…` with a comma-separated list of these networks and node addresses.
+- k3s keeps its proxy settings in `/etc/systemd/system/k3s.service.env`, or `k3s-agent.service.env` on a worker node. If k3s is already on the host, the installer updates this file and restarts k3s; running servers are not affected. If the file does not exist, the installer prints a warning; set the proxy where that service keeps its environment variables.
+
+If Felis was first installed without a proxy, run the same command to switch to one. When Felis is upgraded, the proxy address must again be entered in both places of the install command. Without the second one, the installer downloads directly, while k3s and the copy of the Java runtimes keep the earlier proxy. To change the proxy, enter the new address. To stop using a proxy, run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy= bash -s -- --dev
+```
+
+Server software and mods are downloaded by Pods in the cluster and do not use this proxy. The host must still be able to reach their addresses in [Offline environments](#offline-install) directly.
+
+### Use a registry mirror {#registry-mirrors}
+
+If a mirror of Docker Hub is available, create `/etc/rancher/k3s/registries.yaml` before the installation:
+
+```yaml
+mirrors:
+  docker.io:
+    endpoint:
+      - "https://<mirror address>"
+```
+
+The installer keeps this file unchanged and prints an entry for the image registry of the platform at the end. Add it under `mirrors:`, with the IP address from the output of the installer:
+
+```yaml
+mirrors:
+  docker.io:
+    endpoint:
+      - "https://<mirror address>"
+  "registry.felis.svc:5000":
+    endpoint:
+      - "http://<IP address of the registry>:5000"
+```
+
+Save the file and restart k3s:
+
+```bash
+sudo systemctl restart k3s
+```
+
+The mirror is used only when k3s pulls images. The Java runtimes are still copied directly from Docker Hub, or through the [proxy given at installation](#proxy).

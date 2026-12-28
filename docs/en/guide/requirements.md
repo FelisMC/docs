@@ -94,6 +94,8 @@ The following ports must not be open to the internet:
 
   :::
 
+  On a first installation, the installer stops before it changes the host while ufw does not admit 10.42.0.0/16, and lists the commands to run.
+
 - **iptables or nftables rules that reject connections they do not name** (system images of some cloud providers): the installer does not change these rules and prints the ports and networks to allow.
 - **No firewall enabled**: nothing to do on the host, but the ports must still be allowed in the security group of the cloud provider. The ports 6443/tcp and 8472/udp mentioned by the installer matter only for multi-node deployments.
 
@@ -103,9 +105,9 @@ k3s uses the internal networks `10.42.0.0/16` and `10.43.0.0/16`. The address of
 
 ### Public address {#public-address}
 
-The network interface of a cloud server usually has only a private address, and the cloud provider forwards the public IP address to it. On hosts of Alibaba Cloud, Tencent Cloud, AWS, Google Cloud and Azure, the installer reads the public IP address and uses it in the setup link and the panel address. With other providers, add `--public-ip <public IP>` to the install command; see [Installer options](/en/guide/deployment#installer-variables). If the installer cannot read the public IP address, the setup link shows a private address; rerun the install command with `--public-ip <public IP>`, then run `sudo felis setup-link -new-link` to get a new link. With [highly available controllers](/en/guide/distributed#controller-ha), the installer does not read the public IP address; add `--public-ip` or set a domain.
+The network interface of a cloud server usually has only a private address, and the cloud provider forwards the public IP address to it. On hosts of Alibaba Cloud, Tencent Cloud, AWS, Google Cloud and Azure, the installer reads the public IP address and uses it in the setup link and the panel address. With other providers, add `--public-ip <public IP>` to the install command; see [Installer options](/en/guide/deployment#installer-variables). If the installer cannot read the public IP address, the setup link shows a private address; rerun the install command with `--public-ip <public IP>`, then run `sudo felis setup-link` to get a new link. With [highly available controllers](/en/guide/distributed#controller-ha), the installer does not read the public IP address; add `--public-ip` or set a domain.
 
-For a host in a home or office network, forward 25565/tcp and 30443/tcp to the host in the router, and make sure that the internet connection has a public IPv4 address.
+For a host in a home or office network that is to be reached from the internet, forward 25565/tcp and 30443/tcp to the host in the router, and [confirm that the internet connection has a public IPv4 address](/en/guide/faq#no-public-ip).
 
 ### Static address {#static-address}
 
@@ -113,7 +115,7 @@ Before installing, give the host a static address or a DHCP reservation. k3s and
 
 ### Outbound access {#outbound}
 
-The host must be able to reach the download sources over HTTPS. The addresses and the use of a proxy are described in [Offline environments](/en/guide/deployment#offline-install). After installation, internet access is still needed to create servers, copy Java runtimes and check for updates. Time synchronisation needs outbound UDP 123.
+The host must be able to reach the download sources over HTTPS. The addresses are listed in [Offline environments](/en/guide/deployment#offline-install). If GitHub or Docker Hub cannot be reached directly, see [Install through a proxy](/en/guide/deployment#proxy). After installation, internet access is still needed to create servers, copy Java runtimes and check for updates. Time synchronisation needs outbound UDP 123.
 
 ## Disk {#disk}
 
@@ -194,16 +196,20 @@ sudo sysctl -p /etc/sysctl.d/99-zz-swappiness.conf
 
 ## Domain (optional) {#dns}
 
-To use your own domain, add the following DNS records. All of them point to the public IP address of the host:
+To use your own domain, add the following DNS records at the DNS provider. All of them point to the public IP address of the host:
 
-| Record | Purpose |
-| --- | --- |
-| `<root domain>` | Game address |
-| `*.<root domain>` | Address of each server, for example `survival.example.com` |
-| `console.<root domain>` | Panel |
-| `op.console.<root domain>` | Admin console. The wildcard does not cover this level, so this record must be added separately. |
+| Type | Host | Value | Purpose |
+| --- | --- | --- | --- |
+| A | `@` | Public IP address of the host | `<root domain>`: game address when no server is specified; leads to the [default server](/en/guide/player-entry#single-server) |
+| A | `*` | Public IP address of the host | `*.<root domain>`: address of each server, for example `survival.example.com` |
+| A | `console` | Public IP address of the host | `console.<root domain>`: panel |
+| A | `op.console` | Public IP address of the host | `op.console.<root domain>`: admin console. Once the `console` record exists, the wildcard no longer covers this level, so this record must be added separately. |
 
-The domain is set in the setup wizard or later in the panel; see [Setting or changing the root domain](/en/operations/access#change-domain). If the panel is served through Cloudflare Tunnel, only `<root domain>` and `*.<root domain>` point to the host, and the Cloudflare proxy must be turned off for them (DNS only).
+If the root domain is a subdomain such as `mc.example.com`, the hosts to add in `example.com` are `mc`, `*.mc`, `console.mc` and `op.console.mc`.
+
+The domain is set in the setup wizard or later in the panel; see [Setting or changing the root domain](/en/operations/access#change-domain). With a cloud server in mainland China, the domain needs an ICP filing first; see [Access methods](/en/operations/access#access-methods).
+
+With the DNS of Cloudflare, set the proxy status of these records to **DNS only**. `console` and `op.console` may go through the Cloudflare proxy only with Cloudflare Tunnel or a reverse proxy on port 443. If the panel is served through Cloudflare Tunnel, only `<root domain>` and `*.<root domain>` point to the host. While the tunnel is being connected, `op.console.<root domain>` is needed as well; see [Connecting the tunnel](/en/operations/access#cloudflare-panel).
 
 ## Time synchronisation {#time-sync}
 
@@ -213,7 +219,7 @@ Sign-in codes, sessions and certificates depend on accurate time. Run `timedatec
 sudo timedatectl set-ntp true
 ```
 
-If the firewall restricts outbound traffic, allow UDP 123.
+If the firewall restricts outbound traffic, allow UDP 123. If the clock is not synchronised, the installer shows a warning and continues.
 
 ## Supported systems {#supported-hosts}
 
@@ -224,6 +230,8 @@ The host must have:
 - cgroup v2 with the memory controller enabled: `stat -f -c %T /sys/fs/cgroup` should print `cgroup2fs`;
 - root access;
 - `curl`, `tar` and `sha256sum`.
+
+The installer checks cgroup v2 and the memory controller before it changes the host; if they are missing, it stops and explains what to do. If memory or disk space is below the minimum, it shows a warning and continues.
 
 Ubuntu 22.04, Debian 11, Rocky Linux 9, AlmaLinux 9, CentOS Stream 9, RHEL 9 and later versions of each use cgroup v2 by default. Version 8 of the Red Hat family, such as Rocky Linux 8, uses cgroup v1 by default, on which k3s cannot start; upgrade the system first.
 
@@ -247,6 +255,20 @@ sudo reboot
 ```
 
 If the running kernel lacks these modules, the installer stops before it changes the host and prints these commands. This also applies to worker nodes.
+
+### Debian and Ubuntu {#debian}
+
+On Debian with root login, `sudo` or `curl` may not be installed, and the install command reports `command not found`. Before installing Felis, run as root:
+
+```bash
+apt update && apt install -y sudo curl
+```
+
+Ubuntu Desktop may lack `curl`. Install it with:
+
+```bash
+sudo apt update && sudo apt install -y curl
+```
 
 ### Raspberry Pi {#raspberry-pi}
 

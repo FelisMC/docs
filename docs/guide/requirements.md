@@ -94,6 +94,8 @@ description: 选择主机的配置，放行所需的端口，以及对系统、�
 
   :::
 
+  首次安装时，ufw 未放行 10.42.0.0/16，安装器会在更改主机之前停止，并列出所需的命令。
+
 - **iptables 或 nftables 规则拒绝未列出的连接**（部分云服务商的系统镜像）：安装器不修改这些规则，并输出须放行的端口与网段。
 - **未启用防火墙**：主机上无需操作，但仍须在云服务商的安全组中放行端口。安装器提示的 6443/tcp 与 8472/udp 仅与多机部署有关。
 
@@ -103,9 +105,9 @@ k3s 使用 `10.42.0.0/16` 与 `10.43.0.0/16` 两个内部网段。主机地址�
 
 ### 公网地址 {#public-address}
 
-云主机的网卡通常只有私有地址，公网 IP 由云服务商转发。安装器在阿里云、腾讯云、AWS、Google Cloud 与 Azure 的主机上自动读取公网 IP，并用于设置链接与面板地址。其他云服务商的主机须在安装命令中附加 `--public-ip <公网 IP>`，见[安装选项](/guide/deployment#installer-variables)。安装器未能读取公网 IP 时，设置链接中显示私有地址，此时附加 `--public-ip <公网 IP>` 重新运行安装命令，再执行 `sudo felis setup-link -new-link` 获取新链接。使用[主控高可用](/guide/distributed#controller-ha)时，安装器不读取公网 IP，须附加 `--public-ip` 或设置域名。
+云主机的网卡通常只有私有地址，公网 IP 由云服务商转发。安装器在阿里云、腾讯云、AWS、Google Cloud 与 Azure 的主机上自动读取公网 IP，并用于设置链接与面板地址。其他云服务商的主机须在安装命令中附加 `--public-ip <公网 IP>`，见[安装选项](/guide/deployment#installer-variables)。安装器未能读取公网 IP 时，设置链接中显示私有地址，此时附加 `--public-ip <公网 IP>` 重新运行安装命令，再执行 `sudo felis setup-link` 获取新链接。使用[主控高可用](/guide/distributed#controller-ha)时，安装器不读取公网 IP，须附加 `--public-ip` 或设置域名。
 
-使用家庭或办公网络中的主机时，在路由器中将 25565/tcp 与 30443/tcp 转发到该主机，并确认宽带具有公网 IPv4 地址。
+主机位于家庭或办公网络且需要从外网访问时，在路由器中将 25565/tcp 与 30443/tcp 转发到该主机，并[确认宽带具有公网 IPv4 地址](/guide/faq#no-public-ip)。
 
 ### 固定地址 {#static-address}
 
@@ -113,7 +115,7 @@ k3s 使用 `10.42.0.0/16` 与 `10.43.0.0/16` 两个内部网段。主机地址�
 
 ### 出站访问 {#outbound}
 
-主机须能通过 HTTPS 访问安装所需的下载源，清单与代理的设置方法见[离线环境](/guide/deployment#offline-install)。安装完成后，创建服务器、同步 Java 运行时与检查更新仍需访问外网，时间同步需要出站 UDP 123。
+主机须能通过 HTTPS 访问安装所需的下载源，清单见[离线环境](/guide/deployment#offline-install)。无法直接访问 GitHub 或 Docker Hub 时，见[通过代理安装](/guide/deployment#proxy)。安装完成后，创建服务器、同步 Java 运行时与检查更新仍需访问外网，时间同步需要出站 UDP 123。
 
 ## 磁盘 {#disk}
 
@@ -194,16 +196,20 @@ sudo sysctl -p /etc/sysctl.d/99-zz-swappiness.conf
 
 ## 域名（可选） {#dns}
 
-使用自有域名时，添加以下 DNS 记录，全部指向主机的公网 IP：
+使用自有域名时，在域名服务商处添加以下 DNS 记录，全部指向主机的公网 IP：
 
-| 记录 | 用途 |
-| --- | --- |
-| `<根域名>` | 游戏地址 |
-| `*.<根域名>` | 各服务器的地址，例如 `survival.example.com` |
-| `console.<根域名>` | 面板 |
-| `op.console.<根域名>` | 管理控制台。通配符不覆盖这一级，须单独添加。 |
+| 类型 | 主机记录 | 记录值 | 用途 |
+| --- | --- | --- | --- |
+| A | `@` | 主机的公网 IP | `<根域名>`，未指定服务器时的游戏地址，进入[默认服务器](/guide/player-entry#single-server) |
+| A | `*` | 主机的公网 IP | `*.<根域名>`，各服务器的地址，例如 `survival.example.com` |
+| A | `console` | 主机的公网 IP | `console.<根域名>`，面板 |
+| A | `op.console` | 主机的公网 IP | `op.console.<根域名>`，管理控制台。添加 `console` 记录后，通配符不再覆盖这一级，须单独添加。 |
 
-域名在网页初始化或面板中设置，步骤见[设置或更换根域名](/operations/access#change-domain)。由 Cloudflare Tunnel 提供面板时，只有 `<根域名>` 与 `*.<根域名>` 指向主机，且须关闭 Cloudflare 的代理（仅 DNS）。
+以 `mc.example.com` 这类子域名作为根域名时，在 `example.com` 中添加的主机记录为 `mc`、`*.mc`、`console.mc` 与 `op.console.mc`。
+
+域名在网页初始化或面板中设置，步骤见[设置或更换根域名](/operations/access#change-domain)。使用中国大陆的云主机时，域名须先完成 ICP 备案，见[选择访问方式](/operations/access#access-methods)。
+
+使用 Cloudflare 的 DNS 时，上述记录的代理状态须设为「仅 DNS」。`console` 与 `op.console` 只有在使用 Cloudflare Tunnel 或 443 端口的反向代理时才可以经过 Cloudflare 的代理。由 Cloudflare Tunnel 提供面板时，只有 `<根域名>` 与 `*.<根域名>` 指向主机。接入隧道期间还需要 `op.console.<根域名>`，见[接入隧道](/operations/access#cloudflare-panel)。
 
 ## 时间同步 {#time-sync}
 
@@ -213,7 +219,7 @@ sudo sysctl -p /etc/sysctl.d/99-zz-swappiness.conf
 sudo timedatectl set-ntp true
 ```
 
-防火墙限制出站流量时，放行 UDP 123。
+防火墙限制出站流量时，放行 UDP 123。时间未同步时，安装器显示警告并继续安装。
 
 ## 支持的系统 {#supported-hosts}
 
@@ -224,6 +230,8 @@ sudo timedatectl set-ntp true
 - 使用 cgroup v2，并启用内存控制器。`stat -f -c %T /sys/fs/cgroup` 应输出 `cgroup2fs`；
 - 具有 root 权限；
 - 提供 `curl`、`tar` 与 `sha256sum`。
+
+安装器在更改主机之前检查 cgroup v2 与内存控制器，不满足时停止并说明处理方法。内存或磁盘低于最低要求时，安装器显示警告并继续安装。
 
 Ubuntu 22.04、Debian 11、Rocky Linux 9、AlmaLinux 9、CentOS Stream 9、RHEL 9 及各自更高的版本默认使用 cgroup v2。Rocky Linux 8 等 Red Hat 系 8 版默认使用 cgroup v1，k3s 无法启动，须先升级系统。
 
@@ -247,6 +255,20 @@ sudo reboot
 ```
 
 正在运行的内核缺少这些模块时，安装器在改动主机之前停止，并给出以上命令。工作节点同样适用。
+
+### Debian 与 Ubuntu {#debian}
+
+以 root 登录的 Debian 可能没有安装 `sudo` 或 `curl`，执行安装命令时提示 `command not found`。安装 Felis 前，以 root 身份执行：
+
+```bash
+apt update && apt install -y sudo curl
+```
+
+Ubuntu 桌面版可能没有安装 `curl`，执行：
+
+```bash
+sudo apt update && sudo apt install -y curl
+```
 
 ### Raspberry Pi {#raspberry-pi}
 

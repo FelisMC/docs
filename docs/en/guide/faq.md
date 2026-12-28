@@ -1,6 +1,10 @@
 ---
 title: Frequently asked questions
 description: Frequently asked questions about hardware, domains, accounts, server management, backups, sign-in and moving hosts.
+searchWords:
+  no-public-ip: frp ngrok
+  rename: rename
+  move-host: new machine
 ---
 
 # Frequently asked questions {#faq}
@@ -33,6 +37,14 @@ Yes. Players connect with the public IP address of the host. If the platform has
 
 Devices on the same local network can connect with the local IP address of the host. Connections from the internet require a public IP, or a tunnelling service of your own that forwards 25565/tcp; Felis does not provide one. The panel can be reached through [Cloudflare Tunnel](/en/operations/access#cloudflare), which does not carry game connections.
 
+To check whether an internet connection has a public IP, look up the IPv4 address of the WAN port on the status page of the device that dials in (the router or the modem), and compare it with the address shown by an IP lookup website. Turn off proxies and VPNs for the lookup.
+
+| WAN address | Result |
+| --- | --- |
+| Same as the lookup result | The connection has a public IP |
+| Starts with `192.168.` | The modem usually dials in. Check the WAN address on the modem, and forward the ports there as well |
+| Any other address, for example starting with `100.64`–`100.127` | There is usually no public IP, and port forwarding has no effect. A public IP can be requested from the internet provider |
+
 ## Connections and accounts {#playing}
 
 ### Can phones, consoles or Bedrock Edition connect? {#bedrock}
@@ -43,7 +55,7 @@ No. Felis supports Minecraft Java Edition only and does not include Geyser or ot
 
 Offline accounts cannot connect. Without a Minecraft account, an account from a third-party authentication site such as LittleSkin can be used: [add the site to the platform](/en/guide/player-entry#add-auth-source), then set up the launcher as described in [Accounts from third-party authentication sites](/en/guide/players#no-premium-account).
 
-### What does "No destination is configured for this entry" mean? {#no-destination}
+### What does "This address leads to no server" mean? {#no-destination}
 
 The connection used an IP address or an unknown domain, and the platform has a root domain and several servers, so the destination is not clear. Connect with the server's own address, or have the platform Owner [choose a default server](/en/guide/player-entry#single-server).
 
@@ -59,7 +71,7 @@ Felis sets no limit. The limit is the **Maximum players** setting of the server;
 
 ### Why does a server stop by itself? {#stopped-by-itself}
 
-By default, a server hibernates after 10 minutes with nobody online and starts when a player connects again. To keep it running, turn off [idle handling](/en/guide/server-power#idle). If it stopped because of a crash or a full disk, see [The server stops by itself](/en/guide/server-problems#stopped-by-itself).
+By default, a server hibernates after 10 minutes with nobody online, and starts when a player connects again if its [autostart policy](/en/guide/server-power#autostart) allows it. A server created through self-service uses the **Owner only** policy by default and starts only when its owner, a collaborator or an admin connects. To keep it running, turn off [idle handling](/en/guide/server-power#idle). If it stopped because of a crash or a full disk, see [The server stops by itself](/en/guide/server-problems#stopped-by-itself).
 
 ### How are plugins, mods and modpacks installed? {#plugins}
 
@@ -83,7 +95,7 @@ Felis does not provide SFTP or FTP. The **Files** tab can upload files and folde
 
 ### Can the name or address of a server be changed? {#rename}
 
-The display name can be changed on the **Settings** tab. The server ID and subdomain are fixed at creation. For a new address, create another server and [move the world](/en/guide/import-world#move-server).
+To rename a server, change its **Display name** on the **Settings** tab. The server ID and subdomain are fixed at creation. For a new address, create another server and [move the world](/en/guide/import-world#move-server).
 
 ### Can each server have a different domain? {#domain-per-server}
 
@@ -91,7 +103,7 @@ No. The platform uses one root domain, and the address of each server is `<subdo
 
 ### Can the icon and description (MOTD) in the server list be customised? {#motd}
 
-No. The server list shows the name and status provided by Felis. The `motd` and `server-icon.png` of the server are not shown.
+No. The server list shows the name and status provided by Felis. The `motd` and `server-icon.png` of the server are not shown. When the address matches no server, the list shows the general description of the platform.
 
 ### How is a resource pack used? {#resource-pack}
 
@@ -108,6 +120,8 @@ Felis supports [e-mail notifications](/en/guide/server-settings#notifications) o
 ## Platform {#platform}
 
 ### What if a password is forgotten or sign-in fails? {#sign-in}
+
+**Can't sign in?** at the bottom of the sign-in page gives the same instructions.
 
 | Account | Solution |
 | --- | --- |
@@ -129,7 +143,7 @@ Other Linux hosts can be added as worker nodes and managed in the same panel. Th
 
 ### How is the platform moved to another host? {#move-host}
 
-Copy the backups to an S3-compatible bucket, then rebuild on the new host; see [Moving to another host](/en/operations/offsite#move-host).
+To keep the accounts, servers and worlds, copy the backups to an S3-compatible bucket, then rebuild on the new host; see [Moving to another host](/en/operations/offsite#move-host). With only a few servers and no bucket, the worlds can be moved one by one; see [Moving without a bucket](/en/operations/offsite#move-without-bucket). Accounts, collaborators, scheduled tasks and all settings must then be set up again.
 
 ### How is Felis uninstalled? {#uninstall}
 

@@ -1,6 +1,10 @@
 ---
 title: 常见问题
 description: 关于硬件要求、域名、账号、服务器管理、备份、登录与更换主机的常见问题。
+searchWords:
+  no-public-ip: frp
+  rename: 改名字
+  move-host: 换机器 新机器
 ---
 
 # 常见问题 {#faq}
@@ -33,6 +37,14 @@ Docker 可以与 Felis 共存。其他程序占用 25565 或 30443 端口时，�
 
 同一局域网内的设备可以使用主机的局域网 IP 连接。从外网连接须具有公网 IP，或自行使用内网穿透服务转发 25565/tcp；Felis 不提供内网穿透功能。面板可以通过 [Cloudflare Tunnel](/operations/access#cloudflare) 访问，但该方式不转发游戏连接。
 
+确认宽带是否具有公网 IP：在负责拨号的设备（路由器或光猫）的状态页查看 WAN 口的 IPv4 地址，与 IP 查询网站显示的地址比较。查询时关闭代理与 VPN。
+
+| WAN 口地址 | 结论 |
+| --- | --- |
+| 与查询结果一致 | 具有公网 IP |
+| 以 `192.168.` 开头 | 通常由光猫拨号。在光猫中查看 WAN 口地址，并在光猫中同样设置端口转发 |
+| 其他地址，例如以 `100.64`–`100.127` 开头 | 通常没有公网 IP，端口转发无效。可以向运营商申请公网 IP |
+
 ## 连接与账号 {#playing}
 
 ### 手机、游戏主机或基岩版可以连接吗？ {#bedrock}
@@ -43,7 +55,7 @@ Docker 可以与 Felis 共存。其他程序占用 25565 或 30443 端口时，�
 
 离线账号无法连接。没有正版账号时，可以使用 LittleSkin 等第三方认证站的账号（外置登录）：先在平台中[添加该认证站](/guide/player-entry#add-auth-source)，再按[第三方认证站账号](/guide/players#no-premium-account)设置启动器。
 
-### 连接时提示「未配置此入口的目标服务器」怎么办？ {#no-destination}
+### 连接时提示「这个地址没有对应的服务器」怎么办？ {#no-destination}
 
 连接使用了 IP 地址或未知的域名，而平台设有根域名和多台服务器，无法判断目标。使用服务器自己的地址连接，或由平台所有者[指定默认服务器](/guide/player-entry#single-server)。
 
@@ -59,7 +71,7 @@ Felis 不限制人数。人数上限由服务器的「最大玩家数」决定�
 
 ### 服务器为什么自动停止？ {#stopped-by-itself}
 
-无人在线 10 分钟后，服务器默认自动休眠，玩家再次连接时启动。需要持续运行时，关闭[空闲自动处理](/guide/server-power#idle)。因崩溃或磁盘写满而停止时，见[服务器自动停止](/guide/server-problems#stopped-by-itself)。
+无人在线 10 分钟后，服务器默认自动休眠；[自动启动策略](/guide/server-power#autostart)允许时，玩家再次连接即启动。自助创建的服务器默认采用「仅所有者」策略，仅在服务器所有者、协作者或管理员连接时启动。需要持续运行时，关闭[空闲自动处理](/guide/server-power#idle)。因崩溃或磁盘写满而停止时，见[服务器自动停止](/guide/server-problems#stopped-by-itself)。
 
 ### 如何安装插件、模组或整合包？ {#plugins}
 
@@ -83,7 +95,7 @@ Felis 不提供 SFTP 与 FTP。「文件」标签页支持上传文件与文件�
 
 ### 可以修改服务器的名称或地址吗？ {#rename}
 
-显示名称可以在「设置」标签页修改。服务器标识与子域名在创建时确定，之后无法修改；需要新地址时，创建一台新服务器并[迁移世界](/guide/import-world#move-server)。
+服务器可以改名：在「设置」标签页修改「显示名称」。标识与子域名在创建时确定，之后无法修改；需要新地址时，创建一台新服务器并[迁移世界](/guide/import-world#move-server)。
 
 ### 可以为每台服务器绑定不同的域名吗？ {#domain-per-server}
 
@@ -91,7 +103,7 @@ Felis 不提供 SFTP 与 FTP。「文件」标签页支持上传文件与文件�
 
 ### 可以自定义服务器列表中的图标和简介（MOTD）吗？ {#motd}
 
-不可以。服务器列表显示 Felis 提供的名称与状态，服务器自己的 `motd` 与 `server-icon.png` 不会显示。
+不可以。服务器列表显示 Felis 提供的名称与状态，服务器自己的 `motd` 与 `server-icon.png` 不会显示。连接地址没有对应的服务器时，列表显示平台的通用说明。
 
 ### 如何使用资源包？ {#resource-pack}
 
@@ -108,6 +120,8 @@ Felis 仅支持[邮件通知](/guide/server-settings#notifications)。需要接�
 ## 平台 {#platform}
 
 ### 忘记密码或无法登录面板怎么办？ {#sign-in}
+
+登录页下方的「无法登录？」提供同样的说明。
 
 | 账户 | 方法 |
 | --- | --- |
@@ -129,7 +143,7 @@ Felis 仅支持[邮件通知](/guide/server-settings#notifications)。需要接�
 
 ### 如何更换主机？ {#move-host}
 
-将备份同步到 S3 兼容的存储桶，再在新主机上重建，步骤见[更换主机](/operations/offsite#move-host)。
+需要保留账户、服务器与世界时，将备份同步到 S3 兼容的存储桶，再在新主机上重建，步骤见[更换主机](/operations/offsite#move-host)。只有少量服务器且没有存储桶时，可以逐台搬运世界，见[不使用存储桶](/operations/offsite#move-without-bucket)；账户、协作者、计划任务与各项设置须重新配置。
 
 ### 如何卸载？ {#uninstall}
 

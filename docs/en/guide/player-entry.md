@@ -27,14 +27,14 @@ With an IP address, the platform cannot tell from the address which server is me
 | --- | --- |
 | One | Enter that server |
 | Several, without a root domain | Enter the server that was created first |
-| Several, with a root domain | Refused with the message "No destination is configured for this entry. Contact the administrator." Players who must sign in on the web are told after signing in to use a server address; see [Entry mode](#entry-mode) |
+| Several, with a root domain | Refused with the message "This address leads to no server. …" Players who must sign in on the web are told after signing in to use a server address; see [Entry mode](#entry-mode) |
 
 The automatically selected server is shown under **Default destination (optional)**. To use another server:
 
 1. In the **Player entry policy**, choose the server under **Default destination (optional)**.
 2. Select **Save entry policy**.
 
-Entering the public IP address of the host in Minecraft Java Edition is enough to connect. No port number is needed. On a cloud server, 25565/tcp must be allowed in the security group; see [Ports](/en/guide/requirements#ports). To let player connections wake the server, set **Autostart policy** to **Public — any player join wakes it** on the **Settings** tab of that server, and make sure that [When the destination is offline](#entry-offline) is **Start automatically and wait**.
+Entering the public IP address of the host in Minecraft Java Edition is enough to connect. With the default port, no port number is needed. For what the top of the server page shows, see [Server address](/en/guide/create-server#join-address). On a cloud server, 25565/tcp must be allowed in the security group; see [Ports](/en/guide/requirements#ports). To let player connections wake the server, set **Autostart policy** to **Public — any player join wakes it** on the **Settings** tab of that server, and make sure that [When the destination is offline](#entry-offline) is **Start automatically and wait**.
 
 Other servers can be reached in these ways:
 
@@ -54,6 +54,8 @@ To send all connections to the same server, set **Entry mode** to [**Direct to m
 
 If **Require panel account linking** is on in Team operations mode, new players enter the game after they submit the binding code. An account is created for them, but it cannot sign in to the panel. In this mode, only admins and the owners and collaborators of servers can sign in to the panel.
 
+NeoForge clients with mods usually cannot stay in the login space. These players first connect once with the same account and a client without mods to link it.
+
 With either setting, a game account must be verified by an authentication source. Offline accounts cannot connect.
 
 ## Authentication sources {#auth-sources}
@@ -66,12 +68,12 @@ The built-in Mojang source cannot be deleted, but it can be disabled or moved. W
 
 ### Adding a third-party authentication site {#add-auth-source}
 
-With LittleSkin as an example:
+For LittleSkin, select **Add LittleSkin**, which fills in the fields, and continue with step 3. For another site:
 
 1. Open **Platform → Authentication sources** and select **Add source**.
 2. Fill in these fields:
 
-   | Field | Value for LittleSkin | Description |
+   | Field | Example (LittleSkin) | Description |
    | --- | --- | --- |
    | Permanent source ID | `littleskin` | Unique, without colons or spaces at either end. It is fixed once saved, and player UUIDs are calculated from it. |
    | Name collision prefix | `LS` | 1–4 letters or digits, different from other sources. |
@@ -116,7 +118,7 @@ Without a default destination, connections whose address belongs to no server ar
 
 | Option | Behaviour |
 | --- | --- |
-| Start automatically and wait | Starts the server. Players wait in the **Startup waiting space** and are moved to the server when it is ready. Whether it may start still depends on its [autostart policy](/en/guide/server-power#autostart), on maintenance and on the [running server limit](/en/guide/platform-settings#wake-policy). During the [wake cooldown](/en/guide/platform-settings#wake-policy) of the server, players keep waiting, and the server starts automatically once the cooldown ends. |
+| Start automatically and wait | Starts the server. Players wait in the **Startup waiting space** and are moved to the server when it is ready. Whether it may start still depends on its [autostart policy](/en/guide/server-power#autostart), on maintenance and on the [running server limit](/en/guide/platform-settings#wake-policy). Servers created by users are set to **Owner only** by default, so other players do not start them by joining; to let any player do so, change **Autostart policy** on the **Settings** tab of the server to **Public**. During the [wake cooldown](/en/guide/platform-settings#wake-policy) of the server, players keep waiting, and the server starts automatically once the cooldown ends. |
 | Enter a fallback server | Sends players to the **Fallback server**. It must already be running, as the proxy does not start it. If both servers are unavailable, the connection is refused. |
 | Reject with an explanation | Disconnects players and shows the reason. |
 
@@ -137,15 +139,24 @@ The lobby is a separate server where players choose the server to enter after si
 2. Open the **Player entry** tab and set **Entry mode** to **Lobby**.
 3. Select **Save entry policy**.
 
-In the lobby, players run `/menu` to open the server menu; see [Lobby menu](/en/guide/players#lobby-menu). When the lobby is turned off, the **Lobby** option is hidden, and web sign-in and waiting for a start take place in the login space.
+In the lobby, players run `/menu` to open the server menu; see [Lobby menu](/en/guide/players#lobby-menu).
+
+After the lobby has been turned off:
+
+- Players in the lobby are notified and disconnected after 30 seconds.
+- The **Lobby** option is hidden, and a platform that used it changes to **Route by hostname**. Web sign-in and waiting for a start take place in the login space.
+- Players who connect without a server address enter the **Default destination**; if none is set, they may not be able to enter.
+- The map and the settings of the lobby are kept. After turning it on again, choose the **Entry mode** again on the **Player entry** tab.
 
 ## Customising the login space and lobby {#customize-login-lobby}
 
 The login space is used for web sign-in and for waiting until a server has started. Admins and the platform Owner set the scene, prompts and rules of the login space and the lobby under **Admin → Login & lobby**. If the lobby is not enabled, the menu item is called **Login space**.
 
-1. Under **Choose a space**, choose **Login space** or **Lobby**.
+1. If the lobby is enabled, first select **Login space** or **Lobby** at the top of the page.
 2. Change the settings and select **Save settings**.
-3. Select **Restart & apply** to use the settings immediately. The restart disconnects players in that space. Without it, the settings take effect at the next start.
+3. Select **Restart & apply** to use the settings immediately. The restart disconnects players in that space. Without it, the settings take effect at the next start. Stopping or restarting the login space must be confirmed; in the meantime, players who need to sign in or to wait there for a server cannot enter.
+
+**Lobby address** is shown on the page only if that address leads to the lobby. While the lobby is disabled, the platform Owner can select **Open platform settings** to enable it.
 
 ### Login space settings {#space-settings}
 
@@ -154,7 +165,7 @@ The login space is used for web sign-in and for waiting until a server has start
 | Login timeout | 600 seconds | 30–3600 seconds. Players are disconnected after this time. |
 | Login notice heading, Login link text, Login instructions | Built-in texts | The texts shown in chat when a player enters the login space, up to 512 characters each. |
 
-The binding code and the sign-in link are generated by the system and cannot be changed.
+The binding code and the sign-in link are generated by the system and cannot be changed. The settings above apply only while [**Require panel account linking**](#web-login) is on.
 
 ### Lobby settings {#lobby-settings}
 
@@ -175,6 +186,12 @@ The menu titles and welcome messages in Chinese and English can have up to 512 c
 | Allow PvP | Off |
 | Allow natural mob spawning, Allow mob griefing, Allow TNT explosions | Off |
 | Show advancement announcements | Off |
+
+Some settings affect each other:
+
+- With **Protect against building and damage** off, regular players still cannot build while **Default player game mode** is **Adventure** or **Spectator**.
+- **Allow PvP** has no effect while **Prevent player damage** is on.
+- With the difficulty **Peaceful**, no hostile mobs spawn.
 
 ### Maps, plugins and files {#space-content}
 

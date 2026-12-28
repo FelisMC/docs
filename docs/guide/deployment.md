@@ -1,6 +1,8 @@
 ---
 title: 安装
 description: 在 Linux 主机上安装 Felis，打开设置链接完成初始化，检查安装结果，以及安装器的参数。
+searchWords:
+  proxy: 国内 大陆 镜像源 下载慢 下载失败 连不上 GitHub Docker Hub 安装超时
 ---
 
 # 安装 {#deployment}
@@ -28,26 +30,28 @@ Felis 处于早期开发阶段，更新可能带来不兼容的变化或数据�
    curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
    ```
 
-2. 等待安装完成。安装器安装 k3s 与 Helm，部署 Felis，并等待面板就绪。
-3. 复制输出末尾的设置链接。
-4. 查看链接之后以 `open to the internet` 开头的一行，确认其中列出的端口已在安全组与防火墙中放行。
+   提示 `sudo: command not found` 或 `curl: command not found` 时，先[安装 `sudo` 与 `curl`](/guide/requirements#debian)。主机无法直接访问 GitHub 或 Docker Hub 时，见[通过代理安装](#proxy)。
 
-安装器中途停止时，先处理它给出的错误，再重新执行同一条命令。重复执行不会丢失数据或已保存的设置。同一台主机上，安装器与卸载脚本同一时间只能运行一个。各错误信息的处理方法见[安装器停止](/operations/troubleshooting#installer-stops)。
+2. 等待安装完成。安装器按 `[1/5]` 至 `[5/5]` 显示进度，依次检查主机、准备防火墙与交换空间、安装 k3s、部署 Felis，并等待面板就绪。网络较快时约需 3 分钟。
+3. 在输出末尾找到「对公网开放」一行，确认其中列出的端口已在安全组与防火墙中放行。
+4. 复制设置链接，链接位于输出的最后一行。
+
+安装器中途停止时，先处理它给出的错误，再重新执行同一条命令。重复执行不会丢失数据或已保存的设置；所有者账户已存在时，输出末尾显示面板地址。同一台主机上，安装器与卸载脚本同一时间只能运行一个。各错误信息的处理方法见[安装器停止](/operations/troubleshooting#installer-stops)。
 
 ## 打开设置链接 {#setup-link}
 
 设置链接形如 `https://<主机地址>:30443/setup#token=……`，30 分钟内有效，只能使用一次。
 
-1. 检查链接中的主机地址。主流云服务商的主机显示公网 IP，见[公网地址](/guide/requirements#public-address)。显示私有地址（`10.`、`172.16`–`172.31` 或 `192.168.` 开头）且须从外网访问时，替换为主机的公网 IP，保留 `:30443/setup#token=……` 部分。
+1. 检查链接中的主机地址。主流云服务商的主机显示公网 IP，见[公网地址](/guide/requirements#public-address)。显示私有地址（`10.`、`172.16`–`172.31` 或 `192.168.` 开头）且须从外网访问时，替换为主机的公网 IP，保留 `:30443/setup#token=……` 部分。与主机处于同一局域网时，保留该地址。
 2. 在浏览器中打开链接。Felis 默认使用自签名证书，浏览器提示证书不受信任时，选择「高级」并继续访问。
 
 链接过期、丢失或已使用时，生成新的链接：
 
 ```bash
-sudo felis setup-link -new-link
+sudo felis setup-link
 ```
 
-未设置域名时，可以附加 `-public-host <公网 IP>`，为本次生成的链接指定地址。所有者已有登录方式时，该命令不生成链接；无法登录时，见[恢复所有者登录](/operations/owner-recovery)。
+未设置域名时，可以附加 `-public-host <公网 IP>`，为本次生成的链接指定地址。生成新链接后，之前未使用的链接失效。所有者已有登录方式时，该命令只显示面板地址；无法登录时，见[恢复所有者登录](/operations/owner-recovery)。
 
 链接失效而浏览器已登录其他账户时，页面说明链接被拒绝，并提供以当前账户继续的选项；该登录状态不受影响。
 
@@ -55,36 +59,36 @@ sudo felis setup-link -new-link
 
 ## 完成初始化 {#setup-wizard}
 
-「实例初始化」页面共有五个步骤。只有最后一步「管理员凭据」为必填，其余设置可在安装后通过「平台设置」修改：
+「实例初始化」页面共有五个步骤。第一步「登录方式」为必选，其余步骤均为可选，也可以在安装后通过「平台设置」修改：
 
 | 步骤 | 内容 | 不确定时 |
 | --- | --- | --- |
-| 接入与域名 | 面板的访问方式与根域名，见[域名与 HTTPS](/operations/access) | 保持默认，通过 IP 地址访问 |
-| 数据存储位置 | 用户上传的文件保存在本机磁盘或 S3 兼容存储桶，见[上传存储](/operations/storage#upload-storage) | 保持本机磁盘 |
+| 登录方式 | 所有者的登录方式，见[下文](#owner-credentials) | 选择认证器应用（TOTP） |
+| 接入与域名 | 面板的访问方式与根域名，见[域名与 HTTPS](/operations/access) | 无需操作，通过 IP 地址访问 |
+| 上传存储 | 镜像投稿所上传文件的保存位置：本机磁盘或 S3 兼容存储桶，与服务器世界和备份无关，见[上传存储](/operations/storage#upload-storage) | 保持本机磁盘 |
 | 运行模式与组件 | 选择团队运维模式或社区托管模式，见[选择运行模式](/guide/platform-settings#runtime-mode) | 保持团队运维模式 |
-| SMTP 邮件服务 | 用于发送登录验证码与告警邮件，见[配置邮件服务](/guide/platform-settings#mail-relay) | 稍后配置 |
-| 管理员凭据 | 所有者的登录方式 | 选择 TOTP 动态口令 |
+| 邮件服务 | 用于发送登录验证码与告警邮件，见[配置邮件服务](/guide/platform-settings#mail-relay) | 保持「以后再配置」 |
+
+设置任意一种登录方式后，选择页面底部的「进入控制台」即完成初始化。需要修改其余设置时，选择「继续可选设置」。
 
 ::: warning 每个步骤须单独保存
-「下一步」不保存当前步骤的更改。修改设置后，先选择该步骤中的保存按钮：「应用访问方式」「设置域名」「应用存储设置」「保存模式与组件设置」或「检查并保存」。存在未保存的更改时，离开该步骤前会显示确认对话框。
+切换步骤不保存当前步骤的更改。修改设置后，先选择该步骤中的保存按钮：「应用访问方式」「设置域名」「应用存储设置」「保存模式与组件设置」或「检查并保存」。存在未保存的更改时，离开该步骤前会显示确认对话框。
 :::
 
 在「运行模式与组件」中更改运行模式并保存时，须在对话框中确认随之改变的设置，见[选择运行模式](/guide/platform-settings#runtime-mode)。
 
-设置域名或更改访问方式后，面板会重启，并可能改用新的地址。按页面提示继续即可。
+设置域名或更改访问方式后，面板会重启，并可能改用新的地址。此时按页面提示打开新地址，使用第一步设置的认证器应用或密码登录，其余设置在「平台设置」中继续。在原地址注册的 Passkey 无法在新地址使用，更改前须先设置认证器应用或密码。
 
 ### 选择管理员登录方式 {#owner-credentials}
 
 | 登录方式 | 要求 |
 | --- | --- |
-| TOTP 动态口令 | 手机上的认证器应用 |
+| 认证器应用（TOTP） | 手机上的认证器应用 |
 | 密码登录 | 至少 12 个字符 |
 | 邮箱验证码 | 已配置邮件服务 |
-| Passkey | 已设置域名，并使用浏览器信任的证书 |
+| Passkey | 已设置域名，并使用浏览器信任的证书。通过 IP 地址打开页面时标注为「需要域名」，无法注册 |
 
 建议至少配置两种，以免丢失其中一种后无法登录。之后可在「账户」页面增加或更换，见[所有者与管理员的登录方式](/guide/administration#staff-sign-in)。
-
-选择「完成并进入控制台」后，初始化完成。
 
 ## 检查安装结果 {#verify-install}
 
@@ -99,11 +103,11 @@ sudo felis setup-link -new-link
 
 | 用途 | 使用 IP 地址 | 使用域名 |
 | --- | --- | --- |
-| 管理控制台（所有者、管理员） | `https://<主机地址>:30443` | `https://op.console.<根域名>` |
-| 面板（其他账户） | `https://<主机地址>:30443` | `https://console.<根域名>` |
-| 加入游戏 | `<主机地址>` | `<服务器名称>.<根域名>` |
+| 管理控制台（所有者、管理员） | `https://<主机地址>:30443` | `https://op.console.<根域名>:30443` |
+| 面板（其他账户） | `https://<主机地址>:30443` | `https://console.<根域名>:30443` |
+| 加入游戏 | `<主机地址>` | `<子域名>.<根域名>`，显示在服务器页面顶部 |
 
-采用直接访问方式时，使用域名的面板地址也须附加 `:30443`。发现问题时，见[安装与平台故障](/operations/troubleshooting#first-steps)。
+使用反向代理或 Cloudflare Tunnel 时，使用域名的面板地址不带 `:30443`。发现问题时，见[安装与平台故障](/operations/troubleshooting#first-steps)。
 
 ## 后续步骤 {#next-steps}
 
@@ -173,7 +177,7 @@ sudo felis setup-link -new-link
 | k3s 的 `felis` 命名空间中其他软件的工作负载或存储卷 | 首次安装时停止，命名空间保持不变。使用 `FELIS_NAMESPACE` 指定其他名称，见[安装选项](#installer-variables)。 |
 | k3s 工作节点（`k3s-agent.service`） | 安装控制节点时停止。先执行 `sudo /usr/local/bin/k3s-agent-uninstall.sh` 移除。 |
 | Helm | 3.14 及以上版本（包括 Helm 4）直接使用。版本更早时，在改动主机之前停止，须升级或删除该 Helm。 |
-| 含其他镜像源的 `/etc/rancher/k3s/registries.yaml` | 保持该文件不变，并提示加入 `registry.felis.svc:5000`。加入并重启 k3s 之前，游戏服务器无法启动。 |
+| 含其他镜像源的 `/etc/rancher/k3s/registries.yaml` | 保持该文件不变，并在安装结束时输出须加入的内容，见[使用镜像加速地址](#registry-mirrors)。加入并重启 k3s 之前，游戏服务器无法启动。 |
 
 k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 
@@ -187,7 +191,7 @@ k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 - firewalld 已启用时，放行 30443/tcp 与 25565/tcp 的规则；
 - 主机没有交换空间时，位于 `/var/lib/felis/swap` 的交换文件，见[交换空间](/guide/requirements#swap)。
 
-安装结束前，安装器立即执行一次数据库备份、版本检查与 Java 运行时同步。各组件的作用与数据位置见[组件](/operations/#components)。
+安装结束前，安装器立即执行一次数据库备份、版本检查与 Java 运行时同步。首次安装等待 Java 运行时同步完成，最长 10 分钟；未完成时给出提示，同步在后台继续。各组件的作用与数据位置见[组件](/operations/#components)。
 
 ### 离线环境 {#offline-install}
 
@@ -207,13 +211,62 @@ k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 | `files.minecraftforge.net`、`maven.minecraftforge.net`、`maven.neoforged.net` | Forge 与 NeoForge |
 | `api.modrinth.com`、`cdn.modrinth.com` | 接入游戏代理所需的模组 |
 | `repo1.maven.org`、`repo.maven.apache.org` | 服务端所需的依赖库 |
+| `api.github.com` | 检查 Felis 的新版本，并比较开发快照与发布版本的先后 |
+| `www.postgresql.org` | 检查数据库的新版本 |
+| `mirror.gcr.io` | 镜像漏洞库，仅在启用自定义镜像时需要 |
 
 这些服务可能将下载重定向至其他内容分发域名，须一并放行。只使用部分服务端类型时，其余类型的地址无需放行。
 
-安装器的下载可以经过代理，变量写在 `sudo` 与 `bash` 之间：
+### 通过代理安装 {#proxy}
+
+主机无法直接访问 GitHub 或 Docker Hub 时，可以通过 HTTP 代理安装。代理地址的格式为 `<主机>:<端口>`，须填写两处：前一处用于下载安装脚本，后一处用于安装过程。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy=http://<代理地址> bash -s -- --dev
+curl -x http://<代理地址> -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy=http://<代理地址> bash -s -- --dev
 ```
 
-服务端软件与模组由集群内的 Pod 下载，不经过该代理。
+k3s 与 Java 运行时的同步任务也使用该代理，并在安装后保留此设置。工作节点的安装命令按相同方式填写。
+
+- 代理程序运行在同一主机上时，使其监听主机的网络地址并允许 `10.42.0.0/16` 访问，然后填写该地址，例如 `192.168.1.10:7890`。填写 `127.0.0.1` 时，集群内的 Pod 无法访问该代理，Java 运行时的同步不使用代理。
+- 用户名或密码包含特殊字符时，使用百分号编码，例如 `#` 写作 `%23`。
+- 私有网段与已知的集群节点自动排除在代理之外。节点之间使用公网地址连接时，在 `https_proxy=……` 之后附加 `no_proxy=`，列出这些网段与节点地址，以逗号分隔。
+- k3s 的代理设置保存在 `/etc/systemd/system/k3s.service.env`，工作节点上为 `k3s-agent.service.env`。主机上已有 k3s 时，安装器更新该文件并重启 k3s，运行中的服务器不受影响。该文件不存在时，安装器显示警告，须在该服务存放环境变量的位置自行设置。
+
+已经直接安装过时，执行同一条命令即可改用代理。升级 Felis 时，安装命令同样须在两处填写代理地址；省略第二处时，安装器直接下载，k3s 与 Java 运行时的同步继续使用先前的代理。需要更换代理时，填写新的地址。不再使用代理时，执行：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy= bash -s -- --dev
+```
+
+服务端软件与模组由集群内的 Pod 下载，不经过该代理，主机仍须能直接访问[离线环境](#offline-install)中的相应地址。
+
+### 使用镜像加速地址 {#registry-mirrors}
+
+有可用的 Docker Hub 加速地址时，可以在安装前创建 `/etc/rancher/k3s/registries.yaml`：
+
+```yaml
+mirrors:
+  docker.io:
+    endpoint:
+      - "https://<加速地址>"
+```
+
+安装器保持该文件不变，并在安装结束时输出平台镜像仓库的条目。将该条目加入 `mirrors:` 之下，其中的 IP 地址以安装器的输出为准：
+
+```yaml
+mirrors:
+  docker.io:
+    endpoint:
+      - "https://<加速地址>"
+  "registry.felis.svc:5000":
+    endpoint:
+      - "http://<镜像仓库的 IP>:5000"
+```
+
+保存后重启 k3s：
+
+```bash
+sudo systemctl restart k3s
+```
+
+该加速地址只用于 k3s 拉取镜像。Java 运行时的同步仍直接访问 Docker Hub，或经过[安装时指定的代理](#proxy)。

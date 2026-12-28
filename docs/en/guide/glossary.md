@@ -41,6 +41,7 @@ description: The meaning of common terms in the Felis panel and documentation.
 
 | Term | Meaning |
 | --- | --- |
+| ID | The unique name of a server, made of lowercase letters, digits and hyphens, for example `survival`. It is used in commands and panel addresses and cannot be changed after creation. The name shown in the panel can be changed separately; see [Server settings](/en/guide/server-settings#change-settings). |
 | Server software | The program a server runs, such as Paper, Fabric or Forge. It decides whether plugins or mods can be installed; see [Available server software](/en/guide/software#types). |
 | Hibernation | Freezing a server while nobody is online, which frees most of its memory. It continues when a player joins. |
 | Stop | Ending the server process. The world is loaded again at the next start. |
