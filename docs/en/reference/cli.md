@@ -216,6 +216,8 @@ Once the Job is created, the command prints `job.batch/<Job name> created` and r
 sudo k3s kubectl -n felis logs -f job/<Job name>
 ```
 
+If the command prints nothing or reports `ContainerCreating`, the Job has not started yet; run it again a few seconds later.
+
 ## Platform maintenance {#maintenance}
 
 ### felis converge {#converge}
@@ -242,7 +244,7 @@ sudo felis domain set [-yes] <root domain>
 ```
 
 - `check` reports, item by item, whether the config Secrets, the running felis-api, the login space, the game proxy and DNS use the current domain; the exit status is 1 while any item lags behind. The DNS line lists the addresses each name resolves to. A name that does not resolve, goes through the Cloudflare proxy or points to another public address is marked `warn` and does not affect the exit status.
-- Without `-yes`, `set` only prints the effect of the change, the new addresses, what to prepare and the command that recovers access, and changes nothing; with `-yes`, it makes the change. felis-api restarts once the change is saved, which can end the command early; run `sudo felis domain check` when felis-api is back to confirm the result.
+- Without `-yes`, `set` only prints the effect of the change, the new addresses, what to prepare and the command that recovers access, and changes nothing; with `-yes`, it makes the change. felis-api restarts once the change is saved, which can end the command early; run `sudo felis domain check` about a minute later to confirm the result. The login space and the game proxy are updated once felis-api is back and are marked `FAIL` until then; if this persists, run `sudo felis converge`.
 
 **What it changes**: changing the domain restarts felis-api and the game proxy, which disconnects every player, and every user signs in again. For prerequisites and follow-up steps, see [Setting or changing the root domain](/en/operations/access#change-domain).
 

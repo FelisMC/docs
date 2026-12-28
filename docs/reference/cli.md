@@ -216,6 +216,8 @@ sudo felis mirror-build-tools [-only 工具,…]
 sudo k3s kubectl -n felis logs -f job/<Job 名称>
 ```
 
+没有任何输出，或提示 `ContainerCreating` 时，Job 尚未启动，数秒后再次执行。
+
 ## 平台维护 {#maintenance}
 
 ### felis converge {#converge}
@@ -242,7 +244,7 @@ sudo felis domain set [-yes] <根域名>
 ```
 
 - `check` 逐项报告配置 Secret、运行中的 felis-api、登录空间、游戏代理与 DNS 是否已使用当前域名；仍有项目落后时退出状态为 1。DNS 一行列出每个名称解析到的地址；域名没有解析、经过 Cloudflare 代理或指向其他公网地址时显示为 `warn`，不影响退出状态。
-- `set` 未指定 `-yes` 时只列出更换的影响、新的地址、事前准备与恢复命令，不做任何更改；指定 `-yes` 时执行更换。felis-api 在保存更改后重启，命令可能因此提前结束，felis-api 恢复后运行 `sudo felis domain check` 确认结果。
+- `set` 未指定 `-yes` 时只列出更换的影响、新的地址、事前准备与恢复命令，不做任何更改；指定 `-yes` 时执行更换。felis-api 在保存更改后重启，命令可能因此提前结束，约 1 分钟后运行 `sudo felis domain check` 确认结果。登录空间与游戏代理在 felis-api 恢复后更新，在此之前显示为 `FAIL`；持续显示时执行 `sudo felis converge`。
 
 **更改内容**：更换域名会重启 felis-api 与游戏代理，断开所有在线玩家，所有用户须重新登录。前提条件与后续处理见[设置或更换根域名](/operations/access#change-domain)。
 
