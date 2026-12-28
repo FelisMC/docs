@@ -12,7 +12,7 @@ Felis-nano 是 Felis 的极简形态，只负责登录控制。服务器、路�
 | 类别 | 内容 |
 | --- | --- |
 | 登录 | Mojang 正版账号与第三方 Yggdrasil 认证源同时可用。玩家 UUID 的计算方式与完整平台一致，详见[认证源](/guide/player-entry#auth-sources)。 |
-| 账号 | 面板登录（Passkey、邮件验证码、游戏内批准）、游戏账号绑定、会话管理与个人 API 令牌。 |
+| 账号 | 面板登录（Passkey、认证器应用、所有者密码、邮箱验证码、游戏内批准）、游戏账号绑定、会话管理与个人 API 令牌。 |
 | 管理 | 用户管理、认证源、审计日志、邮件发送、默认界面语言与面板外观。 |
 | 游戏内命令 | `/link`、`/felis web` 与 `/felis web op approve <code>`。 |
 
@@ -35,7 +35,7 @@ Felis-nano 不包含服务器管理、大厅与登录空间、备份、镜像构
 - 安装了 Docker Engine 与 Compose v2 的 Linux 主机，x86_64 或 aarch64。Felis-nano 不设内存下限。
 - Velocity 代理开启 `online-mode`。Velocity 4 需要 Java 25。
 - 代理所在主机可以访问 Felis-nano 的内部端口。
-- 覆盖面板域名 `console.<根域名>` 与 `op.console.<根域名>` 的 TLS 证书。没有受信任的证书时，可先使用自签名证书，见[所有者初始化](#owner)。
+- 覆盖面板域名 `console.<根域名>` 与 `op.console.<根域名>` 的 TLS 证书。没有受信任的证书时，可先使用自签名证书，生成方法见[安装](#install)第 4 步，可用的登录方式见[所有者初始化](#owner)。
 
 ## 安装 {#install}
 
@@ -71,6 +71,15 @@ Felis-nano 不包含服务器管理、大厅与登录空间、备份、镜像构
 
 4. 将面板证书与私钥放入 `certs/tls.crt` 与 `certs/tls.key`。证书须覆盖 `console.<根域名>` 与 `op.console.<根域名>`。
 
+   没有证书时，在部署目录中生成自签名证书，并将其中的域名替换为自己的域名：
+
+   ```bash
+   sudo openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
+     -keyout certs/tls.key -out certs/tls.crt \
+     -subj "/CN=console.mc.example.com" \
+     -addext "subjectAltName=DNS:console.mc.example.com,DNS:op.console.mc.example.com"
+   ```
+
 5. 将含有密钥的文件交给容器用户：
 
    ```bash
@@ -94,7 +103,7 @@ Felis-nano 不包含服务器管理、大厅与登录空间、备份、镜像构
 | --- | --- |
 | `FELIS_TAG` | 镜像 `ghcr.io/felismc/felis` 的标签。`latest` 为最新的发布版，`dev` 为开发版通道。生产环境应固定为具体的版本标签，也可写成 `标签@sha256:<摘要>` 的形式。 |
 | `FELIS_DB_PASSWORD` | PostgreSQL 中 `felis` 角色的密码，同时写入 `felis.toml` 的数据库地址。 |
-| `FELIS_SERVICE_TOKEN` | 代理插件调用内部接口所用的令牌，与插件配置中的 `service-token` 相同。未设置时，`/link`、`/felis web` 等命令的调用被拒绝。 |
+| `FELIS_SERVICE_TOKEN` | 代理插件调用内部接口所用的令牌，与插件配置中的 `service-token` 相同。必填，未设置时 `docker compose` 报错，不启动任何服务。 |
 | `FELIS_FACTOR_KEY` | 加密账户验证因素的密钥，至少 32 个字符。设置后不应更改。 |
 | `FELIS_SMTP_PASSWORD` | `felis.toml` 中 `[smtp]` 所用邮件服务的密码，仅在邮件服务需要登录时填写。 |
 
@@ -122,7 +131,15 @@ sudo iptables -I DOCKER-USER -p tcp -m conntrack --ctdir ORIGINAL \
 
 ## 连接代理 {#proxy}
 
-1. 从 [GitHub Releases](https://github.com/FelisMC/Felis/releases) 下载与镜像版本相同的 `felis-velocity.jar`，复制到 Velocity 的 `plugins/` 目录。
+1. 从 [GitHub Releases](https://github.com/FelisMC/Felis/releases) 下载与镜像版本相同的 `felis-velocity.jar`，复制到 Velocity 的 `plugins/` 目录。`FELIS_TAG` 为 `dev` 时，该文件须从同一通道的代理镜像中取出。以下命令将其保存到当前目录：
+
+   ```bash
+   sudo docker pull ghcr.io/felismc/felis-velocity:dev
+   id=$(sudo docker create ghcr.io/felismc/felis-velocity:dev)
+   sudo docker cp "$id:/opt/velocity/plugins/felis-velocity.jar" .
+   sudo docker rm "$id"
+   ```
+
 2. 创建 `plugins/felis-link/felis-link.properties`，文件权限为 `0600`，只允许代理的运行用户读取：
 
    ```properties
@@ -165,9 +182,12 @@ sudo docker compose exec -u 0 felis-nano felis nano setup
 
 所有者完成初始化后，该命令只输出登录地址。
 
-`felis.toml` 中配置了 `[smtp]` 时，初始化页面向所有者填写的邮箱发送验证码，验证后即完成初始化，Passkey 可稍后在「账户」页添加。未配置邮件服务时，初始化页面先记录邮箱，然后创建 Passkey。浏览器只在受信任的证书下创建 Passkey，使用自签名证书时须采用以下任一方式：
+「实例初始化」页面共有两个步骤。第一步「登录方式」为必选，设置任意一种登录方式后，选择「进入控制台」即完成初始化；第二步「邮件服务」为可选。
 
-- 在 `felis.toml` 中添加 `[smtp]`，执行 `sudo docker compose restart felis-nano` 后重新打开初始化页面，改用邮箱验证码完成初始化。
+使用自签名证书时，选择「认证器应用（TOTP）」或「密码登录」；已配置邮件服务时，也可以选择「邮箱验证码」。各方式的要求见[选择管理员登录方式](/guide/deployment#owner-credentials)。
+
+浏览器只在受信任的证书下创建 Passkey。需要使用 Passkey 时，采用以下任一方式，再在「账户」页面添加：
+
 - 将 `certs/` 中的证书替换为受信任的证书，然后执行 `sudo docker compose restart felis-nano`。
 - 通过反向代理在 443 端口提供面板，见[反向代理](#reverse-proxy)。
 
@@ -178,7 +198,9 @@ sudo docker compose exec -u 0 felis-nano felis nano setup
    ```text
    op.console.mc.example.com, console.mc.example.com {
        reverse_proxy https://127.0.0.1:8443 {
-           transport http { tls_insecure_skip_verify }
+           transport http {
+               tls_insecure_skip_verify
+           }
            header_up Host {host}
        }
    }
@@ -224,7 +246,7 @@ sudo docker compose exec -u 0 felis-nano felis nano setup
    ```
 
    `migrate` 在新版本启动前执行数据库迁移。
-3. 将代理上的 `felis-velocity.jar` 替换为相同版本的插件，然后重启代理。
+3. 将代理上的 `felis-velocity.jar` 替换为相同版本的插件，然后重启代理。获取方法见[连接代理](#proxy)第 1 步。
 
 ### 从备份恢复 {#restore}
 

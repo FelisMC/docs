@@ -12,7 +12,7 @@ Felis-nano is the minimal form of Felis and handles login control only. The oper
 | Area | Contents |
 | --- | --- |
 | Login | Mojang accounts and third-party Yggdrasil authentication sources side by side. Player UUIDs are derived as on the full platform; see [Authentication sources](/en/guide/player-entry#auth-sources). |
-| Accounts | Panel sign-in (passkey, e-mail code, in-game approval), game account linking, session management and personal API tokens. |
+| Accounts | Panel sign-in (passkey, authenticator app, Owner password, e-mail code, in-game approval), game account linking, session management and personal API tokens. |
 | Administration | User management, authentication sources, the audit log, mail delivery, the default interface language and the panel's appearance. |
 | In-game commands | `/link`, `/felis web` and `/felis web op approve <code>`. |
 
@@ -35,7 +35,7 @@ The container runs as UID 65532 and mounts `felis.toml` and the `certs/` directo
 - A Linux host with Docker Engine and Compose v2, on x86_64 or aarch64. Felis-nano has no memory minimum.
 - The Velocity proxy runs with `online-mode` enabled. Velocity 4 requires Java 25.
 - The proxy's host can reach Felis-nano's internal port.
-- A TLS certificate covering the panel hostnames `console.<root domain>` and `op.console.<root domain>`. Without a trusted certificate, a self-signed one can be used at first; see [Owner setup](#owner).
+- A TLS certificate covering the panel hostnames `console.<root domain>` and `op.console.<root domain>`. Without a trusted certificate, a self-signed one can be used at first. Step 4 of [Installation](#install) shows how to create it, and [Owner setup](#owner) lists the sign-in methods it allows.
 
 ## Installation {#install}
 
@@ -71,6 +71,15 @@ The container runs as UID 65532 and mounts `felis.toml` and the `certs/` directo
 
 4. Put the panel certificate and private key in `certs/tls.crt` and `certs/tls.key`. The certificate must cover `console.<root domain>` and `op.console.<root domain>`.
 
+   Without a certificate, create a self-signed one in the deployment directory, replacing the domain with your own:
+
+   ```bash
+   sudo openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
+     -keyout certs/tls.key -out certs/tls.crt \
+     -subj "/CN=console.mc.example.com" \
+     -addext "subjectAltName=DNS:console.mc.example.com,DNS:op.console.mc.example.com"
+   ```
+
 5. Give the files holding secrets to the container user:
 
    ```bash
@@ -94,7 +103,7 @@ The container runs as UID 65532 and mounts `felis.toml` and the `certs/` directo
 | --- | --- |
 | `FELIS_TAG` | Tag of the image `ghcr.io/felismc/felis`. `latest` is the newest release and `dev` the development channel. Production deployments should pin a specific version tag, optionally written as `tag@sha256:<digest>`. |
 | `FELIS_DB_PASSWORD` | Password of the `felis` role in PostgreSQL, also written into the database URL in `felis.toml`. |
-| `FELIS_SERVICE_TOKEN` | Token the proxy plugin uses for the internal API; the same as `service-token` in the plugin settings. When unset, calls from commands such as `/link` and `/felis web` are refused. |
+| `FELIS_SERVICE_TOKEN` | Token the proxy plugin uses for the internal API; the same as `service-token` in the plugin settings. Required: when it is unset, `docker compose` reports an error and starts no service. |
 | `FELIS_FACTOR_KEY` | Key that encrypts account verification factors, at least 32 characters. Do not change it once set. |
 | `FELIS_SMTP_PASSWORD` | Password for the mail service in the `[smtp]` section of `felis.toml`. Needed only if the mail service requires a login. |
 
@@ -122,7 +131,15 @@ The rule is lost when the host restarts and must be added again.
 
 ## Connecting the proxy {#proxy}
 
-1. Download `felis-velocity.jar` of the same version as the image from [GitHub Releases](https://github.com/FelisMC/Felis/releases) and copy it into Velocity's `plugins/` directory.
+1. Download `felis-velocity.jar` of the same version as the image from [GitHub Releases](https://github.com/FelisMC/Felis/releases) and copy it into Velocity's `plugins/` directory. When `FELIS_TAG` is `dev`, the file comes from the proxy image of the same channel. The following commands save it to the current directory:
+
+   ```bash
+   sudo docker pull ghcr.io/felismc/felis-velocity:dev
+   id=$(sudo docker create ghcr.io/felismc/felis-velocity:dev)
+   sudo docker cp "$id:/opt/velocity/plugins/felis-velocity.jar" .
+   sudo docker rm "$id"
+   ```
+
 2. Create `plugins/felis-link/felis-link.properties` with mode `0600`, readable by the proxy's user only:
 
    ```properties
@@ -165,9 +182,12 @@ sudo docker compose exec -u 0 felis-nano felis nano setup
 
 Once the Owner has completed setup, the command prints only the sign-in address.
 
-When `felis.toml` has an `[smtp]` section, the setup page sends a code to the e-mail address the Owner enters, and verifying it completes setup; a passkey can be added later on the **Account** page. Without mail delivery, the setup page records an e-mail address and then creates a passkey. Browsers create passkeys only under a trusted certificate, so with a self-signed certificate use one of the following:
+The **Instance initialization** page has two steps. The first step, **Sign-in method**, is required: set up any one method, then select **Open dashboard** to complete setup. The second step, **Mail delivery**, is optional.
 
-- Add an `[smtp]` section to `felis.toml`, run `sudo docker compose restart felis-nano`, then open the setup page again and complete setup with an e-mail code.
+With a self-signed certificate, choose **Authenticator app (TOTP)** or **Password sign-in**. When mail delivery is configured, **Email verification code** can be chosen as well. For the requirements of each method, see [Sign-in methods of the Owner](/en/guide/deployment#owner-credentials).
+
+Browsers create passkeys only under a trusted certificate. To use a passkey, do one of the following, then add it on the **Account** page:
+
 - Replace the certificate in `certs/` with a trusted one, then run `sudo docker compose restart felis-nano`.
 - Serve the panel through a reverse proxy on port 443; see [Reverse proxy](#reverse-proxy).
 
@@ -178,7 +198,9 @@ When `felis.toml` has an `[smtp]` section, the setup page sends a code to the e-
    ```text
    op.console.mc.example.com, console.mc.example.com {
        reverse_proxy https://127.0.0.1:8443 {
-           transport http { tls_insecure_skip_verify }
+           transport http {
+               tls_insecure_skip_verify
+           }
            header_up Host {host}
        }
    }
@@ -224,7 +246,7 @@ When `felis.toml` has an `[smtp]` section, the setup page sends a code to the e-
    ```
 
    `migrate` runs the database migrations before the new version starts.
-3. Replace `felis-velocity.jar` on the proxy with the plugin of the same version, then restart the proxy.
+3. Replace `felis-velocity.jar` on the proxy with the plugin of the same version, then restart the proxy. Step 1 of [Connecting the proxy](#proxy) shows how to get it.
 
 ### Restoring from a backup {#restore}
 
