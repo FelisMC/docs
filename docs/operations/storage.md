@@ -17,8 +17,8 @@ Felis 的全部数据保存在主机的 `/var/lib/rancher/k3s` 目录下，默�
 在主机上执行：
 
 ```bash
-df -h /var/lib/rancher
-df -i /var/lib/rancher
+df -h /var/lib/rancher/k3s
+df -i /var/lib/rancher/k3s
 sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*' | sort -h | tail
 ```
 
@@ -43,7 +43,7 @@ sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*' | sort -h | tail
 | 减少每日数据库备份的份数 | 「本机数据库备份 → 每日备份计划」 | 下一次每日备份之后 |
 | 扩大磁盘 | [扩容磁盘](#grow-disk) | 扩容完成后 |
 
-- 缩短备份的保留天数只影响之后创建的备份，设置备份存储上限只限制新的备份，两者均不会立即释放空间。
+- 缩短备份的保留天数只影响之后创建的备份。设置备份存储上限同样不会立即释放空间，达到上限后的处理见[存储上限](/operations/backup#retention)。
 - 删除服务器时会先归档世界，需要额外的空间。空间紧张时，先使用其他方法。
 - 升级 PostgreSQL 大版本后，旧数据目录会保留，删除方法见[PostgreSQL 大版本](/operations/upgrade#postgresql-major)。
 - 完成[数据迁移](#move-data)并稳定运行一天后，可以删除 `/var/lib/rancher/k3s.old`。
@@ -237,7 +237,7 @@ sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*' | sort -h | tail
 
 1. 打开「平台设置 → 访问与安全」，找到「上传存储」。
 2. 在「存储位置」中选择「兼容 S3 的存储桶」。
-3. 填写「服务地址」「存储桶」「区域」（服务商要求时）、「访问密钥 ID」与「访问密钥」。
+3. 填写「服务地址」「存储桶」「区域」（服务商要求时）、「访问密钥 ID」与「访问密钥」。腾讯云 COS 的填写方式见[配置存储桶](/operations/offsite#offsite-configure)。
 4. 选择「应用存储设置」并确认。
 
 Felis 先在存储桶中写入并删除一个测试对象，检查未通过时保持原有设置。访问密钥须具有该存储桶的读取、写入与删除权限，以及列出和中止分段上传（multipart upload）的权限。缺少后一项权限时，中断的上传会在存储桶中留下未完成的分段；也可以在存储桶中设置生命周期规则，自动中止未完成的分段上传。

@@ -54,13 +54,13 @@ v0.1.0 and development snapshots from before 2026-12-12 cannot be uninstalled wi
 | --- | --- |
 | `--purge` | Deletes all data of Felis. If k3s contains nothing but Felis, k3s is uninstalled as well |
 | `--keep-k3s` | Used with `--purge`; deletes the data but keeps k3s |
-| `--remove-k3s` | Uninstalls k3s and everything in it. Without `--purge`, the data is moved to `/var/lib/felis/retained/`, for manual retrieval only; a new installation does not use it |
+| `--remove-k3s` | Uninstalls k3s and everything in it. Without `--purge`, the data is moved to `/var/lib/felis/retained/`, for [manual retrieval](#retained-worlds) only; a new installation does not use it |
 | `--no-backup` | Does not create a database backup |
 | `--yes` | Does not ask for confirmation |
 
 In a cluster with several k3s servers, `--remove-k3s` uninstalls only the k3s of this host and prints the command that deletes the node of this host on another server. Without `--purge`, the effect on Felis depends on where its volumes are stored:
 
-- Volumes on Longhorn, for example with [controller high availability](/en/guide/distributed#controller-ha): Felis keeps running on the other servers. The user servers on this host save their worlds and stop, and their volumes are moved to `/var/lib/felis/retained/`, for manual retrieval only. To keep using these servers, [migrate](/en/guide/distributed#migrate-server) them to another node first.
+- Volumes on Longhorn, for example with [controller high availability](/en/guide/distributed#controller-ha): Felis keeps running on the other servers. The user servers on this host save their worlds and stop, and their volumes are moved to `/var/lib/felis/retained/`, for [manual retrieval](#retained-worlds) only. To keep using these servers, [migrate](/en/guide/distributed#migrate-server) them to another node first.
 - Volumes on the local disks of the servers: Felis is removed from the whole cluster, and all game servers save their worlds and stop.
 
 With `--purge`, the namespaces and volumes of Felis are first deleted in the whole cluster. With controller high availability, the script then lists the remaining controllers, and must be run on each of them; see [Uninstalling a high-availability cluster](#uninstall-ha).
@@ -142,8 +142,8 @@ sudo ufw delete allow from 10.43.0.0/16
 
 If Cloudflare Tunnel was used and no new installation is planned, delete the following in Cloudflare:
 
-1. The tunnel created for Felis (Zero Trust → Networks → Tunnels)
-2. The DNS records and public hostnames of the panel and the admin console (`console` and `op-console` by default)
+1. The tunnel created for Felis (Networking → Tunnels)
+2. The DNS records and published applications of the panel and the admin console (`console` and `op-console` by default)
 3. The Access application of the admin console
 
 ## Uninstalling a worker node {#uninstall-worker}
@@ -193,4 +193,23 @@ If no other controller is online, `--remove-k3s` without `--purge` is refused, b
 Run the [install command](/en/guide/deployment#install) again with the same channel as before. The result depends on how Felis was uninstalled:
 
 - **After a default uninstall**: accounts, servers, worlds and settings are all restored, and no setup is needed. If the namespace was set with [`FELIS_NAMESPACE`](/en/guide/deployment#installer-variables), give the same value again. Values changed with Helm must be [set again](/en/reference/configuration#helm-values). Running the install command after an interrupted uninstall has the same result. If the platform has worker nodes, the address of the image registry may change. The installer then lists the worker nodes and the command to run on each of them; they do not have to join again. With controller high availability, also run the install command again on each controller.
-- **After `--purge` or `--remove-k3s`**: the result is a new platform, and the [setup](/en/guide/deployment#setup-wizard) must be completed again. If an off-site copy exists, the platform can be [rebuilt from it](/en/operations/offsite#rebuild). Worlds downloaded to a computer must be [imported](/en/guide/import-world) again.
+- **After `--purge` or `--remove-k3s`**: the result is a new platform, and the [setup](/en/guide/deployment#setup-wizard) must be completed again. If an off-site copy exists, the platform can be [rebuilt from it](/en/operations/offsite#rebuild). Worlds downloaded to a computer must be [imported](/en/guide/import-world) again. For worlds that `--remove-k3s` kept on the host, see [Retrieving retained worlds](#retained-worlds).
+
+### Retrieving retained worlds {#retained-worlds}
+
+After an uninstall with `--remove-k3s` and without `--purge`, the files of each server are in a directory under `/var/lib/felis/retained/` whose name ends in `world-<server>-0`, where `<server>` is the [ID](/en/guide/glossary#servers) of the server. If the server was on a worker node, run the following commands on that node. Do not use `--purge` before the worlds have been retrieved, because it deletes these directories.
+
+1. List the retained directories:
+
+   ```bash
+   sudo find /var/lib/felis/retained -maxdepth 2 -name '*_world-*'
+   ```
+
+2. Pack the directory of the server. `<directory>` is the full path listed in step 1. The second command should list `level.dat` in the world directory:
+
+   ```bash
+   sudo tar -czf /root/<server>.tar.gz -C <directory> .
+   sudo tar -tzf /root/<server>.tar.gz | grep 'level\.dat$'
+   ```
+
+3. Download the archive to a computer and put it on a server of the new platform as described in [Restoring from a downloaded backup](/en/guide/server-backups#restore-download).

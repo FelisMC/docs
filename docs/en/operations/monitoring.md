@@ -18,11 +18,17 @@ Felis has a built-in watchdog that checks the platform every 5 minutes and sends
 **If the panel does not open**, run this on the host:
 
 ```bash
-sudo felis status    # Whether each component is running
-sudo felis doctor    # Runs all checks and shows where to look next
+sudo felis status    # State of the components and servers
+sudo felis logs      # Log of the panel backend
 ```
 
-Both commands only read the state. They change nothing and send no e-mail. In the output of `felis doctor`, `✓` means normal, `!` a warning, `✗` critical, and `-` not checked. If it finds a problem, the exit code is 1, which can be used in scripts. Without a mail service, alerting is listed as not checked and does not affect the exit code. `felis doctor` cannot run while the panel service is down; use `felis status` and `felis logs` instead.
+If the panel backend (`felis-api`) is shown as `Running`, also run all checks:
+
+```bash
+sudo felis doctor    # Lists problems and where to look next
+```
+
+These commands only read the state. They change nothing and send no e-mail. In the output of `felis doctor`, `✓` means normal, `!` a warning, `✗` critical, and `-` not checked; the last line gives the number of problems. If it finds a problem, the exit code is 1, which can be used in scripts. Without a mail service, alerting is listed as not checked and does not affect the exit code.
 
 ## Receiving alert e-mails {#alerts}
 
@@ -43,7 +49,7 @@ Notifications about crashes and failed starts are set for each server separately
 
 ### Holding or ignoring alerts {#alerts-in-panel}
 
-Open **Maintenance & Backups → Status → Watchdog alerts**:
+Open **Maintenance & Backups → Status → Watchdog alerts**. If the mail service is not configured or the e-mail address of the Owner is not verified, a notice says so, and alerts are only listed here.
 
 - **Planned maintenance**: hold alert e-mails for 1, 4 or 24 hours. Checks continue, and alerts are still shown in the panel. Select **Resume alert mail** to end the hold early. After the hold, an e-mail reports the problems that are still open and the jobs that failed during the hold.
 - **Known problem**: select **Ignore** to stop the e-mails for this alert, also when the same scheduled job fails again later. Select **Restore alerts** to undo this.
@@ -82,10 +88,10 @@ If the check fails when the settings are saved, use the error code:
 | --- | --- | --- |
 | `smtp_unreachable` | The mail server cannot be reached | Check the server host and port. Many cloud providers block port 25; use 587 or 465 |
 | `smtp_tls` | The encrypted connection failed | Check the port and the certificate |
-| `smtp_auth` | The username or password is wrong | Some providers require an app password or authorisation code |
+| `smtp_auth` | The username or password is wrong | Enter an authorization code (app password) and turn on SMTP in the settings of the mailbox |
 | `smtp_auth_unencrypted` | The connection is not encrypted, so Felis does not send the username and password | Use port 465 or a server that supports STARTTLS. If the relay needs no sign-in, clear the username |
 | `smtp_sender_refused` | The sender address is not authorised | Use a sender address that is allowed for this account |
-| `smtp_recipient_refused` | The recipient address was refused | Check the recipient address |
+| `smtp_recipient_refused` | The recipient of the test message was refused. When the settings are saved, the test message goes to the sender address | Make sure that the sender address belongs to the SMTP account and can receive mail |
 | `smtp_failed` | Another error | Run `sudo felis logs` to see the answer of the mail server |
 
 For other issues, see [E-mails do not arrive](/en/operations/troubleshooting#mail-problems).
@@ -131,6 +137,8 @@ An e-mail is sent when a problem has lasted for the waiting time in the table:
 | The vulnerability database for images has not been updated for more than 72 hours | 10 minutes | Warning |
 | The system clock is not synchronised | 30 minutes | Warning |
 | The clocks of two nodes differ by 90 seconds or more | 5 minutes | Critical |
+
+No e-mail is sent when the login space has been stopped by hand. If the player entry policy needs it, `felis doctor` and the health check in the panel show the warning "the login space is stopped: players who have to sign in or wait there cannot join". Start it under **Admin → Login & lobby** (**Login space** when the lobby is off).
 
 As the checks run every 5 minutes, an e-mail can arrive up to 5 minutes after the waiting time. Disk and memory are checked only on the host where the watchdog runs. The disks checked are the system disk and the disk that holds the platform data. Where `/var` is a partition of its own, the entry named `/` shows the usage of the partition that holds `/var`, and the root partition is not checked.
 
@@ -240,4 +248,10 @@ The CPU and memory data shown in the panel for each server comes from the metric
 ```bash
 sudo k3s kubectl -n kube-system get deployment metrics-server
 sudo k3s kubectl top pods -n minecraft
+```
+
+If it is not running, or stays not ready for a long time, restart it:
+
+```bash
+sudo k3s kubectl -n kube-system rollout restart deployment metrics-server
 ```

@@ -5,7 +5,7 @@ description: Causes and solutions by symptom for failed installations, an unreac
 
 # Installation and platform problems {#troubleshooting}
 
-Run the commands on this page on the host where Felis is installed. In a multi-node deployment, this is the controller. `<server>` stands for the name of the server.
+Run the commands on this page on the host where Felis is installed. In a multi-node deployment, this is the controller. `<server>` stands for the ID of the server, which is fixed when the server is created, for example `survival`. Open the server in the panel: the ID is the part of the address after `/servers/`.
 
 Two kinds of problems can be examined in the panel first: for messages shown by the Minecraft client, see [Cannot connect to a server](/en/guide/join-problems); for messages shown on the server page, see [Server does not start](/en/guide/server-problems).
 
@@ -22,7 +22,7 @@ Two kinds of problems can be examined in the panel first: for messages shown by 
 | The Owner forgot the password, or lost the passkey or authenticator | [Recovering Owner access](/en/operations/owner-recovery) |
 | The sign-in page shows an error | [Sign-in fails](#sign-in-problems) |
 | Verification code e-mails do not arrive | [E-mails do not arrive](#mail-problems) |
-| An administration page shows "The current account is not authorized to perform this operation." | [An administration page refuses access](#admin-console-forbidden) |
+| An administration page shows "Administration is on the admin console" or "The current account is not authorized to perform this operation." | [An administration page refuses access](#admin-console-forbidden) |
 | The panel shows "The service is currently unavailable" or an internal error | [Errors in the panel](#panel-errors) |
 
 ### Players and servers {#index-servers}
@@ -30,11 +30,11 @@ Two kinds of problems can be examined in the panel first: for messages shown by 
 | Symptom | Section |
 | --- | --- |
 | No player can join | [Players cannot join](#players-cannot-join) |
-| The game says that the player may not start the server, the cluster is at capacity, or the server is under maintenance | [A server is not started when a player joins](#wake-refused) |
+| A server does not start when a player joins, and the game shows the reason | [The server cannot start automatically](/en/guide/join-problems#start-refused) |
 | The state stays at **Starting** | [A server stays at Starting](#server-stuck-starting) |
 | The state is **Failed to start** | [A server failed to start](#server-failed) |
 | The panel shows "The server kept crashing and is no longer restarted" | [A server was stopped after crashes](#server-crash-stopped) |
-| The panel shows "The required Java runtime has not been copied to the platform registry yet" | [The Java runtime is unavailable](#runtime-unavailable) |
+| The panel shows "The required Java runtime is not ready yet" | [The Java runtime is unavailable](#runtime-unavailable) |
 | A server cannot be stopped | [A server does not stop](#server-wont-stop) |
 | A server keeps running with nobody online | [An idle server does not hibernate or stop](#idle-stop) |
 | An idle server stops instead of hibernating | [An idle server stops instead of hibernating](#hibernate-fallback) |
@@ -94,6 +94,8 @@ sudo felis doctor
 
 The command checks the platform item by item. Items marked `✗` or `!` include a hint on where to look. If the panel opens, the same check is available with **Run health check** under **Maintenance & Backups → Diagnostics → Health check**.
 
+The command cannot run while the panel service (`felis-api`) is down. Start with `sudo felis status`; see [A platform service is down](#services-down).
+
 ### Logs {#logs}
 
 | Component | Command |
@@ -124,7 +126,7 @@ If the panel does not open, provide the output of these commands:
 
 ```bash
 sudo felis status
-sudo felis doctor
+sudo felis doctor   # needs a running felis-api
 sudo k3s kubectl get nodes -o wide
 sudo k3s kubectl -n felis get events --sort-by=.lastTimestamp
 sudo k3s kubectl -n felis logs deploy/felis-api --tail=500
@@ -141,26 +143,34 @@ For the information that can be collected with access to the panel only, see [Wh
 
 ### The installer stops {#installer-stops}
 
-The install command can be run repeatedly. Solve the problem shown in the last line, then run the same command again.
+The install command can be run repeatedly. Look up the line that begins with `[felis] ERROR:` in the table below, solve the problem, then run the same command again.
 
 | Message | What to do |
 | --- | --- |
+| `sudo: command not found`, `curl: command not found` | `sudo` or `curl` is not installed on the host; see [Installing `sudo` and `curl`](/en/guide/requirements#debian) |
+| `curl: (6)`, `curl: (7)`, `curl: (28)`, `curl: (35)` | The host cannot reach GitHub, and the installation has not begun; see [Installing through a proxy](/en/guide/deployment#proxy) |
 | `please run as root (e.g. via sudo)` | Add `sudo` before `bash` in the command |
 | `Linux host required`, `unsupported architecture` | Use a Linux host with a 64-bit x86 or ARM processor |
-| `no stable Felis release found` | The latest release could not be determined. Check whether the host can reach GitHub, or add `--dev` to install a development snapshot; see [Release channels](/en/guide/deployment#channels) |
-| `failed to download …` | The host cannot reach the download address. Check the network and try again; see [Ports and firewall](/en/guide/requirements#network) |
+| `this host (…) uses cgroup v1, on which k3s cannot start` | Use Rocky Linux 9, Debian 12, Ubuntu 22.04 or a later version. If one of these systems starts with cgroup v1, remove the kernel parameter `systemd.unified_cgroup_hierarchy=0` and restart the host |
+| `the memory cgroup controller is off, and k3s needs it` | Add the kernel parameters and restart the host; see [Raspberry Pi](/en/guide/requirements#raspberry-pi) |
+| `ufw is active and blocks the networks k3s uses` | Run the `sudo ufw` commands listed in the message, then run the install command again. The host has not been changed |
+| `this host cannot reach registry-1.docker.io …` (or `ghcr.io`) | Check the network, or [install through a proxy](/en/guide/deployment#proxy). The host has not been changed |
+| `could not read the latest release of …` | The host cannot reach GitHub. Check the network, or run the install command again [through a proxy](/en/guide/deployment#proxy) |
+| `no stable Felis release found` | No stable release was found. Add `--dev` to install a development snapshot, or name a version with `--version`; see [Release channels](/en/guide/deployment#channels) |
+| `failed to download …` | The host cannot reach the download address. Check the network and try again; see [Outbound access](/en/guide/requirements#outbound). If direct access is not possible, see [Installing through a proxy](/en/guide/deployment#proxy) |
 | `SHA256 mismatch for …` | The downloaded file is incomplete or has been altered. Try again. If the message appears again, check for proxies or mirrors in the network |
 | `… listens on port 30443/tcp …` (or 25565) | Another program uses the port. Stop that program or change its port |
 | `… is Helm …; Felis needs Helm 3.14 or newer` | Upgrade or remove the Helm installed on the host |
 | `this host is a k3s worker` | The host is a worker node of another cluster. Use another host, or run `sudo /usr/local/bin/k3s-agent-uninstall.sh` if you are sure that it is no longer needed |
 | `this host runs a k3s server …, which a worker cannot share` | A k3s controller is installed on the host, so it cannot become a worker node. Use another host |
-| `k3s node did not become Ready in time`, `could not start k3s` | Run `sudo journalctl -u k3s -n 50` to see the reason. It is often a lack of memory, or a damaged k3s left on the host |
+| `k3s … was not installed or did not start`, `k3s node did not become Ready in time`, `could not start k3s` | Run `sudo journalctl -u k3s -n 50` to see the reason. It is often a lack of memory, or a damaged k3s left on the host |
 | `k3s runs on this host without /etc/rancher/k3s/k3s.yaml …` | The k3s already on the host has not written this file. If its kubeconfig is set to another path, run `sudo ln -s <actual path> /etc/rancher/k3s/k3s.yaml`; if the path was never changed, run `sudo systemctl restart k3s`. Then run the install command again |
 | `this controller is cordoned …` | The controller accepts no new Pods. Run `sudo k3s kubectl uncordon <node name>`, then run the install command again |
 | `the cluster already has a node named … on another host` | The cluster has another node with the same name. Change the name of this host with `sudo hostnamectl set-hostname <new name>` and run the command again with the same options |
-| `could not pull the Felis chart` | The host cannot reach `ghcr.io`. Check the network and try again |
-| `Helm deployment of … failed` | Read the Helm error above this line |
-| `felis-api did not become Ready in time` | Images may still be downloading. Check with `sudo felis status`, and run the install command again after a few minutes |
+| `could not pull the Felis chart` | The host cannot reach `ghcr.io`. Check the network and try again. If direct access is not possible, see [Installing through a proxy](/en/guide/deployment#proxy) |
+| `Helm deployment of … failed` | Read the Helm error above this line. If an image could not be downloaded, it is listed above this line; see [Installing through a proxy](/en/guide/deployment#proxy) |
+| `felis-api did not become Ready in time` | The installer waits up to 20 minutes. If images that could not be downloaded are listed above this line, the host cannot reach the image registry; see [Installing through a proxy](/en/guide/deployment#proxy). If `ufw` commands are listed, run them first. If neither is listed, run the install command again after a few minutes |
+| `Felis is running, but the setup link could not be created` | The installation is complete. Solve the error above this line, then run `sudo felis setup-link` |
 | `another run of the Felis installer or uninstaller is in progress on this host` | An installation or uninstallation is already running on the host. Wait until it has finished |
 | `the maintenance window … has not opened yet` | The maintenance window set in the panel has not started. Wait for it, or upgrade with the command under [Maintenance window](/en/operations/upgrade#update-window) |
 | `the running kernel … lacks the netfilter modules k3s needs` | This occurs on systems with dnf (Rocky, AlmaLinux, CentOS, RHEL). Run `sudo dnf install -y kernel-modules-extra && sudo reboot`, then run the install command again; see [Requirements](/en/guide/requirements#red-hat-family) |
@@ -179,7 +189,7 @@ The following `WARNING` messages mean that the firewall of the host must be conf
 If the panel or the setup link does not open after installation, check the following in order:
 
 1. **Address**: it must begin with `https://`. Without a reverse proxy or Cloudflare Tunnel, it must include the port `:30443`.
-2. **Private address**: if the address in the link begins with `10.`, `172.16`–`172.31` or `192.168.`, replace it with the public IP address of the host. Leave the rest of the link unchanged. To use the public address in all later links, run the install command again with `--public-ip <public IP>`; see [Public address](/en/guide/requirements#public-address).
+2. **Private address**: if you connect over the internet and the address in the link begins with `10.`, `172.16`–`172.31` or `192.168.`, replace it with the public IP address of the host. Leave the rest of the link unchanged. In the same local network as the host, keep the address. To use the public address in all later links, run the install command again with `--public-ip <public IP>`; see [Public address](/en/guide/requirements#public-address).
 3. **Certificate warning**: it is normal that the browser reports an insecure connection. Choose **Advanced** and continue.
 4. **Browser**: a link opened inside a chat app must be opened in the system browser instead.
 5. **Ports**: allow 30443/tcp in the security group of the cloud provider and in the host firewall. The commands for the host firewall are:
@@ -211,14 +221,13 @@ Other cases:
 
 | Symptom | What to do |
 | --- | --- |
-| "The setup link is invalid or has already been used" | Run `sudo felis setup-link -new-link` to get a new link |
-| The command reports `already has a sign-in method` | The Owner has already set a sign-in method. Sign in directly. If that is not possible, see [Recovering Owner access](/en/operations/owner-recovery) |
-| The command prints only `Owner account is already configured` | Run it again with `-new-link` |
+| "The setup link is invalid or has already been used" | If the Owner has no sign-in method yet, run `sudo felis setup-link` to get a new link. Otherwise sign in directly; if that is not possible, see [Recovering Owner access](/en/operations/owner-recovery) |
+| The command prints `Owner account is already configured` or `already has a sign-in method` | The Owner has already set a sign-in method. Sign in directly. If that is not possible, see [Recovering Owner access](/en/operations/owner-recovery) |
 | "Owner account not initialized; sign-in unavailable" | Run `sudo felis setup-link` and open the link it prints |
-| "Initialization failed to start" | Select **Retry**. If the link is then refused, run `sudo felis setup-link -new-link` to get a new link |
+| "Initialization failed to start" | Select **Retry**. If the link is then refused, run `sudo felis setup-link` to get a new link |
 | "The platform has no domain yet, so its administration pages open only by IP address. …" | Replace the host name in the setup link with the IP address of the host, and open it again. The link has not been used yet |
 | The panel opens by IP address but not by domain | The DNS record is wrong or not active yet; see [Domain](/en/guide/requirements#dns) |
-| `:30443` no longer opens after switching to Cloudflare Tunnel | This access method closes port 30443. Use the domain |
+| `:30443` no longer opens after switching to Cloudflare Tunnel | This access method closes port 30443. Use the domain. If the domain does not open either, check the two published applications and the Access application in Cloudflare; see [Cloudflare Tunnel](/en/operations/access#cloudflare) |
 
 ### A platform service is down {#services-down}
 
@@ -239,6 +248,14 @@ After the host restarts, the platform recovers by itself, usually within a few m
    sudo felis status
    ```
 
+   If all components are ready and the panel still does not open, the IP address of the host may have changed. Find the current address of the host, which is the address after `src` in the output:
+
+   ```bash
+   ip -4 route get 1.1.1.1
+   ```
+
+   Without a domain and from the same local network, the address of the panel is `https://<current address>:30443`. If the address differs from the earlier one, see [The address of the host has changed](#host-address-changed).
+
 3. Find the reason for that component:
 
    ```bash
@@ -251,7 +268,7 @@ After the host restarts, the platform recovers by itself, usually within a few m
    | Content | What to do |
    | --- | --- |
    | `Evicted`, `DiskPressure` | [Services stop because the disk is full](#disk-full-symptoms) |
-   | `ImagePullBackOff`, `ErrImagePull` | Restore the access of the host to `ghcr.io` and Docker Hub; see [Ports and firewall](/en/guide/requirements#network) |
+   | `ImagePullBackOff`, `ErrImagePull` | Restore the access of the host to `ghcr.io` and Docker Hub; see [Outbound access](/en/guide/requirements#outbound), or [install through a proxy](/en/guide/deployment#proxy) |
    | `Insufficient memory` | The host is short of memory. Stop other programs or add memory |
    | `felis-postgres` is not ready, or `felis-api` stays at `Init:` | [The database is unavailable](#database-unavailable) |
    | `CreateContainerConfigError` | A key is missing. Run the [install command](/en/operations/upgrade#update) again to create it |
@@ -260,7 +277,15 @@ Running the install command again also repairs the platform while the database i
 
 ### The address of the host has changed {#host-address-changed}
 
-After the IP address of the host has changed, the node may show `NotReady`, or new servers may not start. Restoring the previous address is recommended. If that is not possible, switch to the new one.
+After the IP address of the host has changed, the node may show `NotReady`, or new servers may not start. The current address of the host is the address after `src` in the output of this command:
+
+```bash
+ip -4 route get 1.1.1.1
+```
+
+Without a domain, the panel now opens at `https://<new IP>:30443`.
+
+Restoring the previous address is recommended. If that is not possible, switch to the new one. If only the public IP address of a cloud host has changed, the platform keeps running; follow steps 1 and 2 under **Switch to the new address** to update the links and the domain records.
 
 **Restore the previous address**: set a DHCP reservation in the router or a static address on the host, then run:
 
@@ -273,7 +298,7 @@ With [controller high availability](/en/guide/distributed#controller-ha), replac
 
 **Switch to the new address**:
 
-1. Run the install command again on the controller; see [Upgrade steps](/en/operations/upgrade#update). This may also upgrade Felis.
+1. Run the install command again on the controller; see [Upgrade steps](/en/operations/upgrade#update). This may also upgrade Felis. If the host was installed with `--public-ip`, add `--public-ip <new public IP>` as well; otherwise links and extra ports keep showing the previous address.
 2. Update the DNS records of the domain. If the root domain has the form `<old IP>.nip.io`, run:
 
    ```bash
@@ -304,13 +329,15 @@ With [controller high availability](/en/guide/distributed#controller-ha), replac
 
 | Message | What to do |
 | --- | --- |
-| This staff account has a passkey — sign in with it. | Admins and Owners with a passkey for the current domain cannot use e-mail codes. If the passkey of the Owner is lost, see [Recovering Owner access](/en/operations/owner-recovery); for an admin, the Owner creates a sign-in link on the **Users** page; see [Handling user accounts](/en/guide/administration#user-details) |
-| This is a staff account — use Operator sign-in instead. | Sign in on the [admin console](/en/operations/access#panel-hostnames) (`op.console.<root domain>` by default) |
+| This staff account has a passkey, so email codes cannot sign it in. … | Admins and Owners with a passkey for the current domain cannot use e-mail codes. If the passkey is unavailable, use an authenticator, the owner password or **Operator sign-in**. If none of these is possible, see [Recovering Owner access](/en/operations/owner-recovery) for the Owner; for an admin, the Owner creates a sign-in link on the **Users** page; see [Handling user accounts](/en/guide/administration#user-details) |
+| This Minecraft account belongs to the platform Owner or an administrator and cannot sign in with a binding code. … | Select **Back to sign-in options** and use the passkey, authenticator or owner password of that account. For an admin without a sign-in method, the Owner creates a sign-in link; see [Handling user accounts](/en/guide/administration#user-details) |
+| The code is incorrect. Enter the 6-digit code your authenticator app shows now. … | Codes are refused if the clock of the phone or the server is wrong. Turn on automatic time on the phone; for the server, see [The system clock is not synchronised](#clock) |
+| The code does not match the key on this page. … | This appears while an authenticator is being set up. Use the Felis entry that was added to the authenticator last, or select **Generate a new key** and scan again |
 | Too many requests. Try again shortly. | Wait one minute and try again. If this affects all users at once, see [All users are rate-limited at once](#sign-in-rate-limited) |
 | Mail delivery is not configured, so verification codes cannot be sent. | Sign in with another method, then [set up the mail service](/en/guide/platform-settings#mail-relay) |
 | The verification email could not be delivered | [E-mails do not arrive](#mail-problems) |
 | Too many incorrect attempts, please request a new verification code. | Request a new code |
-| Too many wrong codes in 24 hours — email codes for this account are paused. | [E-mail codes are locked](#email-code-locked) |
+| Too many wrong codes in 24 hours — email codes for this account are paused and work again in …. | [E-mail codes are locked](#email-code-locked) |
 | This account has had too many wrong attempts, so this sign-in method is paused in new browsers. | [TOTP and password sign-in is paused](#factor-sign-in-paused) |
 | Waiting for in-game approval… | [Operator sign-in waits for approval](#operator-sign-in) |
 | Local sign-in is disabled in this deployment. | Run `sudo felis break-glass`; see [Recovering Owner access](/en/operations/owner-recovery#break-glass) |
@@ -360,12 +387,14 @@ After 5 attempts with TOTP or a password within 24 hours, from browsers that hav
 
 ### Operator sign-in waits for approval {#operator-sign-in}
 
-**Operator sign-in** must be approved by an admin who is online in the game:
+**Operator sign-in** must be approved in the game. Any admin or the Owner can approve it, including the person who is signing in. The Minecraft account of the approver must have been confirmed in the game with `/link`:
 
-1. The admin runs `/felis web op approve <code shown on the page>` in the game, and sees the account that made the request and a confirmation code.
-2. If both are correct, the admin runs `/felis web op approve <code> <account name> <confirmation code>`.
+1. The approver runs `/felis web op approve <code shown on the page>` in the game, and sees the account that made the request and a confirmation code.
+2. If both are correct, the approver runs `/felis web op approve <code> <account name> <confirmation code>`.
 
-If no admin is online, sign in with a passkey, TOTP or a password. If no administrator can sign in at all, see [Recovering Owner access](/en/operations/owner-recovery).
+If no code arrives, or the approver is told that no sign-in is waiting, select **Start over** and check the e-mail address.
+
+If approval in the game is not possible, sign in with a passkey, TOTP or a password. If no administrator can sign in at all, see [Recovering Owner access](/en/operations/owner-recovery).
 
 ### Finding failed sign-ins {#sign-in-audit}
 
@@ -381,7 +410,9 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- psql -U post
 
 ### An administration page refuses access {#admin-console-forbidden}
 
-Administration functions can be used only in the admin console. If an Owner or admin sees "The current account is not authorized to perform this operation.":
+Administration functions can be used only in the admin console. If an administration page is opened from another address, the panel shows "Administration is on the admin console" and the address of the admin console. Select **Open the admin console** and sign in again. Without a domain, this address is the IP address of the host.
+
+If an Owner or admin sees "The current account is not authorized to perform this operation." or "The current account lacks platform administration permissions and cannot access this page.":
 
 1. Check the address bar of the browser. The domain must be the same as **Admin console hostname** under **Platform settings → Access and security**. The default is `op.console.<root domain>`, or `op-console.<root domain>` with Cloudflare Tunnel.
 2. If no domain has been set yet, administration works only when the panel is opened by the IP address of the host. Replace the host name in the address bar with the IP address.
@@ -410,12 +441,14 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep 'admin console request re
 | The service is currently unavailable. Retry later. | The panel is restarting, or a component has stopped. If the message persists, see [A platform service is down](#services-down) |
 | The sign-in service is currently unavailable. | [The database is unavailable](#database-unavailable) |
 | Part of the platform is not responding at the moment… | Try again after a few seconds. If a change had been submitted, first check whether it took effect. If the message persists, see [A platform service is down](#services-down) |
-| Node maintenance is running. | Wait until the current platform task has finished. Its progress is shown on the page where it was started |
-| The operation failed because of an internal server error. … Request ID: … | Find the request in the log, as shown below |
+| Another platform task is running; try again once it has finished. … | Wait until the current platform task has finished. Its progress is shown on the page where it was started |
+| The operation failed because of an internal platform error. … Request ID: … | Find the request in the log, as shown below |
 
 ```bash
 sudo k3s kubectl -n felis logs deploy/felis-api | grep '<request ID>'
 ```
+
+With [Felis-nano](/en/guide/nano), run `sudo docker compose logs felis-nano` in the deployment directory.
 
 ## Players and connections {#player-problems}
 
@@ -455,32 +488,23 @@ If only some players cannot join, look up the message shown by the client; see [
    | The log shows `server list refresh failed` | The proxy cannot reach the panel; see [Internal interface errors](#internal-api-errors) |
    | The log shows no errors, but players still cannot connect | Run `sudo k3s kubectl -n felis rollout restart deploy/felis-velocity`. With [controller high availability](/en/guide/distributed#controller-ha), the target is `daemonset/felis-velocity` |
 
-4. **Check the login space and the lobby**: open **Admin → Login & lobby**. Both should be **Running**. If they do not exist, see [A system server is missing](#system-servers-missing).
+4. **Check the login space and the lobby**: open **Admin → Login & lobby** (called **Login space** if the lobby is not enabled). The login space should be **Running**; if the lobby is enabled, it should be **Running** too. If the page shows that one of them does not exist, see [A system server is missing](#system-servers-missing).
 5. **Check the entry policy** under **Platform settings → Player entry**; see [Options of the player entry policy](/en/guide/player-entry#entry-policy). Changes take effect within 15 seconds.
 
 ### A server is not started when a player joins {#wake-refused}
 
-"« X » was started not long ago" means that the start cooldown of the server has not ended. The player stays in the queue, and the server starts by itself after the cooldown. No action is needed. The following messages end the wait:
+When a player connects to a server that is not running and the server does not start, the game shows the reason. For what to do about each message, see [The server cannot start automatically](/en/guide/join-problems#start-refused).
 
-| Message in the game | What to do |
-| --- | --- |
-| You're not allowed to start « X ». | Change [autostart](/en/guide/server-power#autostart) in the **Settings** of the server, or add the player to the wake list |
-| « X » is under maintenance (restore, backup or file edit). | Wait until the operation has finished; see [The world is in use](#world-busy) |
-| The cluster is at capacity right now — « X » can't start. | Stop other servers, or raise **Running server limit** under **Platform settings → Player entry → Startup and wake policy** |
-| The node that runs « X » is offline, so it can't start right now. | Bring the node back, or restore the server on another node; see [Failover](/en/guide/distributed#failover) |
-| « X » failed to start or stopped after crashing, and is no longer started automatically. | Check the log, solve the problem, and start the server again in the panel; see [A server failed to start](#server-failed) and [A server was stopped after crashes](#server-crash-stopped) |
-| « X » sat idle too long and its world is being archived, so it can't start. | Wait until the world has been archived, then restore it; see [Archives of deleted servers](/en/operations/backup#archives) |
-| « X » has been given up or is being deleted, so it can't be started. | Select **Cancel request** in the panel |
-| Couldn't start « X » right now. | Check whether the server has reached its [disk quota](/en/guide/server-resources#disk-full), then run `sudo felis logs velocity` to see the reason |
+"« X » was started not long ago" means that the start cooldown of the server has not ended. The player stays in the queue, and the server starts by itself after the cooldown. No action is needed.
 
 ### <span id="account-linking"></span>Linking or claiming fails {#account-link-errors}
 
 | Message in the panel | What to do |
 | --- | --- |
 | The code is invalid or has expired. Obtain a new one. | Run `/link` in the game again and enter the new code on the **Account** page within 10 minutes |
-| That Minecraft account is already linked to another user. | Sign in with the account it is linked to, or have the Owner check it on the **Users** page; see [Handling user accounts](/en/guide/administration#user-details) |
+| That Minecraft account is already linked to another panel account. … | Entering a binding code on the sign-in page creates an account whose username is the UUID of the Minecraft account. You can sign in with that account. To link the Minecraft account to a different panel account, the Owner opens that account under **Users** and selects **Unlink**; then run `/link` in the game again. If that account owns servers, transfer them first; see [Handling user accounts](/en/guide/administration#user-details) |
 | Link your Minecraft account before claiming | [Link the account](/en/guide/account#account-linking) first, then claim the server |
-| This exceeds the quota (servers, CPU, memory or storage). | The Owner raises the [quota](/en/guide/administration#quotas) |
+| This exceeds the quota. Memory: … GiB in use, … GiB after this change, limit … GiB. …<br>This exceeds the quota (servers, CPU, memory or storage). … | The Owner raises the [quota](/en/guide/administration#quotas) of the account that owns the server |
 | This server has been claimed by another account. | Reload the list of servers |
 | The server is pending release or deletion at the next reclaim run. | Select **Cancel request** in the panel |
 
@@ -535,8 +559,9 @@ A server usually starts within 5 minutes. The first start and large modpacks tak
    | --- | --- |
    | `Insufficient memory`, "Insufficient schedulable memory" | Reduce the memory of the server, or stop other servers |
    | `Insufficient cpu` | Stop other servers, or add CPU cores to the host |
+   | The platform is holding back this start | The network isolation rules are missing or do not include the current address of the host yet. Run the [install command](/en/operations/upgrade#update) again on the controller; the server then continues to start by itself |
    | The server software could not be installed | [The server software cannot be installed](#software-install) |
-   | `ImagePullBackOff`, `ErrImagePull` | For servers that use server software, see [The Java runtime is unavailable](#runtime-unavailable). For custom images, see [Image registry errors](#registry-errors) |
+   | `ImagePullBackOff`, `ErrImagePull`, "The host could not get the Java runtime from the platform registry" | [Image registry errors](#registry-errors) |
    | Errors from plugins, mods or configuration files in the log | See [Repeated crashes](/en/guide/server-problems#crash) |
    | `Permission denied`, `AccessDeniedException` | The custom image writes files outside `/data`. Change the image |
    | A volume is `Pending` | Check the disk space and the storage class of the host: `sudo k3s kubectl -n minecraft get pvc` |
@@ -552,7 +577,7 @@ A server usually starts within 5 minutes. The first start and large modpacks tak
    | `PodNotReady` | The game has not opened its port yet. Read the log as in step 3 |
    | `RconNotReachable` | The game has started, but RCON cannot be reached. Check whether the RCON settings in `server.properties` have been changed. Custom images must support RCON and listen on port 25575 |
    | `RconSecretUnavailable` | The RCON password is missing. The message names the missing Secret |
-   | `NodeAddressReachable` | The address of the host has changed and has not been updated; see [The address of the host has changed](#host-address-changed) |
+   | `NodeAddressReachable` | The address of the host has changed and has not been updated; see [The address of the host has changed](#host-address-changed). Alternatively, a range in the Helm value `networkPolicies.serverEgressAllowCIDRs` contains the address of a Felis host or worker node; see [Helm values](/en/reference/configuration#helm-values) |
    | `NodeUnavailable` | The node of the server is offline; see [Failover](/en/guide/distributed#failover) |
    | `NetworkPolicyMissing`, `EgressGateUnavailable` | Network isolation is not in effect. Run the [install command](/en/operations/upgrade#update) again |
    | `MaintenanceInProgress` | [The world is in use](#world-busy) |
@@ -563,12 +588,18 @@ If nothing changes for a long time, run `sudo felis logs operator` and make sure
 
 **Failed to start** means that the server did not start within the time limit and all 3 automatic retries have been used.
 
-1. Find and solve the cause as described in [A server stays at Starting](#server-stuck-starting).
+1. Open the **Console** tab of the server, then find and solve the cause with the log and [A server stays at Starting](#server-stuck-starting).
 2. Select **Retry start** on the **Console** tab.
 
-If the server works but needs more time to start, raise the [Start time limit](/en/guide/server-settings#change-settings) in the settings of the server before retrying. The limit is 5 minutes by default and 60 minutes at most.
+If the server works but needs more time to start, raise the [Start time limit](/en/guide/server-settings#change-settings) in the settings of the server. The current start continues after saving, and **Retry start** is not needed. The limit is 5 minutes by default and 60 minutes at most.
 
-If the reason recorded by the platform is `InvalidSpec`, a setting of the server is invalid. The message names the field.
+To read the complete reason recorded by the platform, run this on the host:
+
+```bash
+sudo k3s kubectl -n minecraft describe minecraftserver <server>
+```
+
+If the reason is `InvalidSpec`, a setting of the server is invalid. The message names the field.
 
 ### A server was stopped after crashes {#server-crash-stopped}
 
@@ -580,6 +611,8 @@ After more crashes in a row than the set limit, the platform no longer restarts 
 4. Select **Wake**. The crashes are then counted from zero.
 
 ### The server software cannot be installed {#software-install}
+
+"The host could not read version information from the server software's official download site (…)" means that the host could not reach the address in brackets. Try again later. If the message persists, allow this address in the network; see [Offline environments](/en/guide/deployment#offline-install).
 
 The server files are downloaded and verified before the server starts. The output of the installation is shown on the **Console** tab of the server. To see the whole output, or if the panel is unavailable, read it on the host:
 
@@ -599,22 +632,29 @@ Servers that have been installed do not need to download anything when they star
 
 ### The Java runtime is unavailable {#runtime-unavailable}
 
-The Java runtimes used by servers are copied from Docker Hub automatically after Felis has been installed, and are updated daily. If the panel shows "The required Java runtime has not been copied to the platform registry yet":
+The Java runtimes used by servers are copied from Docker Hub automatically after Felis has been installed, and are updated daily. Java 25, 21, 17 and 8 are copied in this order. The first copy usually takes a few minutes, and servers that use a version can be created as soon as that version has been copied.
 
-1. Make sure that the host can reach Docker Hub.
-2. Run the following commands, wait until the job has finished, and start the server again:
+If the panel shows "The required Java runtime is not ready yet", try again after a few minutes. If the message persists:
+
+1. Check the progress of the copy:
+
+   ```bash
+   sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50
+   ```
+
+2. If the log shows `timeout`, `connection reset` or `connection refused`, the host cannot reach Docker Hub. Run the install command again as described in [Install through a proxy](/en/guide/deployment#proxy), or push `mirror/eclipse-temurin` manually as described in [Hosts without internet access](#offline-build-tools).
+3. Run the copy again. When it has finished, create the server or save its software settings again:
 
    ```bash
    sudo felis mirror-build-tools
-   sudo k3s kubectl -n felis get pods -l app.kubernetes.io/component=build-tools
    ```
 
 ### A server does not stop {#server-wont-stop}
 
 If players are online, the server first notifies them, waits 30 seconds, during which the stop can be [cancelled](/en/guide/server-power#stop), and then saves the world. This takes several minutes if the world is large or is being backed up. If the server still does not stop:
 
-1. Select **Force stop** on the server page.
-2. If this has no effect, the Owner selects **Emergency stop** under **Settings → Danger zone**. The world is not deleted, but recent changes that have not been saved may be lost.
+1. Select **Force stop** under **Settings → Danger zone** of the server; see [Force stop](/en/guide/server-power#force-stop). Changes made since the last save may be lost.
+2. If this has no effect, the platform Owner selects **Emergency stop** in the same place. The world is not deleted, but recent changes that have not been saved may be lost.
 3. If the panel is unavailable, run this on the host:
 
    ```bash
@@ -696,7 +736,7 @@ During a backup, a restore, a file change or a download, the server cannot be st
 
 ### A system server is missing {#system-servers-missing}
 
-The login space and the lobby are created by the setup wizard. If the **Login & lobby** page shows that one of them does not exist, select **Create again**. It starts automatically afterwards.
+The login space and the lobby are created during installation. If the **Login & lobby** (or **Login space**) page shows that one of them does not exist, the platform Owner selects **Create again**. It starts automatically afterwards.
 
 If the page shows "This installation has no login space or lobby image configured", the Helm value `velocity.enabled` is `false`, and the game proxy is not enabled on this platform.
 
@@ -736,11 +776,11 @@ Once the server no longer exists, neither the panel nor **Back up worlds now** c
    sudo k3s kubectl -n minecraft get pvc -l felis.lolicon.best/server=<server>
    ```
 
-2. To keep the world, pack it and make sure that the listed files include the world directories. In a multi-node deployment, run this on the node where the server was:
+2. To keep the world, pack it. The second command should list the `level.dat` of each world directory. In a multi-node deployment, run this on the node where the server was:
 
    ```bash
    sudo tar -czf /root/<server>.tar.gz -C /var/lib/rancher/k3s/storage/<VOLUME>_minecraft_<NAME> .
-   sudo tar -tzf /root/<server>.tar.gz | head -n 30
+   sudo tar -tzf /root/<server>.tar.gz | grep 'level\.dat$'
    ```
 
 3. Delete the volume:
@@ -760,12 +800,12 @@ Once the server no longer exists, neither the panel nor **Back up worlds now** c
 
 ### Services stop because the disk is full {#disk-full-symptoms}
 
-When the disk is full, the system stops some components to protect the host. Typical signs are that the panel does not open, servers stop, backups fail with `not enough free disk for the archive`, and components show the state `Evicted`.
+When the disk is full, the system stops some components to protect the host. Typical signs are that the panel does not open, servers stop, backups fail with "Not enough disk space", and components show the state `Evicted`.
 
 1. Check the free space:
 
    ```bash
-   df -h / /var/lib/rancher
+   df -h / /var/lib/rancher/k3s
    ```
 
 2. Free space as described in [Freeing disk space](/en/operations/storage#free-space).
@@ -813,27 +853,30 @@ sudo k3s kubectl -n <namespace> patch cronjob <name> --subresource=status --type
 
 ### A world backup fails {#backup-failures}
 
-Read the reason under **Recent operations** on the **Backups** tab of the server:
+Read the reason under **Recent operations** on the **Backups** tab of the server. Move the pointer over the reason to see the original text of the log.
 
-| Message or error code | What to do |
+| Message, original text or error code | What to do |
 | --- | --- |
-| `not enough free disk for the archive` | [Freeing disk space](/en/operations/storage#free-space). A running server needs more space, so you can also stop it before the backup; see [Space required](/en/operations/backup#backup-contents) |
-| `not enough free disk to restore` | The restore was not started and the world has not been changed. [Free disk space](/en/operations/storage#free-space) and try again |
+| Not enough disk space: the world is …<br>Stopped because …<br>`not enough free disk` | [Freeing disk space](/en/operations/storage#free-space). A running server needs more space, so you can also stop it before the backup; see [Space required](/en/operations/backup#backup-contents) |
+| Not enough disk space, so the restore did not start and the world was left as it was: …<br>`not enough free disk to restore` | [Free disk space](/en/operations/storage#free-space) and try again |
 | Copying the world took longer than 5 minutes. No backup was made. | Stop the server, then back it up |
 | The server stopped or restarted before the copy of its world was confirmed. No backup was made. | Create the backup again |
 | It could not be confirmed that saving stayed off while the world was being copied. No backup was made. | Create the backup again |
-| `the last restore into … did not finish` | The last restore did not finish. The world may be part old and part new, so it cannot be backed up. Restore a backup again. To keep the current world instead, delete `.felis-restore-incomplete` under **Files** |
+| The last restore did not finish and the world may be incomplete, so it cannot be backed up. …<br>`the last restore into … did not finish` | The world may be part old and part new. Restore a backup again. To keep the current world instead, delete `.felis-restore-incomplete` under **Files** |
 | `backup_store_full` | The total size of the backups has reached the cap. Delete backups you do not need, or raise the [backup store cap](/en/guide/platform-settings#retention) |
 | `backup_cooldown` | The last manual backup was too recent. Wait and try again |
 | `live_backup_console` | The running game cannot be reached. Try again later, or stop the server and back it up |
 | `not_stopped` | The server is starting or stopping. Try again later |
 | `maintenance_in_progress` | [The world is in use](#world-busy) |
-| `more than 2000000 files and folders` | The world directory holds more than two million files and folders. Delete files that are not needed, then back up again |
-| The job failed after about 30 minutes and has no log | The job could not start. Run `sudo k3s kubectl -n minecraft describe pod <Pod name>` to see the reason. Common causes are a missing image, an unavailable volume or a node that is offline |
+| The server holds more than … files and folders and cannot be backed up. …<br>`more than 2000000 files and folders` | The world directory holds more than two million files and folders. Delete files that are not needed, then back up again |
+| The backup archive failed verification, so the task did not finish. | Create the backup again, or restore another backup. If this happens repeatedly, check whether the disk works correctly |
+| The task ran out of memory and was stopped by the system. | Stop servers that are not needed and try again |
+| The task ran past its time limit and was stopped by the system. | If the task failed after about 30 minutes and has no log, it could not start. Run `sudo k3s kubectl -n minecraft describe pod <Pod name>` to see the reason. Common causes are a missing image, an unavailable volume or a node that is offline |
 | `restore_in_progress` | An unfinished restore, migration or failover needs the backup. Delete it when that has ended |
 | The backup is marked **Corrupt** | It cannot be restored. Create a new backup |
+| The task failed without leaving a reason. …<br>`Job has reached the specified backoff limit` | Try again. If it fails repeatedly, read the log of the job as shown below |
 
-To read the log of a job:
+Jobs are kept for 24 hours after they have ended. To read the log of a job:
 
 ```bash
 sudo k3s kubectl -n minecraft get jobs -l felis.lolicon.best/server=<server>
@@ -1037,6 +1080,7 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=offsite --tail=100
    | `mail_settings_changed` | Someone else has changed the settings. Reload the page and enter them again |
 
 4. If the test message arrives but alerts do not, make sure that the Owner has verified their e-mail address under **Account → Email Verification**. Alerts are sent only to the Owner.
+5. If the test message arrives but sign-in codes do not, make sure that the address has been verified in the account. Sign-in codes are sent only to verified addresses, and the sign-in page shows the same message for every address. For the first sign-in, or if no address has been added yet, sign in with a [binding code from the game](/en/guide/account#account-linking).
 
 To see the answer of the mail server:
 
@@ -1054,7 +1098,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep -i smtp
 | `maintenance_in_progress` | [The world is in use](#world-busy) |
 | `file_changed` | Someone else or the server has changed the file. Select **Load latest** and edit it again, or select **Overwrite anyway** |
 | `file_exists` | A file with this name exists. Use another name, or select **Replace** |
-| `volume_full` | The server has reached its disk quota. Delete files or increase the storage; see [Disk full](/en/guide/server-resources#disk-full) |
+| `volume_full` | The server has reached its disk quota, or the disk of the host is short of space. First check the disk usage under **Monitoring**. If it is close to the quota, delete files or increase the storage; see [Disk full](/en/guide/server-resources#disk-full). If it is well below the quota, free space on the host; see [Freeing disk space](/en/operations/storage#free-space) |
 | `upload_staging_full` | Less than 10% of the disk of the host is free; see [Freeing disk space](/en/operations/storage#free-space) |
 | `node_disk_full` | The disk of the server's node is full, or was full a few minutes ago. [Free space on that disk](/en/operations/storage#free-space), and try again about 5 minutes later |
 | `too_large` | Files larger than 5 MiB cannot be edited in the panel. Download the file, change it and upload it again |
@@ -1065,6 +1109,7 @@ sudo k3s kubectl -n felis logs deploy/felis-api | grep -i smtp
 | `archive_encrypted` | The archive is protected with a password. Pack it again without a password and upload it |
 | `type_conflict` | A file and a directory have the same name. Delete or rename one of them first |
 | `bad_url`, `download_failed` | The address is not a public HTTP(S) address, or the download failed. Check the address |
+| `source_is_page` | The address returned a web page, and nothing was downloaded. Use the direct download address of the file |
 | `proxy_dns` | The DNS of the host resolves the name to a placeholder address of proxy software (`198.18.0.0/15`). Turn off the fake-IP mode of that software, or give the host a regular DNS server |
 | `too_many_file_ops` | Too many file operations are running. Wait until one has finished and try again |
 | `too_many_uploads` | More than 4 large uploads are in progress. Wait until one has finished |
@@ -1088,7 +1133,8 @@ The **Schedules** tab shows the latest result and its details:
 
 | Result | Details | What to do |
 | --- | --- | --- |
-| Skipped | "The server was not running.", "The server was already stopped.", "The server was already running.", "The server has no world save." | The server was not in the required state at that time. No action is needed |
+| Skipped | "The server was not running. Console commands and restarts were not run.", "The server was hibernating. Console commands and restarts were not run during that time.", "The server was already stopped.", "The server was already running.", "The server has no world save." | The server was not in the required state at that time. No action is needed. To run commands while the server hibernates or is stopped, add a start step before the command; see [Scheduled tasks](/en/guide/schedules) |
+| Partly run | "The server was hibernating. Console commands and restarts were not run during that time." | The other steps have been run. See the row above |
 | Skipped | "The server owner has changed and the task was disabled automatically. …", "The account that last saved this task can no longer manage the server, and the task was disabled automatically. …" | The current owner or an account with access checks the schedule and saves it again |
 | Missed | "The platform service was not running at the scheduled time.", "The task could not be started within 10 minutes of its scheduled time." | The next run takes place as planned. Schedules that run only once must be set again |
 | Failed | "The platform service stopped in the middle of this run." | The panel restarted during the run. Check the state of the server |
@@ -1097,7 +1143,10 @@ The **Schedules** tab shows the latest result and its details:
 | Failed | "The backup failed: …", "The backup did not finish within the waiting limit.", "The backup store is full. Ask an administrator to free space." | [A world backup fails](#backup-failures) |
 | Failed | "The server owner's share of the backup store is used up. …" | Delete older backups of this owner, or raise the [backup store cap](/en/guide/platform-settings#retention) |
 | Failed | "The server could not be started: …", "The server was not ready within the waiting limit.", "The server failed to start." | [A server failed to start](#server-failed) |
-| Failed | "The server console could not be reached." or `the command failed: …` | RCON is not enabled on the server, or the command is wrong |
+| Failed | "The backup Job was removed before its result could be read. …" | Check the list of backups on the **Backups** tab for a new backup |
+| Failed | "The backup finished, but the server stopped for it is not running again: …" | The backup can be used. Solve the reason shown in the message, then start the server manually |
+| Failed | "The server console could not be reached." | RCON is not enabled on the server; see [Completing the settings of older servers](#system-server-fields). Alternatively, the server did not respond for a time; read the console log |
+| Failed | "The server could not run a console command. Check the command.", "The command failed: …" | Run the command on the **Console** tab and correct it according to the answer of the server |
 | Failed | "The server did not answer the command in time, and the command may have executed. …" | Check the result in the console log before running the command again |
 
 If a schedule runs at an unexpected time, check its time zone; see [Scheduled tasks](/en/guide/schedules).
@@ -1165,7 +1214,7 @@ sudo sysctl --system
 
 #### Hosts without internet access {#offline-build-tools}
 
-Get the following images on a computer with internet access, then push them to the internal image registry:
+Get the following images on a computer with internet access, then push them to the internal image registry. If custom container images are not turned on, only `eclipse-temurin` is needed. The images must match the processor architecture of the host. Mirrors set for `docker.io` in `registries.yaml` are used only when k3s pulls images; the automatic copy connects to the source addresses directly.
 
 | Internal name | Source |
 | --- | --- |
@@ -1208,8 +1257,27 @@ The two vulnerability databases must be pushed again regularly.
 
    | Symptom | What to do |
    | --- | --- |
-   | The name cannot be resolved when pulling `registry.felis.svc:5000/…`, or the address in `registries.yaml` differs from the address above | Run the install command again to update the file. If the file contains other entries of your own, add `registry.felis.svc:5000` and `http://<address>:5000` manually, then restart k3s. For a worker node, run the [install command for worker nodes](/en/guide/distributed#add-worker-steps) again on that node; no new token is needed. After a manual change, restart `k3s-agent` there |
+   | The name cannot be resolved when pulling `registry.felis.svc:5000/…`, or the address in `registries.yaml` differs from the address above | Run the install command again to update the file. If the file contains other entries of your own, see [Adding the registry address manually](#registries-yaml). For a worker node, run the [install command for worker nodes](/en/guide/distributed#add-worker-steps) again on that node; no new token is needed |
    | A push returns `401` | Run the install command again, then run `sudo k3s kubectl -n felis rollout restart deploy/registry deploy/felis-api` |
    | A push of a large image is interrupted | The registry is short of memory (limit 2Gi). Make the individual layers smaller |
    | All images are gone | Run `sudo felis mirror-build-tools` to restore the Java runtimes and build tools, then build the images of users again from their submissions |
    | A volume is `Pending` | The cluster has no default storage class. Check with `sudo k3s kubectl get storageclass` and [make one of the classes the default](https://kubernetes.io/docs/tasks/administer-cluster/change-default-storage-class/) |
+
+#### Adding the registry address manually {#registries-yaml}
+
+If `/etc/rancher/k3s/registries.yaml` contains other mirrors, the installer leaves the file unchanged. Edit the file and add the following entry under the existing `mirrors:`. `<address>` is the IP address shown by the command above:
+
+```yaml
+mirrors:
+  "registry.felis.svc:5000":
+    endpoint:
+      - "http://<address>:5000"
+```
+
+Save the file and restart k3s. Running servers are not affected:
+
+```bash
+sudo systemctl restart k3s
+```
+
+On a worker node, the service is `k3s-agent`.

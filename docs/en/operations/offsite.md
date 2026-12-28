@@ -2,7 +2,7 @@
 title: Off-site copies and moving hosts
 description: Encrypt backups and copy them to an S3 bucket automatically, recover all data after the host is damaged, or move the platform to a new host.
 searchWords:
-  move-host: migrate migration new server
+  move-host: migrate migration new server new machine
 ---
 
 # Off-site copies and moving hosts {#offsite}
@@ -12,6 +12,8 @@ By default, the backups of the platform are stored on the same disk as the origi
 ## Configuring the bucket {#offsite-configure}
 
 The bucket can come from any object storage service that is compatible with S3 (V4 signatures), for example AWS S3, Cloudflare R2, Backblaze B2 or a self-hosted MinIO. It should be located outside the Felis host and be used only for Felis.
+
+For Tencent Cloud COS, enter `https://cos.<region code>.myqcloud.com` under **Endpoint**, without the bucket name. Under **Bucket**, enter the full bucket name including the APPID, for example `felis-1250000000`. Under **Region**, enter the region code, for example `ap-guangzhou`.
 
 1. At the object storage service, create a bucket and an access key that is limited to this bucket. The key needs permission to read, write and delete.
 2. Open **Maintenance & Backups → Off-site copy** and select **Configure**.
@@ -115,7 +117,7 @@ sudo k3s kubectl -n felis scale deploy/felis-api deploy/felis-operator --replica
 2. **DNS**: point the domain to the public IP address of the new host.
 3. **Domain and access method**: set the root domain and the access method again under **Platform settings → Access and security**; see [Domains and HTTPS](/en/operations/access). For Cloudflare Tunnel, enter the token again. Install a custom certificate again.
 4. **Start the servers**: all restored servers are stopped. Check that their worlds are complete and start them one by one. Servers that could not be restored are listed in the task log.
-5. **Lobby**: the lobby is the server created by the installation on the new host, and it is started or stopped as the restored setting says. Files and settings that were changed in the previous lobby must be set up again.
+5. **Lobby and login space**: both are the servers created by the installation on the new host, and the lobby is started or stopped as the restored setting says. Files and settings that were changed on the original host are not restored automatically. If there is a backup, restore it under **Map backups & restore**; see [Maps, plugins and files](/en/guide/player-entry#space-content). Otherwise set them up again.
 
 ### Sign-in after a rebuild {#rebuild-sign-in}
 
@@ -129,16 +131,26 @@ If the Owner has no usable sign-in method, run `sudo felis break-glass` on the n
 
 ## Moving to another host {#move-host}
 
-If the original host still works, the platform can be moved as follows without losing data. The servers are stopped during the move. How long it takes depends on the size of the worlds and the speed of the network.
+If the original host still works, the platform can be moved as follows. Accounts, servers and worlds are kept. The servers are stopped during the move. How long it takes depends on the size of the worlds and the speed of the network. With only a few servers and no bucket, see [Moving without a bucket](#move-without-bucket).
 
 1. **Prepare the sign-in methods**: on the original host, set up TOTP and a password for the Owner on the **Account** page, and make sure that the encryption key of the off-site copy has been saved. If there is no off-site copy yet, [configure the bucket](#offsite-configure) first.
-2. **Stop and back up all worlds**: open **Maintenance & Backups → Backups → Back up worlds now**, select **All user servers**, turn on **Stop running servers first**, and select **Start backup**. Keep the servers stopped afterwards.
+2. **Stop and back up all worlds**: open **Maintenance & Backups → Backups → Back up worlds now**, select **All user servers**, turn on **Stop running servers first**, and select **Start backup**. Keep the servers stopped afterwards. If the lobby or the login space has been changed, also back up each of them under **Map backups & restore**; see [Maps, plugins and files](/en/guide/player-entry#space-content). Stop the login space before backing it up.
 3. **Copy**: open **Off-site copy**, select **Copy now**, and wait until the time of **Last successful copy** is later than the end of the backup.
 4. **Rebuild on the new host**: follow the [rebuild steps](#rebuild-steps) with **Take over the bucket afterwards** turned on.
 5. **Switch over**: point the DNS records to the new host, and set the domain and the access method as described in [After the rebuild](#rebuild-checks).
 6. **Shut down the original host after checking**: start the servers, join the game, and make sure that worlds and accounts are correct. Then shut down the original host.
 
 Without a domain, the IP address of the new host is the new server address and must be announced to the players.
+
+### Moving without a bucket {#move-without-bucket}
+
+With only a few servers, the worlds can be moved one by one. Accounts, collaborators, scheduled tasks, and the server and platform settings made in the panel are not moved and must be set up again on the new host.
+
+1. On the original host, stop the server, select **Export world** on its **Backups** tab, and wait until the download has finished.
+2. On the new host, [install Felis](/en/guide/deployment#install) and create a server with the same software and game version, with **Start after creation** cleared.
+3. Put the world into the new server as described in [Restoring from a downloaded backup](/en/guide/server-backups#restore-download). For the maximum size of an uploaded file, see [Limits](/en/guide/files#limits) of the file manager.
+4. Start the server, join the game and make sure that the world is correct.
+5. Point the DNS records to the new host or, without a domain, announce its IP address to the players. Then shut down the original host.
 
 ## Rehearsing a rebuild {#rehearsal}
 

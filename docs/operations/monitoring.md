@@ -18,11 +18,17 @@ Felis 自带看门狗，每 5 分钟检查一次平台，出现问题时向所�
 **面板无法打开时**，在主机上执行：
 
 ```bash
-sudo felis status    # 各组件是否运行
-sudo felis doctor    # 执行全部检查，并给出排查方向
+sudo felis status    # 各组件与服务器的状态
+sudo felis logs      # 面板后端服务的日志
 ```
 
-两条命令只读取状态，不修改任何内容，也不发送邮件。`felis doctor` 的输出中，`✓` 表示正常，`!` 表示警告，`✗` 表示严重，`-` 表示未检查；发现问题时退出码为 1，可用于脚本。没有配置邮件服务时，告警一项显示为未检查，不影响退出码。面板服务未运行时，`felis doctor` 无法执行，使用 `felis status` 与 `felis logs`。
+面板的后端服务（`felis-api`）显示为 `Running` 时，再执行全部检查：
+
+```bash
+sudo felis doctor    # 列出问题与排查方向
+```
+
+以上命令只读取状态，不修改任何内容，也不发送邮件。`felis doctor` 的输出中，`✓` 表示正常，`!` 表示警告，`✗` 表示严重，`-` 表示未检查，最后一行为问题总数；发现问题时退出码为 1，可用于脚本。没有配置邮件服务时，告警一项显示为未检查，不影响退出码。
 
 ## 接收告警邮件 {#alerts}
 
@@ -43,7 +49,7 @@ sudo felis doctor    # 执行全部检查，并给出排查方向
 
 ### 暂停或忽略告警 {#alerts-in-panel}
 
-打开「维护与备份 → 状态 → 看门狗告警」：
+打开「维护与备份 → 状态 → 看门狗告警」。尚未配置邮件服务，或所有者的邮箱尚未验证时，此处显示提示，告警仅在面板中列出。
 
 - **计划维护**：暂停告警邮件 1、4 或 24 小时。检查照常进行，告警仍显示在面板中。选择「恢复告警邮件」可提前结束。暂停结束后，尚未解决的问题与暂停期间失败的任务通过邮件发送。
 - **已知问题**：选择「忽略」后，该项告警不再发送邮件，定时任务之后再次失败时同样不发送。选择「恢复提醒」可取消忽略。
@@ -82,10 +88,10 @@ sudo felis doctor    # 执行全部检查，并给出排查方向
 | --- | --- | --- |
 | `smtp_unreachable` | 无法连接邮件服务器 | 核对服务器地址与端口。许多云服务商封锁 25 端口，改用 587 或 465 |
 | `smtp_tls` | 加密连接失败 | 核对端口与证书 |
-| `smtp_auth` | 用户名或密码错误 | 部分邮箱要求使用应用专用密码或授权码 |
+| `smtp_auth` | 用户名或密码错误 | 填写授权码（应用专用密码），并在邮箱设置中开启 SMTP 服务 |
 | `smtp_auth_unencrypted` | 连接未加密，Felis 不发送用户名与密码 | 改用 465 端口或支持 STARTTLS 的服务器；中继无需登录时，清空用户名 |
 | `smtp_sender_refused` | 发件地址未获授权 | 使用该账户允许的发件地址 |
-| `smtp_recipient_refused` | 收件地址被拒绝 | 核对收件地址 |
+| `smtp_recipient_refused` | 测试邮件的收件地址被拒绝。保存时，测试邮件发往发件地址 | 确认发件地址属于该 SMTP 账户，并且可以收信 |
 | `smtp_failed` | 其他错误 | 执行 `sudo felis logs` 查看邮件服务器返回的内容 |
 
 其他问题见[邮件无法送达](/operations/troubleshooting#mail-problems)。
@@ -131,6 +137,8 @@ chmod 600 audit-2025.jsonl
 | 镜像漏洞库超过 72 小时没有更新 | 10 分钟 | 警告 |
 | 系统时钟未同步 | 30 分钟 | 警告 |
 | 节点之间的系统时间相差 90 秒以上 | 5 分钟 | 严重 |
+
+登录空间被手动停止时不发送邮件。玩家进入策略需要登录空间时，`felis doctor` 与面板的健康检查显示警告「登录空间已停止，需要登录或等待的玩家无法进入」，在「管理 → 登录与大厅」（未启用大厅时为「登录空间」）中将其启动。
 
 由于每 5 分钟检查一次，邮件最多比等待时长晚 5 分钟。磁盘与内存只检查看门狗所在的主机，磁盘包括系统盘与保存平台数据的磁盘。`/var` 为独立分区时，名称为 `/` 的一项表示 `/var` 所在分区的用量，根分区不在检查范围内。
 
@@ -240,4 +248,10 @@ sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=velocity --tail=-1
 ```bash
 sudo k3s kubectl -n kube-system get deployment metrics-server
 sudo k3s kubectl top pods -n minecraft
+```
+
+没有运行或长时间未就绪时，将其重启：
+
+```bash
+sudo k3s kubectl -n kube-system rollout restart deployment metrics-server
 ```

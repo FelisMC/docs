@@ -54,13 +54,13 @@ v0.1.0 与 2026-12-12 之前的开发快照不支持保留数据的卸载，脚�
 | --- | --- |
 | `--purge` | 删除 Felis 的全部数据。k3s 中只有 Felis 时，同时卸载 k3s |
 | `--keep-k3s` | 与 `--purge` 一起使用，删除数据但保留 k3s |
-| `--remove-k3s` | 卸载 k3s 及其中的全部程序。不附加 `--purge` 时，数据移动到 `/var/lib/felis/retained/`，仅供手动取回，重新安装时不会使用 |
+| `--remove-k3s` | 卸载 k3s 及其中的全部程序。不附加 `--purge` 时，数据移动到 `/var/lib/felis/retained/`，仅供[手动取回](#retained-worlds)，重新安装时不会使用 |
 | `--no-backup` | 不创建数据库备份 |
 | `--yes` | 不要求确认 |
 
 集群中有多台 k3s 服务器时，`--remove-k3s` 只卸载本机的 k3s，并输出在其他服务器上删除本机节点的命令。不附加 `--purge` 时，对 Felis 的影响取决于存储卷的位置：
 
-- 存储卷位于 Longhorn（例如使用[主控高可用](/guide/distributed#controller-ha)）：Felis 在其他服务器上继续运行。本机上的用户服务器保存世界并停止，其存储卷移动到 `/var/lib/felis/retained/`，仅供手动取回。需要继续使用这些服务器时，先将其[迁移](/guide/distributed#migrate-server)到其他节点。
+- 存储卷位于 Longhorn（例如使用[主控高可用](/guide/distributed#controller-ha)）：Felis 在其他服务器上继续运行。本机上的用户服务器保存世界并停止，其存储卷移动到 `/var/lib/felis/retained/`，仅供[手动取回](#retained-worlds)。需要继续使用这些服务器时，先将其[迁移](/guide/distributed#migrate-server)到其他节点。
 - 存储卷位于服务器的本机磁盘：Felis 从整个集群中移除，全部游戏服务器保存世界并停止。
 
 附加 `--purge` 时，先删除整个集群中 Felis 的命名空间与存储卷；使用主控高可用时，脚本随后列出其余主控，须在这些主控上逐台执行，见[卸载高可用集群](#uninstall-ha)。
@@ -142,8 +142,8 @@ sudo ufw delete allow from 10.43.0.0/16
 
 使用过 Cloudflare Tunnel 且不再重新安装时，在 Cloudflare 中删除：
 
-1. 为 Felis 创建的隧道（Zero Trust → Networks → Tunnels）；
-2. 面板与管理控制台域名（默认为 `console` 与 `op-console`）的 DNS 记录与 Public Hostname；
+1. 为 Felis 创建的隧道（Networking → Tunnels）；
+2. 面板与管理控制台域名（默认为 `console` 与 `op-console`）的 DNS 记录与 Published application；
 3. 管理控制台的 Access 应用。
 
 ## 卸载工作节点 {#uninstall-worker}
@@ -193,4 +193,23 @@ sudo ufw delete allow from 10.43.0.0/16
 使用与原来相同的通道，重新运行[安装命令](/guide/deployment#install)。结果取决于卸载方式：
 
 - **默认卸载后**：账户、服务器、世界与设置全部恢复，无需重新初始化。原安装使用 [`FELIS_NAMESPACE`](/guide/deployment#installer-variables) 指定了命名空间时，须指定相同的值。通过 Helm 修改过的参数须[重新设置](/reference/configuration#helm-values)。卸载中途停止后重新运行安装命令，结果相同。平台包含工作节点时，镜像仓库的地址可能改变，安装器会列出须处理的工作节点与命令，在每台工作节点上执行该命令，工作节点无需重新加入；使用主控高可用时，还须在每台主控上重新运行安装命令。
-- **使用 `--purge` 或 `--remove-k3s` 后**：得到一套全新的平台，须重新[完成初始化](/guide/deployment#setup-wizard)。已配置异地副本时，可以[从异地副本重建](/operations/offsite#rebuild)；下载到电脑的世界须重新[导入](/guide/import-world)。
+- **使用 `--purge` 或 `--remove-k3s` 后**：得到一套全新的平台，须重新[完成初始化](/guide/deployment#setup-wizard)。已配置异地副本时，可以[从异地副本重建](/operations/offsite#rebuild)；下载到电脑的世界须重新[导入](/guide/import-world)。使用 `--remove-k3s` 时保留在主机上的世界，见[取回保留的世界](#retained-worlds)。
+
+### 取回保留的世界 {#retained-worlds}
+
+使用 `--remove-k3s` 且不附加 `--purge` 卸载后，每台服务器的文件位于 `/var/lib/felis/retained/` 下名称以 `world-<服务器>-0` 结尾的目录中，`<服务器>` 为服务器的[标识](/guide/glossary#servers)。服务器原来位于工作节点时，在该工作节点上执行以下命令。取回之前不要使用 `--purge`，它会删除这些目录。
+
+1. 列出保留的目录：
+
+   ```bash
+   sudo find /var/lib/felis/retained -maxdepth 2 -name '*_world-*'
+   ```
+
+2. 将服务器的目录打包，`<目录>` 为第 1 步列出的完整路径。第二条命令应列出世界目录中的 `level.dat`：
+
+   ```bash
+   sudo tar -czf /root/<服务器>.tar.gz -C <目录> .
+   sudo tar -tzf /root/<服务器>.tar.gz | grep 'level\.dat$'
+   ```
+
+3. 将压缩包下载到电脑，按[从下载的备份恢复](/guide/server-backups#restore-download)放入新平台中的服务器。

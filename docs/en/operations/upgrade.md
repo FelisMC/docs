@@ -80,10 +80,10 @@ Running the same install command again is safe, and the installer continues wher
 | `an older version cannot use the database of a newer one` | The release that the command installs is older than the installed version, for example because the command for a release was run on a development snapshot. Felis has not been changed | Run the install command for the same channel as before |
 | `api.github.com did not tell whether … is newer` | A development snapshot is installed, and the host could not read the order of the two versions from api.github.com. Felis has not been changed | Restore access to api.github.com and run the command again, or run it with `--dev`. If the release is known to be newer, add `FELIS_SKIP_VERSION_CHECK=1` after `sudo` |
 | The warning `PostgreSQL was down when this upgrade began` | The database was not running and did not answer within about three minutes, so no database backup was created before the upgrade | No action is needed. After the upgrade, make sure that the database works again, and [create a backup](/en/operations/backup#bundle-schedule) |
-| `pre-upgrade hooks failed` | The database backup before the upgrade failed. The database and the platform components are still on the old version and keep running; k3s may already have been upgraded | See [The database backup is overdue](/en/operations/troubleshooting#database-backup-overdue) |
-| `felis-api did not become Ready in time` | The panel did not start within 5 minutes | Run `sudo felis status` and `sudo felis logs` to find the reason; see [A platform service is down](/en/operations/troubleshooting#services-down) |
+| `pre-upgrade hooks failed` | The database backup before the upgrade failed, or an image needed for this step could not be downloaded. The database and the platform components are still on the old version and keep running; k3s may already have been upgraded | If the installer lists images that could not be downloaded, restore the network access and run the command again. Otherwise see [The database backup is overdue](/en/operations/troubleshooting#database-backup-overdue) |
+| `felis-api did not become Ready in time` | The panel did not start within 20 minutes | First solve the problems the installer lists above this message. If it lists none, images may still be downloading; run the install command again after a few minutes. If the panel still does not start, run `sudo felis status` and `sudo felis logs` to find the reason; see [A platform service is down](/en/operations/troubleshooting#services-down) |
 | `felis-api` stays in the state `Init:` | The structure of the database could not be updated | Run `sudo k3s kubectl -n felis logs deploy/felis-api -c migrate`; see [The database is unavailable](/en/operations/troubleshooting#database-unavailable) |
-| `ErrImagePull` or `ImagePullBackOff` | Images cannot be downloaded from `ghcr.io` or `docker.io` | Restore the network access of the host; see [Ports and firewall](/en/guide/requirements#network) |
+| `some images could not be downloaded`, `ErrImagePull` or `ImagePullBackOff` | Images cannot be downloaded from `ghcr.io` or `docker.io` | Restore the network access of the host, see [Ports and firewall](/en/guide/requirements#network), or [install through a proxy](/en/guide/deployment#proxy) |
 | `Upgrade it, or remove it` | The Helm version on the host is older than 3.14 | Upgrade or remove that Helm, then run the command again |
 | A warning that k3s is more than one minor version behind | k3s can be upgraded only one minor version at a time | See [Upgrading k3s](#k3s) |
 
@@ -180,8 +180,8 @@ The database cannot return to an older major version. If the log shows `database
 | --- | --- |
 | Panel | Stops, the structure of the database is updated, and the new version starts. Pages opened before the upgrade report that the panel was updated, and continue to work after a reload |
 | Game proxy | Restarts and disconnects all players |
-| Login space and lobby | Restart |
-| Servers of users | Keep running, and use the platform components of the new version at their next start. If the new version changes how servers are run, they restart once |
+| Login space | Restarts |
+| Lobby and servers of users | Keep running, and use the platform components of the new version at their next start |
 | Database and image registry | Restart only if the new version replaces their image |
 | Cloudflare connector | If the new version replaces its image, the new connector connects before the old one stops, about a minute after the panel has started; the panel stays reachable |
 
@@ -204,7 +204,7 @@ If the platform uses a development snapshot and the install command is run witho
 2. Downloads the target version and verifies its integrity.
 3. Backs up the platform database (label `pre-migrate`; the latest 10 are kept). If this fails, the upgrade stops. If the daily database backup has been turned off with a Helm value, and in the upgrade that turns it on, this backup is not created; take a snapshot of the host before upgrading.
 4. Updates the components. Settings from the panel and Helm values set earlier are kept.
-5. Updates the structure of the database, starts the panel, and waits up to about 5 minutes for it.
+5. Updates the structure of the database, starts the panel, and waits up to 20 minutes for it.
 6. Copies the Java runtimes needed by servers to the image registry. If no daily backup has finished within the last 24 hours, creates a database backup.
 
 The installer does not check the free disk space.

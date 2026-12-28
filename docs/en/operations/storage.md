@@ -17,8 +17,8 @@ With [controller high availability](/en/guide/distributed#controller-ha), the da
 Run this on the host:
 
 ```bash
-df -h /var/lib/rancher
-df -i /var/lib/rancher
+df -h /var/lib/rancher/k3s
+df -i /var/lib/rancher/k3s
 sudo sh -c 'du -sh /var/lib/rancher/k3s/storage/*' | sort -h | tail
 ```
 
@@ -43,7 +43,7 @@ Choose a method by how quickly it takes effect:
 | Keep fewer daily database backups | **Database backups on this host → Daily backup schedule** | After the next daily backup |
 | Enlarge the disk | [Enlarging the disk](#grow-disk) | When it has been enlarged |
 
-- A shorter number of days applies only to backups created afterwards, and a backup store cap limits only new backups. Neither frees space immediately.
+- A shorter number of days applies only to backups created afterwards. Setting a backup store cap does not free space immediately either; for what happens at the cap, see [Backup store cap](/en/operations/backup#retention).
 - When a server is deleted, its world is archived first, which needs additional space. If space is short, use another method first.
 - After an upgrade to a new major version of PostgreSQL, the old data directory is kept. To delete it, see [PostgreSQL major versions](/en/operations/upgrade#postgresql-major).
 - After the [data has been moved](#move-data) and the platform has run without problems for a day, `/var/lib/rancher/k3s.old` can be deleted.
@@ -237,7 +237,7 @@ The panel restarts briefly after the change. Existing uploads stay where they ar
 
 1. Open **Platform settings → Access and security** and find **Upload storage**.
 2. Under **Storage location**, choose **S3-compatible bucket**.
-3. Fill in **Endpoint**, **Bucket**, **Region** (if the provider requires it), **Access key ID** and **Secret access key**.
+3. Fill in **Endpoint**, **Bucket**, **Region** (if the provider requires it), **Access key ID** and **Secret access key**. For the values used with Tencent Cloud COS, see [Configuring the bucket](/en/operations/offsite#offsite-configure).
 4. Select **Apply storage** and confirm.
 
 Felis first writes and deletes a test object in the bucket. If this check fails, the previous setting is kept. The access key needs permission to read, write and delete in the bucket, and to list and abort multipart uploads. Without the latter, interrupted uploads leave unfinished parts in the bucket. As an alternative, a lifecycle rule of the bucket can abort incomplete multipart uploads automatically.

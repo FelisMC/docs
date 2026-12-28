@@ -80,10 +80,10 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.s
 | `an older version cannot use the database of a newer one` | 安装命令对应的发布版本早于已安装的版本，例如在开发快照上执行了发布版本的命令。Felis 未作任何更改 | 使用与安装时相同的通道重新运行 |
 | `api.github.com did not tell whether … is newer` | 已安装开发快照，而主机无法从 api.github.com 取得两个版本的先后顺序。Felis 未作任何更改 | 恢复对 api.github.com 的访问后重新运行，或附加 `--dev` 运行。确认该发布版本较新时，在 `sudo` 之后加入 `FELIS_SKIP_VERSION_CHECK=1` |
 | `PostgreSQL was down when this upgrade began` 的警告 | 升级开始时数据库没有运行，等待约 3 分钟后仍无响应，因此没有创建升级前的数据库备份 | 无需处理。升级后确认数据库恢复正常，并[立即备份](/operations/backup#bundle-schedule) |
-| `pre-upgrade hooks failed` | 升级前的数据库备份失败。数据库与平台组件仍为原版本并继续运行，k3s 可能已经升级 | 见[数据库备份过期](/operations/troubleshooting#database-backup-overdue) |
-| `felis-api did not become Ready in time` | 面板未能在 5 分钟内启动 | 执行 `sudo felis status` 与 `sudo felis logs` 查看原因，见[平台服务未运行](/operations/troubleshooting#services-down) |
+| `pre-upgrade hooks failed` | 升级前的数据库备份失败，或该步骤所需的镜像未能下载。数据库与平台组件仍为原版本并继续运行，k3s 可能已经升级 | 安装器列出下载失败的镜像时，恢复网络访问后重新运行；其他情况见[数据库备份过期](/operations/troubleshooting#database-backup-overdue) |
+| `felis-api did not become Ready in time` | 面板未能在 20 分钟内启动 | 先处理安装器在上方列出的问题。没有列出时，镜像可能仍在下载，数分钟后重新运行安装命令。仍未启动时，执行 `sudo felis status` 与 `sudo felis logs` 查看原因，见[平台服务未运行](/operations/troubleshooting#services-down) |
 | `felis-api` 停留在 `Init:` 状态 | 数据库结构更新失败 | 执行 `sudo k3s kubectl -n felis logs deploy/felis-api -c migrate`，见[数据库不可用](/operations/troubleshooting#database-unavailable) |
-| `ErrImagePull` 或 `ImagePullBackOff` | 无法从 `ghcr.io` 或 `docker.io` 下载镜像 | 恢复主机的网络访问，见[端口与防火墙](/guide/requirements#network) |
+| `some images could not be downloaded`、`ErrImagePull` 或 `ImagePullBackOff` | 无法从 `ghcr.io` 或 `docker.io` 下载镜像 | 恢复主机的网络访问，见[端口与防火墙](/guide/requirements#network)，或[通过代理安装](/guide/deployment#proxy) |
 | `Upgrade it, or remove it` | 主机上的 Helm 版本低于 3.14 | 升级或移除该 Helm，再重新运行 |
 | k3s 相差超过一个小版本的警告 | k3s 只能逐个小版本升级 | 见[升级 k3s](#k3s) |
 
@@ -180,8 +180,8 @@ sudo k3s kubectl -n felis exec deploy/felis-postgres -c postgres -- rm -rf /var/
 | --- | --- |
 | 面板 | 停止后更新数据库结构，再启动新版本。升级前已打开的页面提示面板已更新，刷新后继续使用 |
 | 游戏代理 | 重新启动，断开全部玩家 |
-| 登录空间与大厅 | 重新启动 |
-| 用户的服务器 | 继续运行，下次启动时使用新版本的平台组件。新版本更改了服务器的运行方式时，重启一次 |
+| 登录空间 | 重新启动 |
+| 大厅与用户的服务器 | 继续运行，下次启动时使用新版本的平台组件 |
 | 数据库与镜像仓库 | 仅在新版本更换其镜像时重新启动 |
 | Cloudflare 连接器 | 新版本更换其镜像时，在面板启动约一分钟后更新：新连接器连上 Cloudflare 后，旧连接器才停止，面板保持可访问 |
 
@@ -204,7 +204,7 @@ sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml helm upgrade felis oci://ghcr.io/felis
 2. 下载目标版本，并核对其完整性。
 3. 备份平台数据库（标签 `pre-migrate`，保留最近 10 份）。失败时停止升级。通过 Helm 参数停用了数据库每日备份时，以及启用该备份的那一次升级，不创建此备份，升级前须准备主机快照。
 4. 更新各组件。沿用面板中的设置与此前设置的 Helm 参数。
-5. 更新数据库结构，启动面板，最长等待约 5 分钟。
+5. 更新数据库结构，启动面板，最长等待 20 分钟。
 6. 将服务器所需的 Java 运行时复制到镜像仓库。最近 24 小时内没有完成过每日备份时，创建一份数据库备份。
 
 安装器不检查剩余磁盘空间。

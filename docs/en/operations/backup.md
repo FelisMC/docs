@@ -14,6 +14,8 @@ The platform automatically backs up the worlds of all servers and its own databa
 | Worlds | All files of each server: worlds, player data, plugins, mods and configuration | Once a day, for servers that players have joined |
 | Platform database | Accounts, server ownership, quotas, platform settings and the audit log | Daily at 03:00, and before every upgrade |
 
+The lobby and the login space are not backed up automatically and are not included in **Back up worlds now**. When changing their maps, plugins or settings, back them up separately; see [Maps, plugins and files](/en/guide/player-entry#space-content).
+
 ::: danger By default, backups are on the same disk as the original data
 If the disk fails, the worlds, the database and the backups of both are lost together. Set up an [off-site copy](/en/operations/offsite), which encrypts the backups and copies them to another location automatically.
 :::
@@ -43,9 +45,9 @@ Before a server is deleted, given up or reclaimed for idleness, its world is arc
 
 1. Prepare a server to receive the world. If there is none, [create one](/en/guide/create-server) with the same software and version as the original server. It does not need to be started.
 2. Open the **Archives** page and find the archive of the original server.
-3. Choose the receiving server under **Restore into** and select **Restore this backup**.
+3. Select **Restore**, choose the receiving server under **Restore into**, and select **Confirm restore**.
 
-The existing world of the receiving server is replaced.
+All existing files of the receiving server are replaced.
 
 Who sees which archives:
 
@@ -161,7 +163,7 @@ The cleanup job runs every 15 minutes. It deletes expired backups, and archives 
 In **Community hosting**, the worlds of servers that nobody has joined for 15 days are archived and removed to free disk space, and the servers are released for other users to claim. In Team operations mode, idle worlds are not reclaimed.
 
 - A removal is announced at least 3 days in advance. From then on, the server list, the console page and the settings page show the removal date.
-- Reminders are sent to the verified e-mail address of the server owner 3 days and 1 day before the removal. Without a mail service, no reminders are sent.
+- Reminders are sent to the verified e-mail address of the server owner 3 days and 1 day before the removal. The subject contains `server released in about …`, and the message states how long the archive is kept and how to restore it. Without a mail service, no reminders are sent.
 - The time starts again when a player joins or the server is claimed.
 - The world is archived before it is removed, and the archive is kept for 90 days by default; see [Archives of deleted servers](#archives). If archiving fails, the world is kept.
 - The login space, the lobby and servers with **Protected server** turned on are never reclaimed.
@@ -210,9 +212,9 @@ A backup contains all files of the server, so even a new Paper server takes abou
 | The server is running, on an ext4 file system | Twice the size of the world, plus 10% of the total disk size |
 | The server is running, on an XFS or Btrfs file system | The size of the world, plus 10% of the total disk size |
 
-If there is not enough space, the backup fails with `not enough free disk for the archive`. The free space is checked while the backup is written as well: when less than 10% of the total disk size is left, the backup stops and the unfinished file is deleted.
+If there is not enough space, the backup fails. The panel shows **Not enough disk space** with the size of the world and the free space, and the task log contains `not enough free disk`. The free space is checked while the backup is written as well: when less than 10% of the total disk size is left, the backup stops and the unfinished file is deleted.
 
-A restore that takes additional space must leave at least 10% of the total disk size free. Otherwise it fails with `not enough free disk to restore`, and the existing world is left unchanged.
+A restore that takes additional space must leave at least 10% of the total disk size free. Otherwise it does not start, and the existing world is left unchanged. The panel shows how much more space is needed, and the task log contains `not enough free disk to restore`.
 
 For ways to free space, see [Storage and disks](/en/operations/storage#free-space).
 
@@ -222,12 +224,12 @@ Depending on the size of the world, a backup or restore may run for 2 to 10 hour
 
 ### Automatic daily backups {#restore-points}
 
-A scheduled backup is created automatically if the previous one is more than 24 hours old and a player has joined the server since then. In the platform settings, these backups are called **Scheduled restore points**. Only one server is backed up at a time on the whole platform. After a failure, the backup is tried again after about 6 hours. If a player tries to join a stopped server during its backup, a maintenance message is shown, and the player can join once the backup has finished.
+A scheduled backup is created automatically if the previous one is more than 24 hours old and a player has joined the server since then. Only one server is backed up at a time on the whole platform. After a failure, the backup is tried again after about 6 hours. If a player tries to join a stopped server during its backup, a maintenance message is shown, and the player can join once the backup has finished.
 
 No scheduled backups are created for:
 
 - servers that failed to start; backups resume once the server has been stopped;
-- servers without an owner in Community hosting.
+- servers in Community hosting that have no owner and are not protected.
 
 ### Limits for manual backups {#manual-backups}
 
@@ -271,4 +273,4 @@ While damaged backups exist, the Owner receives an alert e-mail that lists the s
 
 ### Backup store cap {#retention}
 
-When the total size of the backups reaches the **Backup store cap (GiB)**, manual backups of regular users are paused, and scheduled backups are created only for servers that already have the full number of them, replacing the oldest one. The cap is divided equally among the users who own servers or backups; admins are not limited. The Owner receives an alert e-mail when the cap is reached. Raise the cap, reduce the number of backups kept per server, or delete backups. If the cleanup job has to archive a world before removing it and there is not enough space, it deletes the oldest backups, starting with the owner who uses the most space. Archives of removed servers are not deleted for this reason.
+When the total size of the backups reaches the **Backup store cap (GiB)**, manual backups of regular users are paused, and scheduled backups are created only for servers that already have the full number of them, replacing the oldest one. The cap is divided equally among the users who own servers or backups; admins are not limited. The Owner receives an alert e-mail when the cap is reached. Raise the cap, reduce the number of backups kept per server, or delete backups. Once the cap is reached, the cleanup job deletes the oldest backups, including manual ones, before it archives a world that is about to be removed. It starts with the owner who uses the most space and stops when the total is below the cap. Archives of removed servers are not deleted for this reason.
