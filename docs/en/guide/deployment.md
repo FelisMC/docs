@@ -225,20 +225,20 @@ If the host cannot reach GitHub or Docker Hub directly, Felis can be installed t
 curl -x http://<proxy address> -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy=http://<proxy address> bash -s -- --dev
 ```
 
-k3s and the job that copies the Java runtimes use this proxy as well, and keep it after the installation. Write the install command of a worker node in the same way.
+k3s and the downloads of server software, mods and Java runtimes use this proxy as well, and keep it after the installation. While the proxy cannot be reached, server software and mods are downloaded directly. Write the install command of a worker node in the same way.
 
-- If the proxy program runs on the same host, let it listen on the network address of the host and accept connections from `10.42.0.0/16`, and enter that address, for example `192.168.1.10:7890`. Pods in the cluster cannot reach a proxy at `127.0.0.1`, so with that address the Java runtimes are copied without a proxy.
+- If the proxy program runs on the same host, let it listen on the network address of the host and accept connections from `10.42.0.0/16`, and enter that address, for example `192.168.1.10:7890`. Pods in the cluster cannot reach a proxy at `127.0.0.1`, so with that address server software, mods and Java runtimes are downloaded directly.
 - Special characters in a user name or password are percent-encoded; `#`, for example, is written as `%23`.
 - Private networks and the known cluster nodes are reached without the proxy. If the nodes connect to each other at public addresses, add `no_proxy=` after `https_proxy=…` with a comma-separated list of these networks and node addresses.
 - k3s keeps its proxy settings in `/etc/systemd/system/k3s.service.env`, or `k3s-agent.service.env` on a worker node. If k3s is already on the host, the installer updates this file and restarts k3s; running servers are not affected. If the file does not exist, the installer prints a warning; set the proxy where that service keeps its environment variables.
 
-If Felis was first installed without a proxy, run the same command to switch to one. When Felis is upgraded, the proxy address must again be entered in both places of the install command. Without the second one, the installer downloads directly, while k3s and the copy of the Java runtimes keep the earlier proxy. To change the proxy, enter the new address. To stop using a proxy, run:
+If Felis was first installed without a proxy, run the same command to switch to one. When Felis is upgraded, the proxy address must again be entered in both places of the install command. Without the second one, the installer downloads directly, while k3s and the downloads in the cluster keep the earlier proxy. To change the proxy, enter the new address. To stop using a proxy, run:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy= bash -s -- --dev
 ```
 
-Server software and mods are downloaded by Pods in the cluster and do not use this proxy. The host must still be able to reach their addresses in [Offline environments](#offline-install) directly.
+The verification of player logins, mail and object storage always connect directly. The host must still be able to reach `sessionserver.mojang.com` and `api.mojang.com` directly, as well as the address of a third-party authentication site if one is used.
 
 ### Use a registry mirror {#registry-mirrors}
 

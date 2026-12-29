@@ -18,7 +18,7 @@ Felis configuration has four layers:
 
 ## Installer options {#installer-variables}
 
-The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the public address of the host, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, `cronjobs.buildTools.httpsProxy` when the install command sets `https_proxy`, and the multi-node values once the cluster has a worker node or highly available controllers.
+The flags and environment variables of the install command are listed under [Installer options](/en/guide/deployment#installer-variables). Every run of the installer deploys the chart with `helm upgrade --install --reset-then-reuse-values`, keeping the Helm values set earlier, and passes only the public address of the host, the game servers' egress deny list, `velocity.lobbyEula=true` with `--accept-eula`, `downloads.httpsProxy` when the install command sets `https_proxy`, and the multi-node values once the cluster has a worker node or highly available controllers.
 
 ## Helm values {#helm-values}
 
@@ -43,7 +43,7 @@ The flags and environment variables of the install command are listed under [Ins
 | `velocity.xmx` | `512M` | The game proxy's heap ceiling. Once a ceiling is set in the panel, the panel's value applies; see [Game proxy memory](/en/guide/requirements#proxy-heap). |
 | `velocity.lobbyEula` | `false` | Accepts the Minecraft EULA and starts the lobby at install time, the same as the install command's `--accept-eula`. |
 | `cronjobs.<task>.enabled`, `cronjobs.<task>.schedule` | See [Scheduled tasks](/en/operations/#scheduled-tasks) | The switch and cron expression of the scheduled tasks `dbBackup`, `watchdog`, `updateCheck`, `buildTools`, `reaper` and `offsite`. `dbBackup` also needs `backups.enabled`. Once the daily database backup time is set in the panel, `cronjobs.dbBackup.schedule` no longer applies; see [Time and number of backups](/en/operations/backup#daily-schedule). |
-| `cronjobs.buildTools.httpsProxy` | Empty | The proxy used to copy the Java runtimes and build tools, for example `http://192.168.1.10:7890`. Pods in the cluster must be able to reach it. The installer sets it when the install command sets `https_proxy`, and it is kept in the Secret `felis-build-tools-proxy`; see [Install through a proxy](/en/guide/deployment#proxy). |
+| `downloads.httpsProxy` | Empty | The proxy used to download server software, mods, Java runtimes and build tools and to check for new versions, for example `http://192.168.1.10:7890`. Pods in the cluster must be able to reach it. The installer sets it when the install command sets `https_proxy`, and it is kept in the Secret `felis-download-proxy`; see [Install through a proxy](/en/guide/deployment#proxy). |
 | `networkPolicies.serverEgressAllowCIDRs` | Empty | Additional ranges game servers may reach; see [Network isolation](/en/reference/architecture#network-isolation). |
 | `networkPolicies.velocityCIDRs` | Empty | Additional ranges that may reach game server port 25565, such as a proxy outside the cluster. |
 | `networkPolicies.packageSourceCIDRs` | Empty | External package source ranges build Pods may reach. When empty, build Pods cannot reach the internet. |
@@ -290,7 +290,7 @@ The following Secrets are in the `felis` namespace. Unless the table says otherw
 | `felis-offsite` | The access key of the off-site bucket and the encryption key of the copies, written by the panel; see [Encryption key](/en/operations/offsite#offsite-key). |
 | `felis-archive-key` | The key for the world archive service; the `minecraft` namespace holds another copy. |
 | `felis-cloudflared` | The Cloudflare Tunnel token, written by the panel when that access method is used. |
-| `felis-build-tools-proxy` | The address of the proxy used to copy the Java runtimes and build tools, including any user name and password in it. It exists only while `cronjobs.buildTools.httpsProxy` is set. |
+| `felis-download-proxy` | The address of the proxy used to download server software, mods, Java runtimes and build tools, including any user name and password in it. It exists only while `downloads.httpsProxy` is set. |
 
 ::: danger
 These Secrets, and every database bundle, give full control of the installation. Never copy them to an untrusted place, and never paste their contents into a request for help.

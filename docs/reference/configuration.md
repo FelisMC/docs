@@ -18,7 +18,7 @@ Felis 的配置分为四层：
 
 ## 安装选项 {#installer-variables}
 
-安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入主机的公网地址、游戏服务器的出站拒绝列表、带 `--accept-eula` 时的 `velocity.lobbyEula=true`、安装命令设置了 `https_proxy` 时的 `cronjobs.buildTools.httpsProxy`，以及集群中有工作节点或控制节点高可用时的多机模式参数。
+安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入主机的公网地址、游戏服务器的出站拒绝列表、带 `--accept-eula` 时的 `velocity.lobbyEula=true`、安装命令设置了 `https_proxy` 时的 `downloads.httpsProxy`，以及集群中有工作节点或控制节点高可用时的多机模式参数。
 
 ## Helm 参数 {#helm-values}
 
@@ -43,7 +43,7 @@ Felis 的配置分为四层：
 | `velocity.xmx` | `512M` | 游戏代理的堆内存上限。在面板中设置过内存上限后以面板的值为准，见[调整游戏代理内存](/guide/requirements#proxy-heap)。 |
 | `velocity.lobbyEula` | `false` | 同意 Minecraft EULA 并在安装时启动正式大厅，等同于安装命令的 `--accept-eula`。 |
 | `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper`、`offsite` 的开关与 cron 表达式。`dbBackup` 还须开启 `backups.enabled`。在面板中设置过数据库每日备份时间后，`cronjobs.dbBackup.schedule` 不再生效，见[修改备份时间与份数](/operations/backup#daily-schedule)。 |
-| `cronjobs.buildTools.httpsProxy` | 空 | 同步 Java 运行时与构建工具时使用的代理，例如 `http://192.168.1.10:7890`，须能从集群内的 Pod 访问。安装命令设置了 `https_proxy` 时由安装器填写，保存在 Secret `felis-build-tools-proxy` 中，见[通过代理安装](/guide/deployment#proxy)。 |
+| `downloads.httpsProxy` | 空 | 下载服务端软件、模组、Java 运行时与构建工具以及检查新版本时使用的代理，例如 `http://192.168.1.10:7890`，须能从集群内的 Pod 访问。安装命令设置了 `https_proxy` 时由安装器填写，保存在 Secret `felis-download-proxy` 中，见[通过代理安装](/guide/deployment#proxy)。 |
 | `networkPolicies.serverEgressAllowCIDRs` | 空 | 允许游戏服务器访问的额外网段，见[网络隔离](/reference/architecture#network-isolation)。 |
 | `networkPolicies.velocityCIDRs` | 空 | 允许访问游戏服务器端口 25565 的额外网段，例如集群外的代理。 |
 | `networkPolicies.packageSourceCIDRs` | 空 | 构建 Pod 可以访问的外部软件源网段。为空时构建 Pod 无法访问外网。 |
@@ -290,7 +290,7 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `felis-offsite` | 异地副本存储桶的访问密钥与副本的加密密钥，由面板写入，见[加密密钥](/operations/offsite#offsite-key)。 |
 | `felis-archive-key` | 访问世界归档服务的密钥，`minecraft` 命名空间中另有一份。 |
 | `felis-cloudflared` | Cloudflare Tunnel 的令牌，使用该访问方式时由面板写入。 |
-| `felis-build-tools-proxy` | 同步 Java 运行时与构建工具所用的代理地址，包括其中的用户名与密码。仅在设置了 `cronjobs.buildTools.httpsProxy` 时存在。 |
+| `felis-download-proxy` | 下载服务端软件、模组、Java 运行时与构建工具所用的代理地址，包括其中的用户名与密码。仅在设置了 `downloads.httpsProxy` 时存在。 |
 
 ::: danger 危险
 上述 Secret 以及每个数据库备份包都可用于完全控制本安装。切勿将其复制到不可信的位置，也切勿把其内容粘贴到求助信息中。
