@@ -63,12 +63,6 @@ The steps for LittleSkin and HMCL are:
 
 For another site, add an authentication server in the launcher and enter the Yggdrasil API address provided by that site. The address of LittleSkin is `https://littleskin.cn/api/yggdrasil`.
 
-To connect with Minecraft 1.19 to 1.19.2 and an account from a site such as LittleSkin, add this entry to the JVM arguments in the launcher and restart the game:
-
-```text
--Dauthlibinjector.profileKey=disabled
-```
-
 If the profile name is the same as that of a player with a Minecraft account or of a profile on another site, the name in the game may have a prefix, for example `LS_Steve`. If that name is taken as well, the first six characters of the UUID are added. For the rules, see [Adding a third-party authentication site](/en/guide/player-entry#add-auth-source).
 
 ## Client version {#client-version}

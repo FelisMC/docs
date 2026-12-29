@@ -30,6 +30,7 @@ After saving on a running server, restart it before running `whitelist on`, `whi
 | Game rules | Allow flight | `allow-flight` | Enable it when flight plugins or mods are used, so that players are not kicked |
 | Players | Maximum players | `max-players` | Felis sets no limit; the practical number depends on memory and CPU |
 | Players | Whitelist | `white-list` | The list itself is described in [Whitelist](/en/guide/server-players#whitelist) |
+| Players | Require signed player profiles | `enforce-secure-profile` | Off on new servers. When it is on, Paper and Purpur block the chat of accounts from third-party authentication sites and of clients on 1.19.2 or earlier; if the server runs 1.19 to 1.19.2, these players cannot join |
 | World | Spawn protection radius (blocks) | `spawn-protection` | With `0`, regular players can build at the spawn point |
 | World | World seed | `level-seed` | Applies to newly generated worlds only; see [Changing the world seed](#seed) |
 | World | World directory | `level-name` | The name of the world folder, `world` by default |

@@ -29,7 +29,7 @@ searchWords:
 | --- | --- |
 | 未知的主机（Unknown host） | 核对地址拼写，并确认域名的 DNS 记录指向主机，见 [DNS](/guide/requirements#dns)。 |
 | 无效会话（Invalid session），或「平台没有认可这个账号。……」 | 重新登录启动器后重试。离线账号无法连接；使用第三方认证站账号时，平台须先[添加该认证站](/guide/player-entry#add-auth-source)，见[第三方认证站账号](/guide/players#no-premium-account)。账号与认证站均正常时，由平台所有者确认该游戏身份不在[全局黑名单](/guide/player-entry#blacklist)中。 |
-| 缺少个人资料公钥，或公钥签名无效（Missing profile public key / Invalid signature for profile public key） | Minecraft 1.19 至 1.19.2 使用第三方认证站账号时出现。在启动器中添加一项 JVM 参数，见[第三方认证站账号](/guide/players#no-premium-account)。 |
+| 缺少个人资料公钥（Missing profile public key），或聊天已被禁用（Chat disabled due to missing profile public key） | 服务器要求玩家资料由 Mojang 签名，第三方认证站账号与 1.19.2 及更早版本的客户端没有该签名。在 [`server.properties`](/guide/game-settings#common-settings) 中关闭「要求签名玩家资料」，再重启服务器。 |
 | 认证服务器正在维护（Authentication servers are down） | 稍后重试。使用第三方认证站时，在「平台 → 认证源」中选择「测试连接」，检查该认证站是否可用。 |
 | 客户端版本过旧或过新（Outdated client / Outdated server） | 换用服务器的游戏版本。 |
 | You are logging in too fast, try again later. | 同一公网 IP 的两次登录间隔须不少于半秒。重新连接即可。 |
@@ -57,7 +57,7 @@ searchWords:
 | 「X」没有在运行，你不在它的唤醒名单中，不能启动它。…… | 自动启动策略只允许名单中的玩家启动。 | 由服主启动服务器。玩家在服务器运行时加入一次，即自动列入[唤醒名单](/guide/server-power#wake-list)；权限已被取消的，由服主选择「重新允许」。服主执行 `/link` [关联账户](/guide/account#account-linking)。 |
 | 「X」没有在运行，也还没有服主。…… | 服务器尚未被认领。 | 在面板中[认领服务器](/guide/create-server#claim)后启动，或由管理员启动。 |
 | 「X」没有在运行，只有管理员和协作者能启动它。…… | 服务器没有服主，且不开放认领。 | 由管理员或协作者启动服务器。 |
-| 「X」正在维护（回档、备份或改文件），请稍后再试。 | 服务器正在备份、恢复或修改文件。 | 稍后重试。持续出现时，见[世界正被占用](/operations/troubleshooting#world-busy)。 |
+| 「X」正在维护（回档或迁移），请稍后再试。 | 服务器正在恢复备份，或正在迁移到其他节点。 | 稍后重试。持续出现时，见[世界正被占用](/operations/troubleshooting#world-busy)。 |
 | 同时运行的服务器已达上限，暂时无法启动「X」。…… | 同时运行的服务器数量已达上限。 | 停止其他服务器，或调整[同时运行的服务器上限](/guide/platform-settings#wake-policy)。 |
 | 主机内存或 CPU 不足，「X」没能启动。…… | 主机剩余的内存或 CPU 不足以运行这台服务器。 | 停止其他服务器，或调低这台服务器的内存，再在面板中重新启动，见[主机内存不足](/guide/server-problems#host-memory)。 |
 | 「X」启动失败或崩溃后已停止，不再自动启动。服主可以在面板查看原因后重新启动。 | 服务器多次启动失败，或因连续崩溃而停止。 | 见[服务器无法启动](/guide/server-problems)。 |
@@ -80,6 +80,7 @@ searchWords:
 - 「「X」不久前刚启动过，启动冷却结束后会自动启动，就绪后把你传送过去。」
 - 「「X」仍处于启动冷却中，冷却结束后会自动启动，就绪后把你传送过去。」
 - 「「X」正在停止，停止后会自动重新启动，就绪后把你传送过去。」
+- 「「X」正在备份或保存文件，完成后会自动启动，就绪后把你传送过去。」
 - 「没能连上「X」，稍后自动重试……」
 - 「Felis 服务暂时不可用，你仍在排队等待「X」，服务恢复且服务器就绪后会自动把你传送过去。」
 - 「「X」正在等主机空出内存或 CPU（已等 N 分钟），空出后会继续启动并把你传送过去。……」停止其他服务器可以缩短等待，见[主机内存不足](/guide/server-problems#host-memory)。

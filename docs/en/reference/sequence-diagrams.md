@@ -9,7 +9,7 @@ This page shows three Felis flows that span several components as sequence diagr
 
 ## Join and wake {#join-and-wake}
 
-When a player pings the server list, the game proxy reads only its cache and never wakes a server. When the player joins, the game proxy finds the target server by hostname: a ready server is joined directly; otherwise the game proxy requests a wake, holds the player in the lobby or the login space, polls the server's status, transfers the player once the server is ready, and reports the join. When the wake request returns `429` because of the cooldown, the player waits as well, and the proxy repeats the request every 10 seconds; when it is refused for another reason, the proxy tells the player why and does not queue them.
+When a player pings the server list, the game proxy reads only its cache and never wakes a server. When the player joins, the game proxy finds the target server by hostname: a ready server is joined directly; otherwise the game proxy requests a wake, holds the player in the lobby or the login space, polls the server's status, transfers the player once the server is ready, and reports the join. When the wake request returns `429` because of the cooldown or a running backup, the player waits as well, and the proxy repeats the request every 10 seconds; when it is refused for another reason, the proxy tells the player why and does not queue them.
 
 The diagram starts after the player has been authenticated and applies to platforms where the option [When the destination is offline](/en/guide/player-entry#entry-offline) is **Start automatically and wait**; a player who has not linked an account passes through the login space first; see [Login space image](/en/reference/limbo#login-flow).
 

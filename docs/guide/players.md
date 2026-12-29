@@ -62,12 +62,6 @@ Felis 不接受离线账号（通常称为「盗版」）。没有 Mojang／Micr
 
 使用其他认证站时，在启动器中添加认证服务器，填写该认证站提供的 Yggdrasil API 地址。LittleSkin 的地址为 `https://littleskin.cn/api/yggdrasil`。
 
-使用 LittleSkin 等认证站的账号，并以 Minecraft 1.19 至 1.19.2 连接时，在启动器的 Java 虚拟机参数中添加以下一项，再重新启动游戏：
-
-```text
--Dauthlibinjector.profileKey=disabled
-```
-
 角色名与某个正版玩家或另一认证站的角色重名时，游戏内名称可能带有前缀，例如 `LS_Steve`；该名称也已被使用时，末尾另外添加 UUID 的前六位。规则见[添加第三方认证站](/guide/player-entry#add-auth-source)。
 
 ## 客户端版本 {#client-version}

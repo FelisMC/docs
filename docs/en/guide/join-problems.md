@@ -29,7 +29,7 @@ The message is "Connection timed out" or "Connection refused", or the server lis
 | --- | --- |
 | "Unknown host" | Check the spelling of the address, and confirm that the DNS record of the domain points to the host; see [DNS](/en/guide/requirements#dns). |
 | "Invalid session", or "This platform did not accept your account. …" | Sign in to the launcher again and retry. Offline accounts cannot connect. For an account from a third-party authentication site, the platform must have [added that site](/en/guide/player-entry#add-auth-source); see [Accounts from third-party authentication sites](/en/guide/players#no-premium-account). If the account and the site are in order, the platform Owner checks that the game identity is not on the [global blacklist](/en/guide/player-entry#blacklist). |
-| "Missing profile public key" or "Invalid signature for profile public key" | Occurs on Minecraft 1.19 to 1.19.2 with an account from a third-party authentication site. Add a JVM argument in the launcher; see [Accounts from third-party authentication sites](/en/guide/players#no-premium-account). |
+| "Missing profile public key" or "Chat disabled due to missing profile public key" | The server requires player profiles signed by Mojang, which accounts from third-party authentication sites and clients on 1.19.2 or earlier do not have. Turn off **Require signed player profiles** in [`server.properties`](/en/guide/game-settings#common-settings) and restart the server. |
 | "Authentication servers are down" | Try again later. For a third-party authentication site, select **Test connection** under **Platform → Authentication sources** to check whether the site is available. |
 | "Outdated client" or "Outdated server" | Use the game version of the server. |
 | "You are logging in too fast, try again later." | Two sign-ins from the same public IP must be at least half a second apart. Connect again. |
@@ -57,7 +57,7 @@ The message is "Connection timed out" or "Connection refused", or the server lis
 | « X » isn't running, and you're not on its wake list, so you can't start it. … | The autostart policy lets only the players on the list start the server. | The owner starts the server. Joining once while the server is running puts the player on the [wake list](/en/guide/server-power#wake-list) automatically; if the permission was revoked, the owner allows it again there. The owner runs `/link` to [link the account](/en/guide/account#account-linking). |
 | « X » isn't running and has no owner yet. … | Nobody has claimed the server. | [Claim the server](/en/guide/create-server#claim) in the panel and start it, or have an admin start it. |
 | « X » isn't running, and only administrators and its collaborators can start it. … | The server has no owner and is not open for claiming. | An admin or a collaborator starts the server. |
-| « X » is under maintenance (restore, backup or file edit). Please try again shortly. | A backup, restore or file change is in progress. | Try again later. If it continues, see [The world is in use](/en/operations/troubleshooting#world-busy). |
+| « X » is under maintenance (restore or migration). Please try again shortly. | A backup is being restored, or the server is moving to another node. | Try again later. If it continues, see [The world is in use](/en/operations/troubleshooting#world-busy). |
 | The limit on running servers has been reached, so « X » can't start right now. … | The number of running servers has reached its limit. | Stop other servers, or change the [running server limit](/en/guide/platform-settings#wake-policy). |
 | « X » couldn't start: the host is short of memory or CPU. … | The host does not have enough free memory or CPU for this server. | Stop other servers or lower the memory of this server, then start it again in the panel; see [Not enough memory on the host](/en/guide/server-problems#host-memory). |
 | « X » failed to start or stopped after crashing, and is no longer started automatically. The owner can check the reason in the panel and start it again. | The server failed to start several times, or stopped after repeated crashes. | See [Server does not start](/en/guide/server-problems). |
@@ -80,6 +80,7 @@ These messages mean that the server is starting. Stay connected:
 - "« X » was started not long ago. It starts again once the start cooldown ends, and you'll be moved in when it's ready."
 - "« X » is still in its start cooldown. It starts once the cooldown ends, and you'll be moved in when it's ready."
 - "« X » is shutting down. It starts again afterwards, and you'll be moved in when it's ready."
+- "« X » is being backed up or having files saved. It starts afterwards, and you'll be moved in when it's ready."
 - "Couldn't reach « X »; trying again shortly…"
 - "Felis is temporarily unavailable. You're still waiting for « X » and will be moved in when it's ready."
 - "« X » is waiting for the host to free memory or CPU (N min so far). …" Stopping other servers shortens the wait; see [Not enough memory on the host](/en/guide/server-problems#host-memory).

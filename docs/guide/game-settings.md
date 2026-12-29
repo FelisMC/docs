@@ -30,6 +30,7 @@ searchWords:
 | 游戏规则 | 允许飞行 | `allow-flight` | 使用飞行类插件或模组时启用，避免玩家被踢出 |
 | 玩家 | 最大玩家数 | `max-players` | Felis 不设上限，实际人数取决于内存与 CPU |
 | 玩家 | 白名单 | `white-list` | 名单的管理见[白名单](/guide/server-players#whitelist) |
+| 玩家 | 要求签名玩家资料 | `enforce-secure-profile` | 新建的服务器默认关闭。在 Paper 与 Purpur 上启用后，第三方认证站账号与 1.19.2 及更早版本的客户端无法聊天；服务器版本为 1.19 至 1.19.2 时，这些玩家无法加入 |
 | 世界 | 出生点保护半径（方块） | `spawn-protection` | 设为 `0` 后，普通玩家可以在出生点建造 |
 | 世界 | 世界种子 | `level-seed` | 仅对新生成的世界生效，见[更换世界种子](#seed) |
 | 世界 | 世界目录 | `level-name` | 世界文件夹的名称，默认为 `world` |

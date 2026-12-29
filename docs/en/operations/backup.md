@@ -227,7 +227,7 @@ Depending on the size of the world, a backup or restore may run for 2 to 10 hour
 
 ### Automatic daily backups {#restore-points}
 
-A backup is created automatically if the previous automatic backup is more than 24 hours old and a player has joined the server since then. Only one server is backed up at a time on the whole platform. After a failure, the backup is tried again after about 6 hours. If a player tries to join a stopped server during its backup, a maintenance message is shown, and the player can join once the backup has finished.
+A backup is created automatically if the previous automatic backup is more than 24 hours old and a player has joined the server since then. Only one server is backed up at a time on the whole platform. After a failure, the backup is tried again after about 6 hours. A player who joins a stopped server during its backup waits in the waiting space; the server starts when the backup has finished, and the player is moved in.
 
 No automatic backups are created for:
 
