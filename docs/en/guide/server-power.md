@@ -23,9 +23,11 @@ Entering `stop` in the console has the same effect. When `/stop` is run in the g
 
 ## Restarting {#restart}
 
-Select **Restart** and confirm. The server saves the world and starts again. Online players are disconnected at once, without an in-game notice or countdown; to warn them first, send an announcement with `say` in the console. Changes to plugins, mods and most settings take effect after a restart.
+Select **Restart** and confirm. The server disconnects online players, saves the world and starts again. Changes to plugins, mods and most settings take effect after a restart.
 
-Entering `restart` in the console has the same effect.
+If players are online, the confirmation offers **Send an in-game notice and restart after 30 seconds**. During the countdown, **Cancel restart** keeps the server running, and players are told in the game that the restart was called off. When the option is not selected, the server restarts at once.
+
+Entering `restart` in the console restarts the server at once, without a notice.
 
 On Spigot, Paper and software derived from them, a restart issued by a plugin or by `/restart` in the game also starts the server again. It does not apply changes made in the panel to memory, CPU or version; these take effect the next time the server is restarted or started from the panel. When a plugin or mod only shuts the process down, the server stops and does not start again.
 
