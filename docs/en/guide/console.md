@@ -26,7 +26,7 @@ Common commands:
 
 For more commands, see [Game commands](/en/guide/game-settings#commands). Collaborators at the **Operator** level cannot run `op`, `deop`, `lp` and other permission commands, including indirectly through `execute`, clickable text or command blocks. Commands that can hide one also require the **Manager** level: `data modify` and `data merge` on blocks or storage, copied entity data, and backslashes in item, block or text data.
 
-`stop` and `restart` have the same effect as the **Stop** and **Restart** buttons; see [Starting, stopping and hibernation](/en/guide/server-power#stop). While a backup is copying the world, commands other than `stop` are refused; send them again once the copy is complete.
+`stop` and `restart` have the same effect as the **Stop** and **Restart** buttons; see [Starting, stopping and hibernation](/en/guide/server-power#stop). While a backup is copying the world, `restart`, `save-all`, `save-on` and `save-off` are refused; send them again once the copy is complete.
 
 If the connection is lost after a command is sent, the panel keeps the text and reports that the result is unknown. Check the log to see whether the command ran before sending it again.
 
