@@ -45,7 +45,7 @@ In a [multi-node deployment](/en/guide/distributed), a world on a lost node cann
 
 An archive contains worlds, plugins, mods and configuration. Panel settings such as memory, autostart policy and collaborators must be entered again. Archives are permanently deleted after the time shown under **Expires**.
 
-To only save the world to a computer, restore it into a server as described above, then select **Export world** on the **Backups** tab of that server.
+To only save the world to a computer, select the download button of the archive under **Archives**; no server is needed. Everyone who can see an archive can download it, and the file has the same contents as a [downloaded backup](/en/guide/server-backups#download). Keep the page open while the download is prepared; it can be closed once the transfer has started.
 
 ## Servers nobody joins {#idle-removal}
 

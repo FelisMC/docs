@@ -55,6 +55,8 @@ Who sees which archives:
 - Admins see all archives except those of servers that were [protected](/en/guide/servers#permissions) when they were deleted.
 - Other users see only the archives of servers they used to own.
 
+Everyone who sees an archive can download it: select **Download backup** next to the archive to save the world as a `.tar.gz` file.
+
 **Delete backup** deletes an archive permanently. It may be the only copy of the world and cannot be recovered afterwards.
 
 ## Backups of the platform database {#database-backups}
