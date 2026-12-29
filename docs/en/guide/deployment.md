@@ -210,7 +210,7 @@ Offline installation is not supported. A host with restricted outbound access mu
 | `launcher.mojang.com`, `piston-meta.mojang.com`, `piston-data.mojang.com`, `libraries.minecraft.net` | Vanilla Minecraft server |
 | `fill.papermc.io`, `fill-data.papermc.io`, `api.purpurmc.org` | Paper and Purpur |
 | `meta.fabricmc.net`, `maven.fabricmc.net`, `meta.quiltmc.org`, `maven.quiltmc.org` | Fabric and Quilt |
-| `files.minecraftforge.net`, `maven.minecraftforge.net`, `maven.neoforged.net` | Forge and NeoForge |
+| `files.minecraftforge.net`, `maven.minecraftforge.net`, `maven.creeperhost.net`, `maven.neoforged.net` | Forge and NeoForge |
 | `api.modrinth.com`, `cdn.modrinth.com` | Mods needed to connect to the game proxy |
 | `repo1.maven.org`, `repo.maven.apache.org` | Libraries needed by the server software |
 | `api.github.com` | Checking for new versions of Felis, and comparing a development snapshot with a release |

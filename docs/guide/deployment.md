@@ -210,7 +210,7 @@ k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 | `launcher.mojang.com`、`piston-meta.mojang.com`、`piston-data.mojang.com`、`libraries.minecraft.net` | Minecraft 原版服务端 |
 | `fill.papermc.io`、`fill-data.papermc.io`、`api.purpurmc.org` | Paper 与 Purpur |
 | `meta.fabricmc.net`、`maven.fabricmc.net`、`meta.quiltmc.org`、`maven.quiltmc.org` | Fabric 与 Quilt |
-| `files.minecraftforge.net`、`maven.minecraftforge.net`、`maven.neoforged.net` | Forge 与 NeoForge |
+| `files.minecraftforge.net`、`maven.minecraftforge.net`、`maven.creeperhost.net`、`maven.neoforged.net` | Forge 与 NeoForge |
 | `api.modrinth.com`、`cdn.modrinth.com` | 接入游戏代理所需的模组 |
 | `repo1.maven.org`、`repo.maven.apache.org` | 服务端所需的依赖库 |
 | `api.github.com` | 检查 Felis 的新版本，并比较开发快照与发布版本的先后 |
