@@ -638,7 +638,7 @@ sudo k3s kubectl -n minecraft logs <服务器>-0 -c install-server
    sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50
    ```
 
-2. 日志出现 `timeout`、`connection reset` 或 `connection refused` 时，主机无法访问 Docker Hub。按[通过代理安装](/guide/deployment#proxy)重新运行安装命令，或按[无法访问互联网的主机](#offline-build-tools)手动推送 `mirror/eclipse-temurin`。
+2. 日志出现 `timeout`、`connection reset` 或 `connection refused` 时，主机无法访问 Docker Hub。按[通过代理安装](/guide/deployment#proxy)或[使用镜像加速地址](/guide/deployment#registry-mirrors)重新运行安装命令，或按[无法访问互联网的主机](#offline-build-tools)手动推送 `mirror/eclipse-temurin`。
 3. 重新执行复制，完成后再次创建服务器或保存服务端设置：
 
    ```bash
@@ -1210,7 +1210,7 @@ sudo sysctl --system
 
 #### 无法访问互联网的主机 {#offline-build-tools}
 
-在可以访问互联网的计算机上获取以下镜像，再推送到内部镜像仓库。未启用自定义容器镜像时，只需推送 `eclipse-temurin`。镜像的处理器架构须与主机相同。`registries.yaml` 中为 `docker.io` 设置的镜像源仅用于 k3s 拉取镜像，自动复制任务直接访问来源地址。
+在可以访问互联网的计算机上获取以下镜像，再推送到内部镜像仓库。未启用自定义容器镜像时，只需推送 `eclipse-temurin`。镜像的处理器架构须与主机相同。来源为 `docker.io` 的镜像可以经[加速地址](/guide/deployment#registry-mirrors)自动复制，主机能访问加速地址时无需手动推送。
 
 | 内部名称 | 来源 |
 | --- | --- |
@@ -1261,7 +1261,7 @@ sudo sysctl --system
 
 #### 手动添加镜像仓库地址 {#registries-yaml}
 
-`/etc/rancher/k3s/registries.yaml` 中有其他镜像源时，安装器保持该文件不变。编辑该文件，在已有的 `mirrors:` 之下加入以下条目，`<地址>` 为上述命令显示的 IP 地址：
+`/etc/rancher/k3s/registries.yaml` 含有[其他设置](/guide/deployment#own-registries-yaml)时，安装器保持该文件不变。编辑该文件，在已有的 `mirrors:` 之下加入以下条目，`<地址>` 为上述命令显示的 IP 地址：
 
 ```yaml
 mirrors:

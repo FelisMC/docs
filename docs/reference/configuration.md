@@ -18,7 +18,7 @@ Felis 的配置分为四层：
 
 ## 安装选项 {#installer-variables}
 
-安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入主机的公网地址、游戏服务器的出站拒绝列表、带 `--accept-eula` 时的 `velocity.lobbyEula=true`、安装命令设置了 `https_proxy` 时的 `downloads.httpsProxy`，以及集群中有工作节点或控制节点高可用时的多机模式参数。
+安装命令的参数与环境变量见[安装选项](/guide/deployment#installer-variables)。安装器每次运行都以 `helm upgrade --install --reset-then-reuse-values` 部署 chart，沿用此前设置的 Helm 参数，只传入主机的公网地址、游戏服务器的出站拒绝列表、带 `--accept-eula` 时的 `velocity.lobbyEula=true`、安装命令设置了 `https_proxy` 时的 `downloads.httpsProxy`、主机设置了 Docker Hub 加速地址时的 `downloads.dockerMirror`，以及集群中有工作节点或控制节点高可用时的多机模式参数。
 
 ## Helm 参数 {#helm-values}
 
@@ -44,6 +44,7 @@ Felis 的配置分为四层：
 | `velocity.lobbyEula` | `false` | 同意 Minecraft EULA 并在安装时启动正式大厅，等同于安装命令的 `--accept-eula`。 |
 | `cronjobs.<任务>.enabled`、`cronjobs.<任务>.schedule` | 见[定时任务](/operations/#scheduled-tasks) | 定时任务 `dbBackup`、`watchdog`、`updateCheck`、`buildTools`、`reaper`、`offsite` 的开关与 cron 表达式。`dbBackup` 还须开启 `backups.enabled`。在面板中设置过数据库每日备份时间后，`cronjobs.dbBackup.schedule` 不再生效，见[修改备份时间与份数](/operations/backup#daily-schedule)。 |
 | `downloads.httpsProxy` | 空 | 下载服务端软件、模组、Java 运行时与构建工具以及检查新版本时使用的代理，例如 `http://192.168.1.10:7890`，须能从集群内的 Pod 访问。安装命令设置了 `https_proxy` 时由安装器填写，保存在 Secret `felis-download-proxy` 中，见[通过代理安装](/guide/deployment#proxy)。 |
+| `downloads.dockerMirror` | 空 | 同步 Java 运行时与构建工具时优先使用的 Docker Hub 加速地址，例如 `https://mirror.example.com`，须能从集群内的 Pod 访问。由安装选项 `--docker-mirror` 设置，见[使用镜像加速地址](/guide/deployment#registry-mirrors)。 |
 | `networkPolicies.serverEgressAllowCIDRs` | 空 | 允许游戏服务器访问的额外网段，见[网络隔离](/reference/architecture#network-isolation)。 |
 | `networkPolicies.velocityCIDRs` | 空 | 允许访问游戏服务器端口 25565 的额外网段，例如集群外的代理。 |
 | `networkPolicies.packageSourceCIDRs` | 空 | 构建 Pod 可以访问的外部软件源网段。为空时构建 Pod 无法访问外网。 |

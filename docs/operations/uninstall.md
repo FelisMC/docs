@@ -82,7 +82,7 @@ v0.1.0 与 2026-12-12 之前的开发快照不支持保留数据的卸载，脚�
 | `/var/lib/felis` | 保留 | 保留 | 删除 |
 | Helm | 保留 | 保留 | 保留 |
 
-各方式都会移除 `felis` 命令、安装器写入的 k3s 配置、安装器在 firewalld 或 ufw 中为面板与游戏开放的端口（默认为 30443 与 25565），以及安装器创建的[交换文件](/guide/requirements#swap)。交换文件中的内容超出主机的可用内存时，脚本保留该文件，并输出重启后用于移除它的命令。自行添加的交换空间，以及自行添加的防火墙规则保持不变。
+各方式都会移除 `felis` 命令、安装器写入的 k3s 配置、安装器在 firewalld 或 ufw 中为面板与游戏开放的端口（默认为 30443 与 25565），以及安装器创建的[交换文件](/guide/requirements#swap)。交换文件中的内容超出主机的可用内存时，脚本保留该文件，并输出重启后用于移除它的命令。自行添加的交换空间，以及自行添加的防火墙规则保持不变。保留 k3s 时，[Docker Hub 加速地址](/guide/deployment#registry-mirrors)的设置同时保留。
 
 `--purge` 同时删除先前使用 `--remove-k3s` 时保存在 `/var/lib/felis/retained/` 中的存储卷。仍需要其中的世界时，先将其复制到其他位置。
 
@@ -108,7 +108,7 @@ v0.1.0 与 2026-12-12 之前的开发快照不支持保留数据的卸载，脚�
 | 提示没有其他在线的主控，`--remove-k3s` 被拒绝 | 存储卷位于 Longhorn，卸载 k3s 后数据无法读取。不附加 `--remove-k3s` 执行，或[保存数据](#before-uninstall)后附加 `--purge` |
 | 提示 `/var/lib/felis` 的可用空间不足 | `--remove-k3s` 须将存储卷复制到另一个文件系统。清理该文件系统，或[保存数据](#before-uninstall)后附加 `--purge` |
 | 提示安装器或卸载脚本正在运行 | 等待其结束后重新执行 |
-| 提示手动删除 `registry.felis.svc:5000` | 该文件包含其他镜像源。编辑 `/etc/rancher/k3s/registries.yaml`，删除该项，再重启 k3s |
+| 提示手动删除 `registry.felis.svc:5000` | 该文件含有[其他设置](/guide/deployment#own-registries-yaml)。编辑 `/etc/rancher/k3s/registries.yaml`，删除该项，再重启 k3s |
 
 ## 清理其他内容 {#remove-packages}
 

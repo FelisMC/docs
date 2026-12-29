@@ -638,7 +638,7 @@ If the panel shows "The required Java runtime is not ready yet", try again after
    sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50
    ```
 
-2. If the log shows `timeout`, `connection reset` or `connection refused`, the host cannot reach Docker Hub. Run the install command again as described in [Install through a proxy](/en/guide/deployment#proxy), or push `mirror/eclipse-temurin` manually as described in [Hosts without internet access](#offline-build-tools).
+2. If the log shows `timeout`, `connection reset` or `connection refused`, the host cannot reach Docker Hub. Run the install command again as described in [Install through a proxy](/en/guide/deployment#proxy) or [Use a registry mirror](/en/guide/deployment#registry-mirrors), or push `mirror/eclipse-temurin` manually as described in [Hosts without internet access](#offline-build-tools).
 3. Run the copy again. When it has finished, create the server or save its software settings again:
 
    ```bash
@@ -1210,7 +1210,7 @@ sudo sysctl --system
 
 #### Hosts without internet access {#offline-build-tools}
 
-Get the following images on a computer with internet access, then push them to the internal image registry. If custom container images are not turned on, only `eclipse-temurin` is needed. The images must match the processor architecture of the host. Mirrors set for `docker.io` in `registries.yaml` are used only when k3s pulls images; the automatic copy connects to the source addresses directly.
+Get the following images on a computer with internet access, then push them to the internal image registry. If custom container images are not turned on, only `eclipse-temurin` is needed. The images must match the processor architecture of the host. Images from `docker.io` can be copied automatically through a [mirror](/en/guide/deployment#registry-mirrors), and need not be pushed manually if the host can reach one.
 
 | Internal name | Source |
 | --- | --- |
@@ -1261,7 +1261,7 @@ The two vulnerability databases must be pushed again regularly.
 
 #### Adding the registry address manually {#registries-yaml}
 
-If `/etc/rancher/k3s/registries.yaml` contains other mirrors, the installer leaves the file unchanged. Edit the file and add the following entry under the existing `mirrors:`. `<address>` is the IP address shown by the command above:
+If `/etc/rancher/k3s/registries.yaml` contains [other settings](/en/guide/deployment#own-registries-yaml), the installer leaves the file unchanged. Edit the file and add the following entry under the existing `mirrors:`. `<address>` is the IP address shown by the command above:
 
 ```yaml
 mirrors:

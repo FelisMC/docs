@@ -141,6 +141,7 @@ sudo felis setup-link
 | `--dev`、`--version vX.Y.Z` | 见[发布通道](#channels) |
 | `--accept-eula` | 同意 Minecraft EULA，并在安装时启用正式大厅。未指定时大厅停用，可在面板中启用。 |
 | `--public-ip <IPv4 地址>` | 指定设置链接与面板地址使用的公网 IP，升级时保留。填写 `none` 时使用主机的网卡地址。未指定时，在主流云服务商的主机上自动读取，见[公网地址](/guide/requirements#public-address)。已设置域名时不使用此地址。 |
+| `--docker-mirror <地址>` | 优先从该加速地址下载 Docker Hub 的镜像，升级时保留。填写 `none` 时取消，见[使用镜像加速地址](#registry-mirrors)。 |
 | `--no-swap` | 不创建交换文件，见[交换空间](/guide/requirements#swap) |
 | `--worker` | 在工作节点上安装软件，见[多机部署与高可用](/guide/distributed) |
 | `--cli-sha256 <校验和>` | 与 `--worker`、`--version` 一同使用，按控制节点给出的校验和验证 `felis` 命令 |
@@ -156,6 +157,7 @@ sudo felis setup-link
 | `FELIS_CHANNEL` | 最新稳定版本 | `dev` 或版本标签，等同于 `--dev` 与 `--version` |
 | `FELIS_ACCEPT_EULA` | `false` | `true` 等同于 `--accept-eula` |
 | `FELIS_PUBLIC_IP` | 无 | 等同于 `--public-ip` |
+| `FELIS_DOCKER_MIRROR` | 无 | 等同于 `--docker-mirror` |
 | `FELIS_NO_SWAP` | `false` | `true` 等同于 `--no-swap` |
 | `FELIS_CLI_SHA256` | 无 | 等同于 `--cli-sha256` |
 | `FELIS_NAMESPACE` | `felis` | 控制面所在的命名空间。安装后记录在主机上，升级时无需再次指定。[保留数据的卸载](/operations/uninstall#reinstall)之后重新安装，以及首次在其他主控上执行安装命令时，须指定相同的值。使用其他名称时，将文档命令中的 `-n felis` 改为该名称。 |
@@ -177,7 +179,7 @@ sudo felis setup-link
 | k3s 的 `felis` 命名空间中其他软件的工作负载或存储卷 | 首次安装时停止，命名空间保持不变。使用 `FELIS_NAMESPACE` 指定其他名称，见[安装选项](#installer-variables)。 |
 | k3s 工作节点（`k3s-agent.service`） | 安装控制节点时停止。先执行 `sudo /usr/local/bin/k3s-agent-uninstall.sh` 移除。 |
 | Helm | 3.14 及以上版本（包括 Helm 4）直接使用。版本更早时，在改动主机之前停止，须升级或删除该 Helm。 |
-| 含其他镜像源的 `/etc/rancher/k3s/registries.yaml` | 保持该文件不变，并在安装结束时输出须加入的内容，见[使用镜像加速地址](#registry-mirrors)。加入并重启 k3s 之前，游戏服务器无法启动。 |
+| 含其他镜像仓库、账号或证书设置的 `/etc/rancher/k3s/registries.yaml` | 保持该文件不变，并在安装结束时输出须加入的内容，见[自行维护 registries.yaml](#own-registries-yaml)。加入并重启 k3s 之前，游戏服务器无法启动。 |
 
 k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 
@@ -219,7 +221,7 @@ k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 
 ### 通过代理安装 {#proxy}
 
-主机无法直接访问 GitHub 或 Docker Hub 时，可以通过 HTTP 代理安装。代理地址的格式为 `<主机>:<端口>`，须填写两处：前一处用于下载安装脚本，后一处用于安装过程。
+主机无法直接访问 GitHub 或 Docker Hub 时，可以通过 HTTP 代理安装；仅 Docker Hub 无法访问时，也可以[使用镜像加速地址](#registry-mirrors)。代理地址的格式为 `<主机>:<端口>`，须填写两处：前一处用于下载安装脚本，后一处用于安装过程。
 
 ```bash
 curl -x http://<代理地址> -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy=http://<代理地址> bash -s -- --dev
@@ -242,16 +244,25 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.s
 
 ### 使用镜像加速地址 {#registry-mirrors}
 
-有可用的 Docker Hub 加速地址时，可以在安装前创建 `/etc/rancher/k3s/registries.yaml`：
+有可用的 Docker Hub 加速地址时，在安装命令中附加 `--docker-mirror`：
 
-```yaml
-mirrors:
-  docker.io:
-    endpoint:
-      - "https://<加速地址>"
+```bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev --docker-mirror https://<加速地址>
 ```
 
-安装器保持该文件不变，并在安装结束时输出平台镜像仓库的条目。将该条目加入 `mirrors:` 之下，其中的 IP 地址以安装器的输出为准：
+k3s 拉取 Docker Hub 的镜像以及同步 Java 运行时都优先使用该地址，该地址无法提供所需镜像时改用 Docker Hub。Felis 自身的镜像位于 `ghcr.io`，不经过该地址。
+
+- 地址不含路径；省略 `https://` 时按 HTTPS 访问。
+- 安装器在更改主机之前检查该地址是否可用，不可用时停止。
+- 设置在升级后保留，无需再次填写。更换时填写新的地址，不再使用时填写 `none`。
+- 每台主机单独设置。使用多台主机时，在各控制节点与工作节点的安装命令中分别附加该参数。
+- 加速服务运行在控制节点本机时，使其监听主机的网络地址，然后填写该地址。填写 `127.0.0.1` 时，集群内的 Pod 无法访问，Java 运行时仍从 Docker Hub 下载。
+
+该地址保存在 `/etc/rancher/k3s/registries.yaml` 中。已安装 Felis 时，更改该地址会重启 k3s，运行中的服务器不受影响。
+
+#### 自行维护 registries.yaml {#own-registries-yaml}
+
+`/etc/rancher/k3s/registries.yaml` 只含 `docker.io` 与平台镜像仓库的地址时，由安装器维护。含有其他镜像仓库、账号或证书等设置时，安装器保持该文件不变，附加 `--docker-mirror` 的安装会停止。此时在该文件中自行设置加速地址，并在安装结束后，将安装器输出的条目加入 `mirrors:` 之下，其中的 IP 地址以安装器的输出为准：
 
 ```yaml
 mirrors:
@@ -263,10 +274,10 @@ mirrors:
       - "http://<镜像仓库的 IP>:5000"
 ```
 
-保存后重启 k3s：
+保存后重启 k3s，工作节点上的服务为 `k3s-agent`：
 
 ```bash
 sudo systemctl restart k3s
 ```
 
-该加速地址只用于 k3s 拉取镜像。Java 运行时的同步仍直接访问 Docker Hub，或经过[安装时指定的代理](#proxy)。
+安装器每次运行时，将该文件中的首个 Docker Hub 加速地址同时用于同步 Java 运行时。该地址需要账号时，Java 运行时仍从 Docker Hub 下载。

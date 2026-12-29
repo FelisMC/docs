@@ -141,6 +141,7 @@ Options are written after `bash -s --`:
 | `--dev`, `--version vX.Y.Z` | See [Release channels](#channels) |
 | `--accept-eula` | Accepts the Minecraft EULA and enables the lobby during installation. Without it, the lobby is off and can be enabled in the panel. |
 | `--public-ip <IPv4 address>` | Sets the public IP address used in the setup link and the panel address; kept by upgrades. With `none`, the address of the network interface is used. Without this option, the address is read automatically on hosts of the major cloud providers; see [Public address](/en/guide/requirements#public-address). It is not used once a domain has been set. |
+| `--docker-mirror <address>` | Downloads the images of Docker Hub from this mirror first; kept by upgrades. `none` stops the use of a mirror; see [Use a registry mirror](#registry-mirrors). |
 | `--no-swap` | Does not create a swap file; see [Swap space](/en/guide/requirements#swap) |
 | `--worker` | Installs the software on a worker node; see [Multi-node and high availability](/en/guide/distributed) |
 | `--cli-sha256 <checksum>` | Used with `--worker` and `--version`; verifies the `felis` command against the checksum given by the controller |
@@ -156,6 +157,7 @@ Environment variables are written between `sudo` and `bash`, for example `sudo F
 | `FELIS_CHANNEL` | The latest stable release | `dev` or a release tag; same as `--dev` and `--version` |
 | `FELIS_ACCEPT_EULA` | `false` | `true` is the same as `--accept-eula` |
 | `FELIS_PUBLIC_IP` | None | Same as `--public-ip` |
+| `FELIS_DOCKER_MIRROR` | None | Same as `--docker-mirror` |
 | `FELIS_NO_SWAP` | `false` | `true` is the same as `--no-swap` |
 | `FELIS_CLI_SHA256` | None | Same as `--cli-sha256` |
 | `FELIS_NAMESPACE` | `felis` | Namespace of the control plane. It is recorded on the host at installation and need not be given for upgrades. Give the same value when reinstalling after an [uninstall that kept the data](/en/operations/uninstall#reinstall), and when the install command first runs on another controller. With another name, replace `-n felis` with it in the commands of this documentation. |
@@ -177,7 +179,7 @@ Environment variables are written between `sudo` and `bash`, for example `sudo F
 | Workloads or volumes of other software in the `felis` namespace of k3s | A first installation stops and leaves the namespace unchanged. Choose another name with `FELIS_NAMESPACE`; see [Installer options](#installer-variables). |
 | A k3s worker node (`k3s-agent.service`) | Installing a controller stops. Remove the worker node first with `sudo /usr/local/bin/k3s-agent-uninstall.sh`. |
 | Helm | Version 3.14 or later, including Helm 4, is used as it is. With an older version, the installer stops before it changes the host; upgrade or remove that Helm. |
-| `/etc/rancher/k3s/registries.yaml` with other registries | Keeps the file unchanged and prints the lines to add at the end of the installation; see [Use a registry mirror](#registry-mirrors). Until they have been added and k3s restarted, game servers cannot start. |
+| `/etc/rancher/k3s/registries.yaml` with other registries, accounts or certificates | Keeps the file unchanged and prints the lines to add at the end of the installation; see [Maintain registries.yaml yourself](#own-registries-yaml). Until they have been added and k3s restarted, game servers cannot start. |
 
 For the rules that apply to k3s upgrades, see [Upgrading k3s](/en/operations/upgrade#k3s).
 
@@ -219,7 +221,7 @@ These services may redirect downloads to other content delivery hostnames, which
 
 ### Install through a proxy {#proxy}
 
-If the host cannot reach GitHub or Docker Hub directly, Felis can be installed through an HTTP proxy. The proxy address has the form `<host>:<port>` and is written in two places: the first is used to download the install script, the second during the installation.
+If the host cannot reach GitHub or Docker Hub directly, Felis can be installed through an HTTP proxy. If only Docker Hub is out of reach, a [registry mirror](#registry-mirrors) is enough. The proxy address has the form `<host>:<port>` and is written in two places: the first is used to download the install script, the second during the installation.
 
 ```bash
 curl -x http://<proxy address> -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy=http://<proxy address> bash -s -- --dev
@@ -242,16 +244,25 @@ The verification of player logins, mail and object storage always connect direct
 
 ### Use a registry mirror {#registry-mirrors}
 
-If a mirror of Docker Hub is available, create `/etc/rancher/k3s/registries.yaml` before the installation:
+If a mirror of Docker Hub is available, add `--docker-mirror` to the install command:
 
-```yaml
-mirrors:
-  docker.io:
-    endpoint:
-      - "https://<mirror address>"
+```bash
+curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev --docker-mirror https://<mirror address>
 ```
 
-The installer keeps this file unchanged and prints an entry for the image registry of the platform at the end. Add it under `mirrors:`, with the IP address from the output of the installer:
+k3s and the copy of the Java runtimes download the images of Docker Hub from this address first, and from Docker Hub if the mirror cannot supply an image. The images of Felis itself are on `ghcr.io` and do not go through the mirror.
+
+- The address has no path. Without `https://`, it is reached over HTTPS.
+- The installer checks the address before it changes the host, and stops if the mirror does not work.
+- The setting is kept by upgrades and need not be repeated. To change it, enter the new address; to stop using a mirror, enter `none`.
+- Each host has its own setting. With several hosts, add the option to the install command of every controller and worker node.
+- If the mirror runs on the controller itself, let it listen on the network address of the host and enter that address. Pods in the cluster cannot reach a mirror at `127.0.0.1`, so with that address the Java runtimes are still downloaded from Docker Hub.
+
+The address is stored in `/etc/rancher/k3s/registries.yaml`. If Felis is already installed, changing the address restarts k3s; running servers are not affected.
+
+#### Maintain registries.yaml yourself {#own-registries-yaml}
+
+The installer maintains `/etc/rancher/k3s/registries.yaml` while the file holds only addresses for `docker.io` and the image registry of the platform. If the file has other settings, such as other registries, accounts or certificates, the installer leaves it unchanged, and an installation with `--docker-mirror` stops. In this case, set the mirror in the file yourself. After the installation, add the entry printed by the installer under `mirrors:`, with the IP address from that output:
 
 ```yaml
 mirrors:
@@ -263,10 +274,10 @@ mirrors:
       - "http://<IP address of the registry>:5000"
 ```
 
-Save the file and restart k3s:
+Save the file and restart k3s. On a worker node, the service is `k3s-agent`:
 
 ```bash
 sudo systemctl restart k3s
 ```
 
-The mirror is used only when k3s pulls images. The Java runtimes are still copied directly from Docker Hub, or through the [proxy given at installation](#proxy).
+Each run of the installer also uses the first mirror of Docker Hub in this file for the copy of the Java runtimes. If that mirror requires an account, the Java runtimes are still downloaded from Docker Hub.

@@ -82,7 +82,7 @@ The script works only on the k3s of the host on which it runs. The environment v
 | `/var/lib/felis` | Kept | Kept | Deleted |
 | Helm | Kept | Kept | Kept |
 
-Each method removes the `felis` command, the k3s configuration written by the installer, the ports that the installer opened for the panel and the game in firewalld or ufw (30443 and 25565 by default), and the [swap file](/en/guide/requirements#swap) that the installer created. If the free memory of the host cannot hold the content of the swap file, the script keeps the file and prints the commands that remove it after a restart. Swap space and firewall rules added manually are left unchanged.
+Each method removes the `felis` command, the k3s configuration written by the installer, the ports that the installer opened for the panel and the game in firewalld or ufw (30443 and 25565 by default), and the [swap file](/en/guide/requirements#swap) that the installer created. If the free memory of the host cannot hold the content of the swap file, the script keeps the file and prints the commands that remove it after a restart. Swap space and firewall rules added manually are left unchanged. If k3s is kept, the [mirror of Docker Hub](/en/guide/deployment#registry-mirrors) stays set as well.
 
 `--purge` also deletes the volumes that an earlier uninstall with `--remove-k3s` kept in `/var/lib/felis/retained/`. If worlds in it are still needed, copy them to another place first.
 
@@ -108,7 +108,7 @@ If the namespace of the game servers was created by an administrator, or was giv
 | No other controller is online, and `--remove-k3s` is refused | The volumes are on Longhorn, and the data could not be read without k3s. Run the script without `--remove-k3s`, or [save the data](#before-uninstall) and add `--purge` |
 | `/var/lib/felis` does not have enough free space | `--remove-k3s` has to copy the volumes to another file system. Free space there, or [save the data](#before-uninstall) and add `--purge` |
 | Another run of the installer or uninstaller is in progress | Wait until it has finished, then run the script again |
-| The script asks for the manual removal of `registry.felis.svc:5000` | The file contains other registries. Edit `/etc/rancher/k3s/registries.yaml`, delete this entry, and restart k3s |
+| The script asks for the manual removal of `registry.felis.svc:5000` | The file contains [other settings](/en/guide/deployment#own-registries-yaml). Edit `/etc/rancher/k3s/registries.yaml`, delete this entry, and restart k3s |
 
 ## Cleaning up other items {#remove-packages}
 
