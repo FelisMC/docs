@@ -195,13 +195,14 @@ The panel's **Platform → Authentication sources** page imports this list on fi
 | `local_path` | `/backups` | Mount path of the world archive volume in backup jobs, written by the chart. The default also applies when the key is absent or empty. |
 | `retention` | `90d` | How long the archive of a removed world (reclaimed for idleness, released or deleted) is kept. |
 | `warn_before` | `["3d", "1d"]` | How long before an idle world is reclaimed its owner is warned by mail. Worlds are reclaimed after 15 days idle. At most two warnings are sent, and each entry must be shorter than 15 days; further or longer entries are ignored and named in the log. |
-| `max_local_bytes` | No cap | Soft cap of the backup store, for example `"50Gi"`. At the cap, manual and scheduled backups pause, and the reaper removes the oldest manual backups early. |
+| `max_local_bytes` | No cap | Soft cap of the backup store, for example `"50Gi"`. At the cap, manual and task backups pause, an automatic backup is created only when it can replace an older one of the same server, and the reaper removes the oldest manual backups early. |
 | `manual_retention` | `30d` | How long a manual backup is kept. |
 | `manual_keep` | `5` | Manual backups kept per server; the oldest go first. |
 | `manual_cooldown` | `10m` | Shortest interval between two manual backups of one server. Failed backups do not count, and administrators are exempt. |
-| `scheduled_every` | `1d` | Interval of the scheduled backups of servers that players joined since the last one. `"0s"` turns them off. |
-| `scheduled_keep` | `7` | Scheduled backups kept per server. |
-| `scheduled_retention` | `90d` | How long each scheduled backup is kept. |
+| `scheduled_every` | `1d` | Interval of the automatic backups of servers that players joined since the last one. `"0s"` turns them off. |
+| `scheduled_keep` | `7` | Automatic backups kept per server. |
+| `task_keep` | Same as `scheduled_keep` | Backups made by scheduled tasks kept per server. |
+| `scheduled_retention` | `90d` | How long each automatic or task backup is kept. |
 
 `retention`, `manual_retention` and `scheduled_retention` must be greater than zero, and no time span can be negative. While `[archive]` is malformed or the retention settings of the panel cannot be read, the reaper removes nothing.
 

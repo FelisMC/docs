@@ -121,7 +121,7 @@ An e-mail is sent when a problem has lasted for the waiting time in the table:
 | The lobby is not running | 10 minutes | Warning |
 | A server of a user has failed to start | 5 minutes | Warning |
 | The disk usage of a running server has not been measured completely for more than 15 minutes, so its [disk quota](/en/guide/server-resources#disk-quota) cannot be checked | 10 minutes | Warning |
-| A backup, restore or world cleanup job has failed. This includes a scheduled backup or [failover replica](/en/guide/distributed#world-replicas) of a running server that was given up because copying the world took longer than 5 minutes, or because it could not be confirmed that saving stayed off during the copy. The alert ends when a later run of the same scheduled job succeeds | Immediately | Warning |
+| A backup, restore or world cleanup job has failed. This includes an automatic backup, task backup or [failover replica](/en/guide/distributed#world-replicas) of a running server that was given up because copying the world took longer than 5 minutes, or because it could not be confirmed that saving stayed off during the copy. The alert ends when a later run of the same scheduled job succeeds | Immediately | Warning |
 | World cleanup has not succeeded for more than 26 hours | 10 minutes | Warning |
 | The last run of a scheduled job is dated ahead of the [system clock](/en/operations/troubleshooting#clock), and the job does not run again before that time | 15 minutes | Critical |
 | There are [damaged world backups](/en/operations/backup#store-maintenance) | Immediately | Warning |

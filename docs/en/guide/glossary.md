@@ -54,7 +54,8 @@ description: The meaning of common terms in the Felis panel and documentation.
 | Term | Meaning |
 | --- | --- |
 | Manual backup | A backup created with **Back up now**. |
-| Scheduled backup | A backup created automatically every day or by a scheduled task. |
+| Automatic backup | A backup the platform creates automatically every day. |
+| Task backup | A backup created by the backup step of a scheduled task. |
 | Archive | The final copy of a world saved before its server is removed. Kept for 90 days by default and used to [recover a server](/en/guide/delete-server#recover). |
 | Database backup | A backup of the platform's own data: accounts, server records and settings. It does not contain worlds. |
 | Off-site copy | Encrypted copies synchronised to an S3-compatible bucket, used to rebuild on a new host after the original is lost. |

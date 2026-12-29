@@ -66,7 +66,7 @@ If a running server cannot be backed up immediately, the backup step proceeds as
 
 While two backups are already running on the same node, or another task is backing up the same server, a scheduled backup waits for its turn without a time limit, and the server keeps running. A stop step that precedes a backup waits for the same turn before it stops the server.
 
-Backups made by tasks share one limit with the [daily automatic backup](/en/guide/server-backups#automatic): 7 per server by default, after which the oldest is removed. By default, hourly backups therefore reach back only about 7 hours. The platform Owner can raise the limit under [Backup and audit retention](/en/guide/platform-settings#retention).
+Backups made by tasks have a limit of their own: 7 per server by default, after which the oldest is removed. [Daily automatic backups](/en/guide/server-backups#automatic) are not affected. By default, hourly backups reach back only about 7 hours. The platform Owner can raise the limit under [Backup and audit retention](/en/guide/platform-settings#retention).
 
 A task has 1 to 10 steps, with at most one backup step, and cannot consist of delays only.
 

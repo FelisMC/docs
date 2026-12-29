@@ -39,7 +39,7 @@ Choose a method by how quickly it takes effect:
 | Delete container images that are no longer used | Run `sudo k3s crictl rmi --prune` on the host | Immediately |
 | Delete surplus database backups | **Maintenance & Backups → Backups → Database backups on this host → Delete** | Immediately |
 | Delete world backups | The **Backups** tab of the server, or the **Archives** page | Within 15 minutes |
-| Keep fewer backups per server | **Platform settings → Notifications and retention → Backup and audit retention** | At the next scheduled backup of each server, also while the backup store is full |
+| Keep fewer backups per server | **Platform settings → Notifications and retention → Backup and audit retention** | When each server creates its next backup of the same kind; for automatic backups also while the backup store is full |
 | Keep fewer daily database backups | **Database backups on this host → Daily backup schedule** | After the next daily backup |
 | Enlarge the disk | [Enlarging the disk](#grow-disk) | When it has been enlarged |
 

@@ -116,8 +116,9 @@ These settings are under **Notifications and retention → Backup and audit rete
 | Manual backups | Kept per server | 1–100 | 5 |
 | | Days kept | 1–3650 | 30 |
 | | Minutes between two backups | 0–1440; `0` means no limit | 10 |
-| Scheduled backups | Interval (hours) | 0–720; `0` turns them off | 24 |
-| | Kept per server | 1–100 | 7 |
+| Automatic backups and task backups | Automatic backup interval (hours) | 0–720; `0` turns them off | 24 |
+| | Automatic backups kept | 1–100 per server | 7 |
+| | Task backups kept | 1–100 per server | 7 |
 | | Days kept | 1–3650 | 90 |
 | Store and audit | Days a removed world's archive is kept | 1–3650 | 90 |
 | | Backup store cap (GiB) | `0` means no limit | 0 |
@@ -127,7 +128,7 @@ How a change affects existing backups:
 
 - A shorter number of days applies only to backups created afterwards. A longer one also extends existing backups.
 - After the number of backups kept has been lowered, each server deletes its surplus backups when it creates the next backup of the same kind.
-- Setting a backup store cap does not delete existing backups right away. When the cap is reached, manual backups of regular users are paused, and a scheduled backup is created only for a server that already has its full number, where it replaces the oldest one. At the cap, the platform also deletes older backups, including manual ones, before it archives a world that is about to be removed; see [Backup store cap](/en/operations/backup#retention). The cap is divided equally among the users who own a server or have backups; admins are not limited.
+- Setting a backup store cap does not delete existing backups right away. When the cap is reached, manual backups of regular users and task backups are paused, and an automatic backup is created only for a server that already has its full number, where it replaces the oldest one. At the cap, the platform also deletes older backups, including manual ones, before it archives a world that is about to be removed; see [Backup store cap](/en/operations/backup#retention). The cap is divided equally among the users who own a server or have backups; admins are not limited.
 
 To free disk space immediately, see [Freeing disk space](/en/operations/storage#free-space).
 

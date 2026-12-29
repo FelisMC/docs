@@ -194,7 +194,8 @@ For what to do, see [World cleanup fails](/en/operations/troubleshooting#world-c
 | Type | Created by | Kept by default |
 | --- | --- | --- |
 | Manual backup | **Back up now**, **Export world**, **Back up worlds now** | 5 per server, 30 days |
-| Scheduled backup | The automatic daily backup, or a backup step in a schedule | 7 per server, 90 days |
+| Automatic backup | [Automatically every day](#restore-points) | 7 per server, 90 days |
+| Task backup | A backup step in a [scheduled task](/en/guide/schedules) | 7 per server, 90 days |
 | Pre-restore snapshot | Before a world is restored | 3 per server, 30 days |
 | Node migration backup | During a [stopped-server migration](/en/guide/distributed#migrate-server) | 3 per server, 30 days |
 | Idle archive, Archived when given up or deleted | Before a server is removed | 90 days |
@@ -224,9 +225,9 @@ Depending on the size of the world, a backup or restore may run for 2 to 10 hour
 
 ### Automatic daily backups {#restore-points}
 
-A scheduled backup is created automatically if the previous one is more than 24 hours old and a player has joined the server since then. Only one server is backed up at a time on the whole platform. After a failure, the backup is tried again after about 6 hours. If a player tries to join a stopped server during its backup, a maintenance message is shown, and the player can join once the backup has finished.
+A backup is created automatically if the previous automatic backup is more than 24 hours old and a player has joined the server since then. Only one server is backed up at a time on the whole platform. After a failure, the backup is tried again after about 6 hours. If a player tries to join a stopped server during its backup, a maintenance message is shown, and the player can join once the backup has finished.
 
-No scheduled backups are created for:
+No automatic backups are created for:
 
 - servers that failed to start; backups resume once the server has been stopped;
 - servers in Community hosting that have no owner and are not protected.
@@ -239,7 +240,7 @@ The shortest time between two manual backups, the number kept and the backup sto
 
 When a running server is backed up, Felis uses RCON to write the data in memory to disk and to pause saving. It copies the world to a temporary location, resumes saving immediately, and creates the backup from the copy. The pause usually lasts a few seconds, and at most 5 minutes. If the copy takes longer than 5 minutes, or the server stops or restarts during the copy, the backup fails. The backup is recorded, and older backups are removed under the retention limits, only after the server has confirmed that saving stayed off during the copy.
 
-On one node, scheduled backups and failover replicas copy running servers one after another; servers whose turn has not come are backed up later. Manual backups do not wait.
+On one node, automatic backups, task backups and failover replicas copy running servers one after another; servers whose turn has not come are backed up later. Manual backups do not wait.
 
 Database files maintained by plugins (SQLite, H2) are saved in the state they have at that moment and may be incomplete. For a fully consistent backup, stop the server first.
 
@@ -273,4 +274,4 @@ While damaged backups exist, the Owner receives an alert e-mail that lists the s
 
 ### Backup store cap {#retention}
 
-When the total size of the backups reaches the **Backup store cap (GiB)**, manual backups of regular users are paused, and scheduled backups are created only for servers that already have the full number of them, replacing the oldest one. The cap is divided equally among the users who own servers or backups; admins are not limited. The Owner receives an alert e-mail when the cap is reached. Raise the cap, reduce the number of backups kept per server, or delete backups. Once the cap is reached, the cleanup job deletes the oldest backups, including manual ones, before it archives a world that is about to be removed. It starts with the owner who uses the most space and stops when the total is below the cap. Archives of removed servers are not deleted for this reason.
+When the total size of the backups reaches the **Backup store cap (GiB)**, manual backups of regular users and task backups are paused, and automatic backups are created only for servers that already have the full number of them, replacing the oldest one. The cap is divided equally among the users who own servers or backups; admins are not limited. The Owner receives an alert e-mail when the cap is reached. Raise the cap, reduce the number of backups kept per server, or delete backups. Once the cap is reached, the cleanup job deletes the oldest backups, including manual ones, before it archives a world that is about to be removed. It starts with the owner who uses the most space and stops when the total is below the cap. Archives of removed servers are not deleted for this reason.

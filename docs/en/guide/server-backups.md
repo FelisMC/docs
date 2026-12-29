@@ -31,7 +31,7 @@ The backup of a running server fails if one of the following happens before the 
 
 The **Backup Time** of a backup is the time at which it was started.
 
-While a server has no files yet, manual and scheduled backups do not create a new backup, and the backups already in the list are kept.
+While a server has no files yet, manual, automatic and task backups do not create a new backup, and the backups already in the list are kept.
 
 A backup is recommended before changing the server software, upgrading the game version or installing large mods.
 
@@ -97,13 +97,14 @@ Extracting overwrites files of the same name and does not delete files that the 
 | Label in the list | Created | Kept by default |
 | --- | --- | --- |
 | Manual backup | With **Back up now** or **Export world**, or by the platform Owner with [**Back up worlds now**](/en/operations/backup#world-backups) | 5 per server, 30 days |
-| Scheduled backup | Daily, or by a backup step in a scheduled task | 7 per server, 90 days |
+| Automatic backup | Automatically every day | 7 per server, 90 days |
+| Task backup | By a backup step in a [scheduled task](/en/guide/schedules) | 7 per server, 90 days |
 | Pre-restore snapshot | Before a restore | 3 per server, 30 days |
 | Node migration backup | In distributed deployments, when a server is [moved to another node](/en/guide/distributed#migrate-server) | 3 per server, 30 days |
 | Failover replica | In distributed deployments, at the interval set by the platform Owner; see [World replicas](/en/guide/distributed#world-replicas) | 2 per server, 48 hours |
 | Idle archive, Archived when given up or deleted | Before a server is removed | 90 days |
 
-The daily backup is created once 24 hours have passed since the last scheduled backup, provided that a player has joined in the meantime. It has no fixed time and is not affected by manual backups. A server nobody joins gets no new backups. The platform Owner can change the interval or turn automatic backups off; see [Backup and audit retention](/en/guide/platform-settings#retention). For backups at a fixed time, add a [scheduled task](/en/guide/schedules).
+The daily backup is created once 24 hours have passed since the last automatic backup, provided that a player has joined in the meantime. It has no fixed time and is not affected by manual or task backups. A server nobody joins gets no new backups. The platform Owner can change the interval or turn automatic backups off; see [Backup and audit retention](/en/guide/platform-settings#retention). For backups at a fixed time, add a [scheduled task](/en/guide/schedules).
 
 The backup that a server was last restored from is not deleted automatically until a newer backup exists.
 

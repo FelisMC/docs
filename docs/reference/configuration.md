@@ -195,13 +195,14 @@ url = "https://littleskin.cn/api/yggdrasil/sessionserver/session/minecraft/hasJo
 | `local_path` | `/backups` | 世界归档卷在备份任务中的挂载路径，由 chart 写入。缺少该项或留空时同样使用默认值。 |
 | `retention` | `90d` | 已移除世界（因空闲被回收、被释放或被删除）的归档保留时长。 |
 | `warn_before` | `["3d", "1d"]` | 空闲世界被回收前多久向其所有者发送提醒邮件。世界在空闲 15 天后被回收。最多发送两次提醒，每项须短于 15 天；多余或过长的项被忽略，并记入日志。 |
-| `max_local_bytes` | 无上限 | 备份存储的软上限，例如 `"50Gi"`。达到上限时，手动备份和定时备份暂停，reaper 提前移除最早的手动备份。 |
+| `max_local_bytes` | 无上限 | 备份存储的软上限，例如 `"50Gi"`。达到上限时，手动备份与计划任务备份暂停，自动备份仅在可以替换同一服务器的旧备份时创建，reaper 提前移除最早的手动备份。 |
 | `manual_retention` | `30d` | 手动备份的保留时长。 |
 | `manual_keep` | `5` | 每台服务器保留的手动备份数量，超出时先删除最早的。 |
 | `manual_cooldown` | `10m` | 同一台服务器两次手动备份之间的最短间隔。失败的备份不计入，管理员不受此限制。 |
-| `scheduled_every` | `1d` | 为自上次定时备份以来有玩家加入过的服务器创建定时备份的间隔。`"0s"` 表示关闭。 |
-| `scheduled_keep` | `7` | 每台服务器保留的定时备份数量。 |
-| `scheduled_retention` | `90d` | 每份定时备份的保留时长。 |
+| `scheduled_every` | `1d` | 为自上次自动备份以来有玩家加入过的服务器创建自动备份的间隔。`"0s"` 表示关闭。 |
+| `scheduled_keep` | `7` | 每台服务器保留的自动备份数量。 |
+| `task_keep` | 与 `scheduled_keep` 相同 | 每台服务器保留的计划任务备份数量。 |
+| `scheduled_retention` | `90d` | 每份自动备份与计划任务备份的保留时长。 |
 
 `retention`、`manual_retention` 与 `scheduled_retention` 须大于零，时间跨度不能为负。`[archive]` 有误或无法读取面板中的保留设置时，reaper 不删除任何内容。
 
