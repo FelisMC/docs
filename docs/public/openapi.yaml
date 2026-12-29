@@ -593,14 +593,15 @@ components:
       description: >-
         The backup and audit retention in force. source is panel when the Owner saved it
         here, host when felis.toml's [archive] and [audit] stand.
-      required: [manualKeep, manualRetentionDays, manualCooldownMinutes, scheduledEveryHours, scheduledKeep, scheduledRetentionDays, releasedRetentionDays, maxStoreGiB, auditRetentionDays, source, revision]
+      required: [manualKeep, manualRetentionDays, manualCooldownMinutes, scheduledEveryHours, scheduledKeep, taskKeep, scheduledRetentionDays, releasedRetentionDays, maxStoreGiB, auditRetentionDays, source, revision]
       properties:
         manualKeep: { type: integer, minimum: 1, maximum: 100 }
         manualRetentionDays: { type: integer, minimum: 1, maximum: 3650 }
         manualCooldownMinutes: { type: integer, minimum: 0, maximum: 1440 }
         scheduledEveryHours: { type: integer, minimum: 0, maximum: 720, description: "0 turns the scheduled restore points off." }
         scheduledKeep: { type: integer, minimum: 1, maximum: 100 }
-        scheduledRetentionDays: { type: integer, minimum: 1, maximum: 3650 }
+        taskKeep: { type: integer, minimum: 1, maximum: 100, description: Backups made by scheduled tasks kept per server. }
+        scheduledRetentionDays: { type: integer, minimum: 1, maximum: 3650, description: Covers the daily backups and those of scheduled tasks. }
         releasedRetentionDays: { type: integer, minimum: 1, maximum: 3650, description: How long the archive of a released world is kept. }
         maxStoreGiB: { type: integer, minimum: 0, description: "The backup store's soft cap; 0 for none." }
         auditRetentionDays: { type: integer, minimum: 0, maximum: 3650, description: "0 keeps every audit row; otherwise at least 30." }
@@ -955,8 +956,9 @@ components:
           description: >-
             The node lifecycle actions (enable to join-controller) and the platform tasks the panel runs.
             update targets the published release in params.version, or on a development build the main commit whose full SHA
-            is params.commit; params.now "true" applies it outside a set maintenance window. An action this installation
-            does not run is refused with host_action_unsupported.
+            is params.commit; params.now "true" applies it outside a set maintenance window. domain-set moves the installation
+            to params.domain and, when params.defaultServer names a server, first saves it as the defaultServer of the player
+            entry policy. An action this installation does not run is refused with host_action_unsupported.
         name: { type: string, description: Stable node name; required for every action except enable and enable-ha. }
         sshTarget: { type: string, description: "Verified root SSH alias or user@host; required for join, approve, upgrade and join-controller." }
         externalIP: { type: string, description: "Fixed node IP; required for enable, join and join-controller." }
@@ -1407,6 +1409,9 @@ components:
         stopsInSeconds:
           type: integer
           description: Owner, collaborators and admin only; seconds until an announced stop begins, during which it can be cancelled.
+        restartsInSeconds:
+          type: integer
+          description: Owner, collaborators and admin only; seconds until an announced restart begins, during which it can be cancelled.
         legacyForwarding:
           type: boolean
           description: >-
@@ -1497,7 +1502,7 @@ components:
         stopped: { type: boolean }
         problems:
           type: boolean
-          description: Crashes, failed starts, host restarts, host memory or disk shortages and disk quota warnings.
+          description: Crashes, failed starts, host restarts, host memory or disk shortages, disk quota warnings and failed or missed schedules.
 
     CrashInfo:
       type: object
@@ -1795,6 +1800,9 @@ components:
         stopsInSeconds:
           type: integer
           description: Only on rows the caller owns or collaborates on. Seconds until an announced stop begins, during which it can be cancelled.
+        restartsInSeconds:
+          type: integer
+          description: Only on rows the caller owns or collaborates on. Seconds until an announced restart begins, during which it can be cancelled.
         autoRestarts:
           type: integer
           format: int32
@@ -1909,7 +1917,7 @@ components:
         warn_minutes:
           type: integer
           enum: [0, 1, 5, 10, 15, 30]
-          description: How long before a run that stops, restarts, kills or backs up the server the players on it are told (say); 0 for none, and always 0 for a task without such a step. The wording follows the first such step.
+          description: How long before a run that stops, restarts, kills or backs up the server the players on it are told; 0 for none, and always 0 for a task without such a step. The wording follows the first such step.
         enabled: { type: boolean }
         next_run_at: { type: [string, 'null'], format: date-time, description: Null while disabled. }
         run_state:
@@ -1985,7 +1993,7 @@ components:
         size_bytes: { type: integer, format: int64 }
         reason:
           type: string
-          description: inactive_15d (idle reclaim), released (the world of a server its owner gave up or an admin deleted), manual (on demand), pre_restore (the safety snapshot in front of a restore), migration (the copy taken when the server moved to another node), replica (the frequent copy of a world on a worker) or scheduled (the daily restore point felis-api takes of a world played since its last one, once the server stops).
+          description: inactive_15d (idle reclaim), released (the world of a server its owner gave up or an admin deleted), manual (on demand), pre_restore (the safety snapshot in front of a restore), migration (the copy taken when the server moved to another node), replica (the frequent copy of a world on a worker), task (the backup step of a scheduled task) or scheduled (the daily restore point felis-api takes of a world played since its last one, once the server stops).
         status: { type: string }
         created_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
@@ -3267,6 +3275,13 @@ paths:
                 acceptEula:
                   type: boolean
                   description: Accepts the Minecraft EULA, which server software runs under; required with software.
+                seed:
+                  type: string
+                  maxLength: 64
+                  description: >-
+                    The seed of the world the first start generates; only with software. Trimmed; at most
+                    64 characters, all visible ones or spaces (400 bad_seed otherwise). Omitted or empty,
+                    the game picks a random one.
                 memory: { type: string, description: "The memory limit, a Kubernetes quantity of at least 768Mi (400 bad_request otherwise)." }
                 storage: { type: string, description: "The world's storage quota, a Kubernetes quantity of at least 1Gi such as 20Gi (400 bad_request otherwise)." }
                 autostartPolicy: { type: string, enum: [ownerOnly, public, allowlist] }
@@ -3682,8 +3697,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: >-
-            Nothing was started. maintenance_in_progress: a restore, backup or
-            file write holds the server's world volume. start_failed: the last
+            Nothing was started. maintenance_in_progress: a restore or migration
+            holds the server's world volume. start_failed: the last
             start failed and its automatic retries are spent (ServerInfo.startGaveUp),
             or the server stopped after crashing (ServerInfo.crashStopped); it stays
             down until a person starts it from the panel.
@@ -3700,7 +3715,8 @@ paths:
         '429':
           description: >-
             cooldown: the wake cooldown is still active for this server. stopping: an
-            announced stop is counting down. Ask again later.
+            announced stop is counting down. world_busy: a backup, export or file
+            write holds the server's world volume. Ask again later.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -4377,9 +4393,10 @@ paths:
       summary: Start a host task for the felis command inside the cluster (ops token).
       description: >-
         The felis command run in the felis-api container starts converge, approve,
-        fence, domain-check and domain-set here. The task shares the panel's task
-        slot and is audited under platform.host.* or platform.node.* with the actor
-        "command-line".
+        fence, domain-check, domain-set and connection-configure here, the last one
+        only with params.mode "local" and no other parameter. The task shares the
+        panel's task slot and is audited under platform.host.* or platform.node.*
+        with the actor "command-line".
       x-felis-face: [internal]
       x-felis-tier: service
       x-felis-callers: [ops]
@@ -4397,8 +4414,9 @@ paths:
               schema: { $ref: '#/components/schemas/NodeControlTask' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { description: The command line does not start this action (forbidden). }
-        '409': { description: 'Another node task is running (node_operation_busy), or this installation does not run the action (host_action_unsupported).' }
+        '403': { description: The command line does not start this action, or not with these parameters (forbidden). }
+        '404': { description: The server named in params.defaultServer does not exist (not_found). }
+        '409': { description: 'Another node task is running (node_operation_busy), this installation does not run the action (host_action_unsupported), or the server named in params.defaultServer is being deleted (entry_target_retiring) or cannot be the default server under the player entry policy (default_server_refused).' }
         '503': { $ref: '#/components/responses/HostTasksUnavailable' }
 
   /api/v1/servers/{name}/wake:
@@ -4622,11 +4640,23 @@ paths:
         game pod. Desired state remains Running. A concurrent stop supersedes
         the request; maintenance blocks admission. A full disk quota returns 409 disk_full until a successful fresh sample is below the quota;
         the message names the last measured use and the quota in bytes.
+        With notice, players are warned in the game and the restart begins 30 seconds later;
+        restartsInSeconds in the server's status reports the time left. It begins at once when no
+        player is online or none can be warned. A request without notice replaces a countdown.
       x-felis-face: [external]
       x-felis-tier: app
       security: [{ sessionCookie: [] }, { apiKey: [] }]
       parameters:
         - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                notice: { type: boolean, description: "Warn the players and wait 30 seconds first; false when omitted." }
       responses:
         '202':
           description: Restart accepted.
@@ -4653,6 +4683,40 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '503':
           description: The execution node that holds the server is offline, not approved or taken out of service (node_unavailable).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [servers]
+      operationId: cancelRestart
+      summary: Cancel the restart of your own server during its countdown.
+      description: Applies to a restart requested with notice, while restartsInSeconds is in the server's status.
+      x-felis-face: [external]
+      x-felis-tier: app
+      security: [{ sessionCookie: [] }, { apiKey: [] }]
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '202':
+          description: The server keeps running.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, desiredState]
+                properties:
+                  name: { type: string }
+                  desiredState: { type: string, const: Running }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The restart has begun, or the server is not running (restart_underway).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -4909,7 +4973,9 @@ paths:
       summary: Submit a console command during startup or running (owner-or-admin).
       description: >-
         Requires desiredState Running and phase Starting or Running, but not
-        readiness. Maintenance blocks input without creating a world volume.
+        readiness. Maintenance blocks input without creating a world volume,
+        except that a backup of the running server blocks only commands that
+        name save-all, save-on or save-off and a bare restart.
         Commands are single-line and limited to 1024 UTF-8 bytes. RCON is tried
         first for its reply once the phase is Running; during Starting the line
         goes to stdin first. Only failure before command execution starts may
@@ -5157,8 +5223,8 @@ paths:
         Adding resolves the player to the UUID the proxy forwards for that authentication
         source and writes {uuid, name} into whitelist.json; removing deletes the entry with
         the given UUID. Other entries and fields are kept. A running server then rereads the
-        file through "whitelist reload". The whitelist only takes effect while
-        white-list=true is set in server.properties.
+        file through "whitelist reload". The whitelist only takes effect while it is turned
+        on (see the put operation).
       x-felis-face: [external]
       x-felis-tier: app
       security: [{ sessionCookie: [] }, { apiKey: [] }]
@@ -5199,6 +5265,60 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '502':
           $ref: '#/components/responses/AccessSourceUnavailable'
+        '503':
+          $ref: '#/components/responses/FilesUnavailable'
+    put:
+      tags: [access]
+      operationId: accessWhitelistSwitch
+      summary: Turn the server's whitelist on or off. Operate access.
+      description: >-
+        A running server is sent "whitelist on" or "whitelist off", which takes effect at once
+        and saves the setting. On a stopped server white-list is changed in server.properties
+        and takes effect at the next start.
+      x-felis-face: [external]
+      x-felis-tier: app
+      security: [{ sessionCookie: [] }, { apiKey: [] }]
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: The whitelist is turned on or off.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, enabled, applied]
+                properties:
+                  name: { type: string }
+                  enabled: { type: boolean }
+                  applied: { type: string, enum: [live, next_start] }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The server is hibernated, starting, stopping, or busy with another world operation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '502':
+          description: The connection to the server broke off, so the command may have run (command_outcome_unknown).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503':
           $ref: '#/components/responses/FilesUnavailable'
 
@@ -7145,6 +7265,13 @@ paths:
                 storage: { type: string, description: "The world's storage quota, a Kubernetes quantity of at least 1Gi such as 20Gi (400 bad_request otherwise)." }
                 autostartPolicy: { type: string, enum: [ownerOnly, public, allowlist] }
                 acceptEula: { type: boolean }
+                seed:
+                  type: string
+                  maxLength: 64
+                  description: >-
+                    The seed of the world the first start generates. Trimmed; at most 64 characters, all
+                    visible ones or spaces (400 bad_seed otherwise). Omitted or empty, the game picks a
+                    random one.
       responses:
         '201':
           description: Created; starts Stopped and owned by the caller.
@@ -7416,7 +7543,8 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { description: 'Another node task is running, this task cannot be retried, the update commit is not the one the last update check found (update_target_unchecked), a domain or connection change would move the admin console off the requesting address to a hostname that is unset (console_host_missing), does not resolve (console_host_unresolved) or goes through the Cloudflare proxy under direct access (console_host_proxied), the change would leave the caller without a way to sign in, counting passkeys only when they stay usable (console_move_needs_sign_in), or this install does not run the action (host_action_unsupported).' }
+        '404': { description: The server named in params.defaultServer does not exist (not_found). }
+        '409': { description: 'Another node task is running, this task cannot be retried, the update commit is not the one the last update check found (update_target_unchecked), the server named in params.defaultServer is being deleted (entry_target_retiring) or cannot be the default server under the player entry policy (default_server_refused), a domain or connection change would move the admin console off the requesting address to a hostname that is unset (console_host_missing), does not resolve (console_host_unresolved) or goes through the Cloudflare proxy under direct access (console_host_proxied), the change would leave the caller without a way to sign in, counting passkeys only when they stay usable (console_move_needs_sign_in), or this install does not run the action (host_action_unsupported).' }
         '503': { $ref: '#/components/responses/NodeOperationsUnavailable' }
   /api/v1/settings/node-control/tasks/{id}:
     get:
@@ -7666,6 +7794,38 @@ paths:
                 properties:
                   panel_url: { type: string }
                   admin_url: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/internal/mod-tags:
+    get:
+      tags: [internal]
+      operationId: internalModTags
+      summary: Read the tags and registry entries that the mods of all servers define, which the proxy adds to those of the login space and lobby.
+      x-felis-face: [internal]
+      x-felis-tier: service
+      x-felis-callers: [velocity]
+      security: [{ serviceToken: [] }]
+      parameters:
+        - name: known
+          in: query
+          description: The revision the caller has; the answer leaves tags out while it is current.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The names by folder of a data pack, for example tags/item for item tags and trim_material for trim materials.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revision]
+                properties:
+                  revision: { type: string }
+                  tags:
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -8102,13 +8262,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [manualKeep, manualRetentionDays, manualCooldownMinutes, scheduledEveryHours, scheduledKeep, scheduledRetentionDays, releasedRetentionDays, maxStoreGiB, auditRetentionDays, revision]
+              required: [manualKeep, manualRetentionDays, manualCooldownMinutes, scheduledEveryHours, scheduledKeep, taskKeep, scheduledRetentionDays, releasedRetentionDays, maxStoreGiB, auditRetentionDays, revision]
               properties:
                 manualKeep: { type: integer, minimum: 1, maximum: 100 }
                 manualRetentionDays: { type: integer, minimum: 1, maximum: 3650 }
                 manualCooldownMinutes: { type: integer, minimum: 0, maximum: 1440 }
                 scheduledEveryHours: { type: integer, minimum: 0, maximum: 720 }
                 scheduledKeep: { type: integer, minimum: 1, maximum: 100 }
+                taskKeep: { type: integer, minimum: 1, maximum: 100 }
                 scheduledRetentionDays: { type: integer, minimum: 1, maximum: 3650 }
                 releasedRetentionDays: { type: integer, minimum: 1, maximum: 3650 }
                 maxStoreGiB: { type: integer, minimum: 0, maximum: 1048576 }
@@ -8878,6 +9039,52 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /api/v1/backups/{id}/export:
+    post:
+      tags: [backups]
+      operationId: exportArchive
+      summary: Start downloading one backup by its id alone, also when its server is gone (admin, or the user who owned the world).
+      description: >-
+        Works like the export of a server's backup (POST
+        /servers/{name}/backups/{id}/export), with the same contents and limits,
+        for the archives that GET /backups lists with detached=true. Whoever may
+        delete the backup may download it; everyone else gets 404.
+      x-felis-face: [external]
+      x-felis-tier: app
+      security: [{ sessionCookie: [] }, { apiKey: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '202':
+          description: Export started.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportTicket' }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No present backup with this id in the caller's scope (no_backup).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: The backup failed a read-back (backup_corrupt).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: An export limit is reached (export_busy); Retry-After gives the seconds to wait.
+          headers:
+            Retry-After:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /api/v1/servers/{name}/restore-backup:
     post:
       tags: [backups]
@@ -9317,7 +9524,11 @@ paths:
                           type: boolean
                           description: >-
                             A backup felis-api took on its own: the daily restore
-                            point of a played world. Omitted when false.
+                            point of a played world, or the backup step of a
+                            scheduled task. Omitted when false.
+                        task:
+                          type: boolean
+                          description: The backup step of a scheduled task. Omitted when false.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
