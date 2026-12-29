@@ -17,6 +17,7 @@ This page describes the Java plugins and mods in the repository's `plugins/` dir
 | `fabric/` | Fabric server mod | MC 1.20.1 / fabric-loader 0.20.1 / fabric-api 0.92.13+1.20.1 | `felis-fabric-0.1.0.jar` | No |
 | `forge/` | Forge server mod | MC 1.20.1 / Forge 47.4.32 | `felis-forge-0.1.0.jar` | No |
 | `neoforge/` | NeoForge server mod | MC 1.20.4 / NeoForge 20.4.253 | `felis-neoforge-0.1.0.jar` | No |
+| `agent/` | Java agent (servers of Minecraft before 1.16) | Nothing (Java 8 bytecode) | `rcon-start.jar` | Yes |
 | `shared/` | Not built on its own | — | Source compiled into each module | Source only |
 
 What each module does:
@@ -25,6 +26,7 @@ What each module does:
 - **The Limbo plugin** turns the login space into the authentication gate: it serves a readiness endpoint, mints a binding code for players who have not linked an account, and holds them until they complete the link in the panel. See [Login space image](/en/reference/limbo).
 - **The Paper plugin** provides the lobby's `/menu` chest interface and the lobby protection rules. It holds no felis-api token and talks to the game proxy only over the `felis:control` plugin-message channel; see [Lobby menu](#lobby-menu).
 - **The Fabric, Forge and NeoForge mods** provide `/link` only, for standalone online-mode servers outside the Felis network.
+- **The Java agent** corrects the order in which Minecraft before 1.16 starts its RCON threads, so that the RCON port is always available once the server has started. It is part of the platform image and is loaded by `felis launch` with `-javaagent`, for servers of Minecraft before 1.16 and for custom jars; server software without the fault is not affected.
 
 `/link` is the in-game step of account linking: a player who is already online runs `/link`, the plugin asks felis-api to mint a one-time code for the player's verified UUID and shows it in chat, and the player enters the code on the panel's **Account** page to complete the link. The login space needs no command: it mints the code when the player arrives. See [Linking a Minecraft account](/en/guide/account#account-linking) for the linking flow.
 
@@ -167,7 +169,7 @@ The player's own servers are marked ★ and "Your server". The status line shows
 
 ## Building {#building}
 
-Each module builds through its own Gradle wrapper. Every wrapper pins the SHA-256 of its distribution (`distributionSha256Sum`), so a tampered or swapped Gradle download fails before it runs. Every module builds with Gradle 9.9.4 and JDK 25; the target platform decides the bytecode version:
+`agent` has no dependencies; the Dockerfile of the platform image compiles it directly with `javac`. Every other module builds through its own Gradle wrapper. Every wrapper pins the SHA-256 of its distribution (`distributionSha256Sum`), so a tampered or swapped Gradle download fails before it runs. These modules build with Gradle 9.9.4 and JDK 25; the target platform decides the bytecode version:
 
 | Module | Gradle plugin | Bytecode | Notes |
 | --- | --- | --- | --- |

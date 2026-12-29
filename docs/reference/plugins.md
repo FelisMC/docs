@@ -17,6 +17,7 @@ description: Felis 的 Velocity、Limbo、Paper 插件与加载器模组：功�
 | `fabric/` | Fabric 服务器模组 | MC 1.20.1 / fabric-loader 0.20.1 / fabric-api 0.92.13+1.20.1 | `felis-fabric-0.1.0.jar` | 否 |
 | `forge/` | Forge 服务器模组 | MC 1.20.1 / Forge 47.4.32 | `felis-forge-0.1.0.jar` | 否 |
 | `neoforge/` | NeoForge 服务器模组 | MC 1.20.4 / NeoForge 20.4.253 | `felis-neoforge-0.1.0.jar` | 否 |
+| `agent/` | Java agent（Minecraft 1.16 之前的服务端） | 无（Java 8 字节码） | `rcon-start.jar` | 是 |
 | `shared/` | 不单独构建 | — | 源码编入各模块 | 仅源码 |
 
 各模块的作用：
@@ -25,6 +26,7 @@ description: Felis 的 Velocity、Limbo、Paper 插件与加载器模组：功�
 - **Limbo 插件**把登录空间变成认证网关：提供就绪探测端点，并为尚未绑定的玩家生成绑定码、等待其在面板完成绑定，见[登录空间镜像](/reference/limbo)。
 - **Paper 插件**提供正式大厅的 `/menu` 箱子界面和大厅保护规则。它不持有 felis-api 令牌，只通过 `felis:control` 插件消息通道与游戏代理通信，见[大厅菜单](#lobby-menu)。
 - **Fabric、Forge、NeoForge 模组**只提供 `/link`，用于 Felis 网络之外、开启 online-mode 的独立服务器。
+- **Java agent** 修正 Minecraft 1.16 之前 RCON 线程的启动顺序，使 RCON 端口在服务器启动后必定可用。它位于平台镜像中，由 `felis launch` 以 `-javaagent` 参数加载，用于 1.16 之前的服务端和自定义 jar；不含该问题的服务端不受影响。
 
 账号绑定的游戏内一步由 `/link` 完成：已在线的玩家执行 `/link`，插件请求 felis-api 为该玩家已验证的 UUID 生成一次性绑定码并显示在聊天中；玩家随后在面板的「账户」页面输入绑定码，完成绑定。登录空间无需玩家输入命令，进入时即生成绑定码。绑定流程见[关联 Minecraft 账号](/guide/account#account-linking)。
 
@@ -167,7 +169,7 @@ Felis: last 10 min: felis-api calls=… (no answer=…, 4xx=…, 5xx=…, retrie
 
 ## 构建 {#building}
 
-每个模块通过自带的 Gradle wrapper 构建。所有 wrapper 都固定发行包的 SHA-256（`distributionSha256Sum`），Gradle 下载被篡改或替换时会在运行前失败。所有模块使用 Gradle 9.9.4 和 JDK 25 构建，生成的字节码版本由目标平台决定：
+`agent` 没有依赖，由平台镜像的 Dockerfile 直接用 `javac` 编译。其余模块通过自带的 Gradle wrapper 构建。所有 wrapper 都固定发行包的 SHA-256（`distributionSha256Sum`），Gradle 下载被篡改或替换时会在运行前失败。这些模块使用 Gradle 9.9.4 和 JDK 25 构建，生成的字节码版本由目标平台决定：
 
 | 模块 | Gradle 插件 | 字节码 | 说明 |
 | --- | --- | --- | --- |
