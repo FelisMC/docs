@@ -72,10 +72,7 @@ If the profile name is the same as that of a player with a Minecraft account or 
 | Vanilla, Paper, Purpur | The same version as the server is recommended. The game proxy can translate other client versions, but the same version causes the fewest problems. |
 | Fabric, Quilt, Forge, NeoForge | The Minecraft version, the loader and the mods must all match the server. |
 
-Some clients are restricted:
-
-- Forge clients with mods for Minecraft 1.20.1 and earlier cannot join servers through the game proxy; see [Server software](/en/guide/software#identity).
-- NeoForge clients with mods usually cannot stay in the login space or the waiting space, and are disconnected when they connect to a hibernated or stopped server. Start the server in the panel first and connect once it is running. If the platform requires panel account linking, connect once with the same account from a client without mods and complete the [first web sign-in](#first-sign-in).
+Some modded servers compare mods only while a client connects. If the connection ends with the message that the server is ready, reconnect within five minutes to enter it directly. For the software and versions concerned, see [Clients with mods](/en/guide/software#modded-clients).
 
 ## Status in the server list {#server-list}
 

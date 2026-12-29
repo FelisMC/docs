@@ -125,6 +125,7 @@ searchWords:
 | 「X」断开了你的连接。原因：…… | 同上。 |
 | 「X」已停止运行。 | 服务器被停止，或因连续崩溃、多次启动失败而不再自动启动。被停止的服务器在玩家重新加入时再次请求启动；后两种情况见[服务器无法启动](/guide/server-problems)。 |
 | 与「X」的连接中断了，它恢复后会自动把你送回去。 | 保持连接。 |
+| 「X」已就绪，请重新连接，即可直接进入。…… | 五分钟内重新连接。该服务器只在客户端连接时核对模组，见[装有模组的客户端](/guide/software#modded-clients)。 |
 
 | 原因中的说明 | 处理 |
 | --- | --- |
@@ -133,5 +134,5 @@ searchWords:
 | 服务器已满 | 稍后重试，或提高[最大玩家数](/guide/game-settings#common-settings)。 |
 | 版本不匹配 | 换用服务器的游戏版本。 |
 | 缺少模组，或模组不一致 | 安装与服务器相同的加载器与模组。 |
-| This server has mods that require Forge to be installed on the client | 服务器使用 Forge 1.20.1 或更早版本时，装有模组的客户端无法经游戏代理进入，须更换服务端软件或版本，见[服务端软件](/guide/software#identity)。其他版本安装与服务器相同的 Forge 与模组。 |
-| You are trying to connect to a server that is not running NeoForge | 装有模组的 NeoForge 客户端无法停留在登录空间或等待空间。在面板中启动服务器，待其运行后重新连接；尚未关联面板账户时，先用同一账号、未安装模组的客户端连接一次，完成关联。 |
+| This server has mods that require Forge to be installed on the client | 安装与服务器相同的 Forge 与模组。 |
+| You are trying to connect to a server that is not running NeoForge | 客户端的模组要求服务器运行 NeoForge。从客户端移除这些模组，或连接装有相同模组的 NeoForge 服务器。 |

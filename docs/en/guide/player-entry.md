@@ -56,8 +56,6 @@ To send all connections to the same server, set **Entry mode** to [**Direct to m
 
 If **Require panel account linking** is on in Team operations mode, new players enter the game after they submit the binding code. An account is created for them, but it cannot sign in to the panel. In this mode, only admins and the owners and collaborators of servers can sign in to the panel.
 
-NeoForge clients with mods usually cannot stay in the login space. These players first connect once with the same account and a client without mods to link it.
-
 With either setting, a game account must be verified by an authentication source. Offline accounts cannot connect.
 
 ## Authentication sources {#auth-sources}

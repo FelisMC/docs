@@ -55,7 +55,7 @@ If a file is unlikely to load, the reason is shown below its entry:
 
 The panel cannot install modpacks in one step. The recommended way is the **server pack** provided by the author of the modpack, usually named "Server Pack":
 
-1. On the page of the modpack, look up the required loader, loader version, Minecraft version and Java version, and download the server pack as a `.zip` file. If the modpack uses Forge for Minecraft 1.20.1 or earlier, players with the mods installed cannot join; choose another modpack or version.
+1. On the page of the modpack, look up the required loader, loader version, Minecraft version and Java version, and download the server pack as a `.zip` file.
 2. [Create a server](/en/guide/create-server#create-server) with the software, game version, loader version and Java version required by the modpack, and the amount of memory suggested by its author. Clear **Start after creation** in the dialog.
 3. Open the **Files** tab and upload the `.zip` file to the root directory.
 4. Select the extract icon in the row of the file to extract it into the current directory.

@@ -123,9 +123,17 @@ Mods such as LuckPerms read player data during login and need the forwarding com
 
 Offline-mode UUIDs differ from those of Minecraft accounts. Inventories, permissions and whitelists are stored by UUID and are not migrated when changing to a version with forwarding.
 
-::: warning Forge for Minecraft 1.20.1 and earlier
-Clients with mods installed cannot join through the game proxy; reconnecting or reinstalling the mods does not help. For a modpack that players install, choose Fabric, NeoForge, or Forge for Minecraft 1.20.2 or later. Servers whose mods are installed only on the server and that accept vanilla clients are not affected.
-:::
+### Clients with mods {#modded-clients}
+
+Clients with mods can join servers of all the software above through the game proxy, and can stay in the login space, the waiting space and the lobby.
+
+The following servers compare mods only while a client connects:
+
+- Forge for Minecraft 1.13 to 1.20.1;
+- NeoForge for Minecraft 1.20.2;
+- Fabric and Quilt servers with mods that check the client during login.
+
+A player who moves to one of these servers from the login space, the waiting space or the lobby is disconnected with the message that the server is ready. Reconnecting within five minutes leads directly to that server. After a restart of the server, players who were on it return automatically and do not have to reconnect.
 
 ### Forwarding secret of a custom jar {#custom-jar-forwarding}
 

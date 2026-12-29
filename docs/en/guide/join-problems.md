@@ -125,6 +125,7 @@ If the sign-in page does not open and its address starts with `10.`, `172.16`–
 | « X » disconnected you. Reason: … | Same as above. |
 | « X » has stopped. | The server was stopped, or is no longer started automatically after repeated crashes or failed starts. If it was stopped, joining again requests a start; for the other two cases, see [Server does not start](/en/guide/server-problems). |
 | Lost the connection to « X »; you'll be moved back in once it's up again. | Stay connected. |
+| « X » is ready. Reconnect to enter it directly: … | Reconnect within five minutes. This server compares mods only while a client connects; see [Clients with mods](/en/guide/software#modded-clients). |
 
 | Reason given | Solution |
 | --- | --- |
@@ -133,5 +134,5 @@ If the sign-in page does not open and its address starts with `10.`, `172.16`–
 | The server is full | Try again later, or raise the [player limit](/en/guide/game-settings#common-settings). |
 | Version mismatch | Use the game version of the server. |
 | Missing or different mods | Install the same loader and mods as the server. |
-| This server has mods that require Forge to be installed on the client | If the server runs Forge for Minecraft 1.20.1 or earlier, clients with mods cannot join through the game proxy; change the server software or version, see [Server software](/en/guide/software#identity). For other versions, install the same Forge and mods as the server. |
-| You are trying to connect to a server that is not running NeoForge | A NeoForge client with mods cannot stay in the login space or the waiting space. Start the server in the panel and reconnect once it is running. If the panel account is not linked yet, connect once with the same account from a client without mods to link it. |
+| This server has mods that require Forge to be installed on the client | Install the same Forge and mods as the server. |
+| You are trying to connect to a server that is not running NeoForge | Mods of the client require a server that runs NeoForge. Remove these mods from the client, or connect to a NeoForge server with the same mods. |
