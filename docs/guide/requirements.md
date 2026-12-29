@@ -81,25 +81,11 @@ description: 选择主机的配置，放行所需的端口，以及对系统、�
 ### 主机防火墙 {#firewall}
 
 - **firewalld**（Rocky Linux、AlmaLinux、CentOS、RHEL、Fedora）：安装器自动放行 25565/tcp 与 30443/tcp，并信任 k3s 的内部网段，无需手动操作。规则写入连接互联网的网络接口所属的区域。使用自有反向代理时，80/tcp 与 443/tcp 须自行放行，见[使用反向代理取得证书](/operations/access#reverse-proxy)。
-- **ufw**（Ubuntu、Debian）：安装器不修改 ufw。`sudo ufw status` 输出 `Status: active` 时，在安装前执行：
-
-  ::: code-group
-
-  ```bash [仅限 Ubuntu、Debian（ufw）]
-  sudo ufw allow 25565/tcp
-  sudo ufw allow 30443/tcp
-  sudo ufw allow from 10.42.0.0/16
-  sudo ufw allow from 10.43.0.0/16
-  ```
-
-  :::
-
-  首次安装时，ufw 未放行 10.42.0.0/16，安装器会在更改主机之前停止，并列出所需的命令。
-
+- **ufw**（Ubuntu、Debian）：ufw 已启用时，安装器自动放行相同的端口与内部网段，并输出添加的每条规则，无需手动操作。这些规则带有注释 `Felis`，可通过 `sudo ufw status` 查看。已有的规则保持不变；某个端口已有自行添加的允许或拒绝规则时，安装器不再为该端口添加规则。在安装后才启用 ufw 时，重新运行安装命令以添加规则。使用自有反向代理时，80/tcp 与 443/tcp 同样须自行放行。
 - **iptables 或 nftables 规则拒绝未列出的连接**（部分云服务商的系统镜像）：安装器不修改这些规则，并输出须放行的端口与网段。
 - **未启用防火墙**：主机上无需操作，但仍须在云服务商的安全组中放行端口。安装器提示的 6443/tcp 与 8472/udp 仅与多机部署有关。
 
-加入工作节点前，须在主控与该节点之间放行 6443/tcp 与 8472/udp，ufw 与 firewalld 的命令见[接入工作节点](/guide/distributed#add-workers)。
+加入工作节点前，须在主控与该节点之间放行 6443/tcp 与 8472/udp，见[接入工作节点](/guide/distributed#add-workers)。
 
 k3s 使用 `10.42.0.0/16` 与 `10.43.0.0/16` 两个内部网段。主机地址、Docker 网络与 VPN 路由须避开这两个网段，否则主机无法访问平台组件。
 

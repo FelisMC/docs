@@ -34,25 +34,7 @@ In the security group (or firewall) of the cloud provider's console, allow these
 
 For a host on a home network that is to be reached from the internet, forward both ports to it in the router, and [confirm that the internet connection has a public IPv4 address](/en/guide/faq#no-public-ip).
 
-The firewall on the host itself depends on the system:
-
-| System | Firewall | What to do |
-| --- | --- | --- |
-| Rocky Linux, AlmaLinux, CentOS, RHEL, Fedora | firewalld | Nothing; the installer opens the ports |
-| Ubuntu, Debian | ufw | Run `sudo ufw status`. If the output is `Status: active`, run the following commands; otherwise nothing |
-
-::: code-group
-
-```bash [Ubuntu and Debian only (ufw)]
-sudo ufw allow 25565/tcp
-sudo ufw allow 30443/tcp
-sudo ufw allow from 10.42.0.0/16
-sudo ufw allow from 10.43.0.0/16
-```
-
-:::
-
-For any other firewall, see [Host firewall](/en/guide/requirements#firewall).
+If the firewall on the host itself is firewalld (Rocky Linux, AlmaLinux, CentOS, RHEL, Fedora) or ufw (Ubuntu, Debian), the installer opens the ports and nothing needs to be done. For any other firewall, see [Host firewall](/en/guide/requirements#firewall).
 
 ### Swap space {#swap}
 

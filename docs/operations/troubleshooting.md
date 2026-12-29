@@ -153,7 +153,6 @@ sudo k3s kubectl -n felis logs deploy/felis-operator --tail=500
 | `Linux host required`、`unsupported architecture` | 更换为 64 位 x86 或 ARM 的 Linux 主机 |
 | `this host (…) uses cgroup v1, on which k3s cannot start` | 改用 Rocky Linux 9、Debian 12、Ubuntu 22.04 或更高版本。这些系统以 cgroup v1 启动时，删除内核参数 `systemd.unified_cgroup_hierarchy=0` 后重启 |
 | `the memory cgroup controller is off, and k3s needs it` | 添加内核参数后重启，见 [Raspberry Pi](/guide/requirements#raspberry-pi) |
-| `ufw is active and blocks the networks k3s uses` | 执行提示中列出的 `sudo ufw` 命令，然后重新运行安装命令。主机未作更改 |
 | `this host cannot reach registry-1.docker.io …`（或 `ghcr.io`） | 检查网络，或[通过代理安装](/guide/deployment#proxy)。主机未作更改 |
 | `could not read the latest release of …` | 主机无法访问 GitHub。检查网络，或[通过代理](/guide/deployment#proxy)重新运行安装命令 |
 | `no stable Felis release found` | 没有找到稳定发布版本。附加 `--dev` 安装开发快照，或以 `--version` 指定版本，见[发布通道](/guide/deployment#channels) |
@@ -169,7 +168,7 @@ sudo k3s kubectl -n felis logs deploy/felis-operator --tail=500
 | `the cluster already has a node named … on another host` | 集群中已有同名的节点。使用 `sudo hostnamectl set-hostname <新名称>` 更改本机名称，再以相同的选项重新运行 |
 | `could not pull the Felis chart` | 主机无法访问 `ghcr.io`，检查网络后重试。无法直接访问时，见[通过代理安装](/guide/deployment#proxy) |
 | `Helm deployment of … failed` | 查看该行上方的 Helm 错误。原因为镜像下载失败时，失败的镜像列在该行上方，见[通过代理安装](/guide/deployment#proxy) |
-| `felis-api did not become Ready in time` | 安装器最多等待 20 分钟。该行上方列出下载失败的镜像时，主机无法访问镜像仓库，见[通过代理安装](/guide/deployment#proxy)；列出 `ufw` 命令时，先执行这些命令；均未列出时，数分钟后重新运行安装命令 |
+| `felis-api did not become Ready in time` | 安装器最多等待 20 分钟。该行上方列出下载失败的镜像时，主机无法访问镜像仓库，见[通过代理安装](/guide/deployment#proxy)；没有列出镜像时，数分钟后重新运行安装命令 |
 | `Felis is running, but the setup link could not be created` | 安装已完成。处理该行上方的错误后，执行 `sudo felis setup-link` |
 | `another run of the Felis installer or uninstaller is in progress on this host` | 主机上已有安装或卸载正在进行，等待其完成 |
 | `the maintenance window … has not opened yet` | 面板中设置的维护窗口尚未开始。等待窗口开始，或按[维护窗口](/operations/upgrade#update-window)中的命令升级 |
@@ -179,10 +178,7 @@ sudo k3s kubectl -n felis logs deploy/felis-operator --tail=500
 | `Felis is installed in the namespace …` | Felis 已安装在另一个命名空间中。在命令的 `sudo` 之后加入提示中的 `FELIS_NAMESPACE=…` |
 | `Felis on this cluster was installed without --ha …` | 该集群的 Felis 未以 `--ha` 安装，不能加入新主控。依次执行提示中的两条命令，将该主机移出集群；多台主控的安装方法见[主控高可用](/guide/distributed#controller-ha) |
 
-以下 `WARNING` 表示主机的防火墙须手动设置，见[端口](/guide/requirements#ports)。未放行网段 `10.42.0.0/16` 与 `10.43.0.0/16` 时，平台无法启动。
-
-- `ufw is active …`：执行随后列出的各条 `sudo ufw allow …` 命令；
-- `the iptables or nftables rules of this host reject connections …`：在主机的防火墙规则中放行随后列出的端口与网段。
+输出 `WARNING: the iptables or nftables rules of this host reject connections …` 时，主机的防火墙须手动设置：在其规则中放行随后列出的端口与网段，见[端口](/guide/requirements#ports)。未放行网段 `10.42.0.0/16` 与 `10.43.0.0/16` 时，平台无法启动。
 
 ### 面板打不开 {#panel-unreachable}
 
@@ -306,7 +302,7 @@ sudo k3s kubectl -n felis rollout restart deploy/felis-api deploy/felis-velocity
    ```
 
    更换根域名的影响见[设置或更换根域名](/operations/access#change-domain)。
-3. 多机部署且主控的地址变化时，按[开放端口](/guide/distributed#add-worker-steps)一步，在使用 ufw 的工作节点上放行主控的新地址。然后在主控上创建令牌：
+3. 多机部署且主控的地址变化时，在主控上创建令牌：
 
    ```bash
    sudo felis node token

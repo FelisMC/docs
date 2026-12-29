@@ -153,7 +153,6 @@ The install command can be run repeatedly. Look up the line that begins with `[f
 | `Linux host required`, `unsupported architecture` | Use a Linux host with a 64-bit x86 or ARM processor |
 | `this host (…) uses cgroup v1, on which k3s cannot start` | Use Rocky Linux 9, Debian 12, Ubuntu 22.04 or a later version. If one of these systems starts with cgroup v1, remove the kernel parameter `systemd.unified_cgroup_hierarchy=0` and restart the host |
 | `the memory cgroup controller is off, and k3s needs it` | Add the kernel parameters and restart the host; see [Raspberry Pi](/en/guide/requirements#raspberry-pi) |
-| `ufw is active and blocks the networks k3s uses` | Run the `sudo ufw` commands listed in the message, then run the install command again. The host has not been changed |
 | `this host cannot reach registry-1.docker.io …` (or `ghcr.io`) | Check the network, or [install through a proxy](/en/guide/deployment#proxy). The host has not been changed |
 | `could not read the latest release of …` | The host cannot reach GitHub. Check the network, or run the install command again [through a proxy](/en/guide/deployment#proxy) |
 | `no stable Felis release found` | No stable release was found. Add `--dev` to install a development snapshot, or name a version with `--version`; see [Release channels](/en/guide/deployment#channels) |
@@ -169,7 +168,7 @@ The install command can be run repeatedly. Look up the line that begins with `[f
 | `the cluster already has a node named … on another host` | The cluster has another node with the same name. Change the name of this host with `sudo hostnamectl set-hostname <new name>` and run the command again with the same options |
 | `could not pull the Felis chart` | The host cannot reach `ghcr.io`. Check the network and try again. If direct access is not possible, see [Installing through a proxy](/en/guide/deployment#proxy) |
 | `Helm deployment of … failed` | Read the Helm error above this line. If an image could not be downloaded, it is listed above this line; see [Installing through a proxy](/en/guide/deployment#proxy) |
-| `felis-api did not become Ready in time` | The installer waits up to 20 minutes. If images that could not be downloaded are listed above this line, the host cannot reach the image registry; see [Installing through a proxy](/en/guide/deployment#proxy). If `ufw` commands are listed, run them first. If neither is listed, run the install command again after a few minutes |
+| `felis-api did not become Ready in time` | The installer waits up to 20 minutes. If images that could not be downloaded are listed above this line, the host cannot reach the image registry; see [Installing through a proxy](/en/guide/deployment#proxy). If no images are listed, run the install command again after a few minutes |
 | `Felis is running, but the setup link could not be created` | The installation is complete. Solve the error above this line, then run `sudo felis setup-link` |
 | `another run of the Felis installer or uninstaller is in progress on this host` | An installation or uninstallation is already running on the host. Wait until it has finished |
 | `the maintenance window … has not opened yet` | The maintenance window set in the panel has not started. Wait for it, or upgrade with the command under [Maintenance window](/en/operations/upgrade#update-window) |
@@ -179,10 +178,7 @@ The install command can be run repeatedly. Look up the line that begins with `[f
 | `Felis is installed in the namespace …` | Felis is already installed in another namespace. Add the `FELIS_NAMESPACE=…` shown in the message after `sudo` in the command |
 | `Felis on this cluster was installed without --ha …` | Felis on this cluster was not installed with `--ha`, so no controller can be added. Run the two commands in the message in the given order to remove the host from the cluster. For an installation with several controllers, see [Controller high availability](/en/guide/distributed#controller-ha) |
 
-The following `WARNING` messages mean that the firewall of the host must be configured manually; see [Ports](/en/guide/requirements#ports). The platform cannot start until the ranges `10.42.0.0/16` and `10.43.0.0/16` are allowed.
-
-- `ufw is active …`: run each `sudo ufw allow …` command listed below the message.
-- `the iptables or nftables rules of this host reject connections …`: allow the listed ports and ranges in the firewall rules of the host.
+The message `WARNING: the iptables or nftables rules of this host reject connections …` means that the firewall of the host must be configured manually: allow the listed ports and ranges in its rules; see [Ports](/en/guide/requirements#ports). The platform cannot start until the ranges `10.42.0.0/16` and `10.43.0.0/16` are allowed.
 
 ### The panel does not open {#panel-unreachable}
 
@@ -306,7 +302,7 @@ With [controller high availability](/en/guide/distributed#controller-ha), replac
    ```
 
    For the effects of changing the root domain, see [Setting or changing the root domain](/en/operations/access#change-domain).
-3. In a multi-node deployment, if the address of the controller has changed, allow the new address on every worker node that uses ufw, as described in the step [Open the ports](/en/guide/distributed#add-worker-steps). Then create a token on the controller:
+3. In a multi-node deployment, if the address of the controller has changed, create a token on the controller:
 
    ```bash
    sudo felis node token

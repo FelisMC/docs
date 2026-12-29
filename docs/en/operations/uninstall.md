@@ -82,7 +82,7 @@ The script works only on the k3s of the host on which it runs. The environment v
 | `/var/lib/felis` | Kept | Kept | Deleted |
 | Helm | Kept | Kept | Kept |
 
-Each method removes the `felis` command, the k3s configuration written by the installer, the ports that the installer opened for the panel and the game in the zones of firewalld (30443 and 25565 by default), and the [swap file](/en/guide/requirements#swap) that the installer created. If the free memory of the host cannot hold the content of the swap file, the script keeps the file and prints the commands that remove it after a restart. Swap space added manually, and ports that were already open in firewalld before the first installation, are left unchanged.
+Each method removes the `felis` command, the k3s configuration written by the installer, the ports that the installer opened for the panel and the game in firewalld or ufw (30443 and 25565 by default), and the [swap file](/en/guide/requirements#swap) that the installer created. If the free memory of the host cannot hold the content of the swap file, the script keeps the file and prints the commands that remove it after a restart. Swap space and firewall rules added manually are left unchanged.
 
 `--purge` also deletes the volumes that an earlier uninstall with `--remove-k3s` kept in `/var/lib/felis/retained/`. If worlds in it are still needed, copy them to another place first.
 
@@ -116,24 +116,19 @@ The script keeps Helm and system packages, because other programs may use them. 
 
 ### Rules of the host firewall {#firewall-cleanup}
 
-With firewalld, the script removes the rules that the installer added. With ufw, the rules were added by the administrator and must be deleted manually:
+The script removes the rules that the installer and the `felis node` commands added to firewalld or ufw. If k3s is kept, the rules for its internal networks and for other nodes are kept as well, because k3s still needs them.
+
+Rules added manually must be deleted manually, for example those for 80/tcp and 443/tcp of a reverse proxy:
 
 ::: code-group
 
-```bash [Ubuntu and Debian only (ufw)]
-sudo ufw delete allow 25565/tcp
-sudo ufw delete allow 30443/tcp
+```bash [firewalld (Rocky, CentOS, Fedora and others)]
+sudo firewall-cmd --permanent --remove-service=http --remove-service=https
+sudo firewall-cmd --reload
 ```
 
-:::
-
-If k3s has been uninstalled as well, also delete the rules for the internal networks. As long as k3s is kept, these two rules must stay:
-
-::: code-group
-
-```bash [Ubuntu and Debian only (ufw)]
-sudo ufw delete allow from 10.42.0.0/16
-sudo ufw delete allow from 10.43.0.0/16
+```bash [ufw (Ubuntu, Debian)]
+sudo ufw delete allow 80,443/tcp
 ```
 
 :::
@@ -161,20 +156,11 @@ If Cloudflare Tunnel was used and no new installation is planned, delete the fol
    sudo k3s kubectl delete node <node name>
    ```
 
-4. On the controller, remove the rules added for this node, with the commands for the firewall of the controller:
+4. If firewalld or ufw is enabled on the controller, remove the rules added for this node on the controller:
 
-   ::: code-group
-
-   ```bash [firewalld (Rocky, CentOS, Fedora and others)]
+   ```bash
    sudo felis node revoke-peer <worker address>
    ```
-
-   ```bash [ufw (Ubuntu, Debian)]
-   sudo ufw delete allow from <worker address> to any port 6443 proto tcp
-   sudo ufw delete allow from <worker address> to any port 8472 proto udp
-   ```
-
-   :::
 
 ## Uninstalling a high-availability cluster {#uninstall-ha}
 

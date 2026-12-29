@@ -82,7 +82,7 @@ v0.1.0 与 2026-12-12 之前的开发快照不支持保留数据的卸载，脚�
 | `/var/lib/felis` | 保留 | 保留 | 删除 |
 | Helm | 保留 | 保留 | 保留 |
 
-各方式都会移除 `felis` 命令、安装器写入的 k3s 配置、安装器在 firewalld 各区域中为面板与游戏开放的端口（默认为 30443 与 25565），以及安装器创建的[交换文件](/guide/requirements#swap)。交换文件中的内容超出主机的可用内存时，脚本保留该文件，并输出重启后用于移除它的命令。自行添加的交换空间，以及首次安装前已在 firewalld 中开放的端口保持不变。
+各方式都会移除 `felis` 命令、安装器写入的 k3s 配置、安装器在 firewalld 或 ufw 中为面板与游戏开放的端口（默认为 30443 与 25565），以及安装器创建的[交换文件](/guide/requirements#swap)。交换文件中的内容超出主机的可用内存时，脚本保留该文件，并输出重启后用于移除它的命令。自行添加的交换空间，以及自行添加的防火墙规则保持不变。
 
 `--purge` 同时删除先前使用 `--remove-k3s` 时保存在 `/var/lib/felis/retained/` 中的存储卷。仍需要其中的世界时，先将其复制到其他位置。
 
@@ -116,24 +116,19 @@ v0.1.0 与 2026-12-12 之前的开发快照不支持保留数据的卸载，脚�
 
 ### 主机防火墙的规则 {#firewall-cleanup}
 
-使用 firewalld 时，脚本自动移除安装器添加的规则。使用 ufw 时，规则由管理员添加，须自行删除：
+脚本自动移除安装器与 `felis node` 命令在 firewalld 或 ufw 中添加的规则。k3s 保留时，内部网段与其他节点的规则一并保留，因为 k3s 仍需要它们。
+
+自行添加的规则须手动删除，例如反向代理使用的 80/tcp 与 443/tcp：
 
 ::: code-group
 
-```bash [仅限 Ubuntu、Debian（ufw）]
-sudo ufw delete allow 25565/tcp
-sudo ufw delete allow 30443/tcp
+```bash [firewalld（Rocky、CentOS、Fedora 等）]
+sudo firewall-cmd --permanent --remove-service=http --remove-service=https
+sudo firewall-cmd --reload
 ```
 
-:::
-
-k3s 已一并卸载时，再删除内部网段的规则。k3s 仍保留时，这两条规则须继续存在：
-
-::: code-group
-
-```bash [仅限 Ubuntu、Debian（ufw）]
-sudo ufw delete allow from 10.42.0.0/16
-sudo ufw delete allow from 10.43.0.0/16
+```bash [ufw（Ubuntu、Debian）]
+sudo ufw delete allow 80,443/tcp
 ```
 
 :::
@@ -161,20 +156,11 @@ sudo ufw delete allow from 10.43.0.0/16
    sudo k3s kubectl delete node <节点名>
    ```
 
-4. 在主控上，按主控的防火墙移除为该节点添加的放行规则：
+4. 主控启用了 firewalld 或 ufw 时，在主控上移除为该节点添加的放行规则：
 
-   ::: code-group
-
-   ```bash [firewalld（Rocky、CentOS、Fedora 等）]
+   ```bash
    sudo felis node revoke-peer <工作节点地址>
    ```
-
-   ```bash [ufw（Ubuntu、Debian）]
-   sudo ufw delete allow from <工作节点地址> to any port 6443 proto tcp
-   sudo ufw delete allow from <工作节点地址> to any port 8472 proto udp
-   ```
-
-   :::
 
 ## 卸载高可用集群 {#uninstall-ha}
 

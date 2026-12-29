@@ -18,7 +18,7 @@ Felis 处于早期开发阶段，更新可能带来不兼容的变化或数据�
 - 主机符合[环境要求](/guide/requirements)：64 位 Linux、至少 4 GB 内存与 40 GB 磁盘、固定的 IPv4 地址。
 - 具有 root 权限，或可以执行 `sudo`。
 - 云服务商的安全组已放行 25565/tcp 与 30443/tcp，见[端口](/guide/requirements#ports)。
-- 主机使用 ufw（Ubuntu、Debian）时，已添加[主机防火墙](/guide/requirements#firewall)中的规则。使用 firewalld（Rocky Linux、CentOS、Fedora 等）时，由安装器自动放行。
+- 主机自身的防火墙为 firewalld 或 ufw 时，由安装器自动放行，无需准备。使用其他防火墙时，见[主机防火墙](/guide/requirements#firewall)。
 - 使用自有域名时，已添加 DNS 记录，见[域名](/guide/requirements#dns)。域名可在安装后再设置。
 - 主机上已有 k3s、Helm 或占用上述端口的程序时，先阅读[已有软件的主机](#existing-software)。
 
@@ -146,7 +146,7 @@ sudo felis setup-link
 | `--cli-sha256 <校验和>` | 与 `--worker`、`--version` 一同使用，按控制节点给出的校验和验证 `felis` 命令 |
 | `--ha` | 以主控高可用方式安装第一台控制节点，见[主控高可用](/guide/distributed#controller-ha) |
 | `--join-controller --server <地址> --token-file <文件>` | 将本机作为又一台控制节点加入高可用集群，见[安装主控](/guide/distributed#controller-ha-install) |
-| `--peer <地址>` | 与 `--join-controller` 或 `--worker` 一同使用，可重复。在 firewalld 中放行该控制节点 |
+| `--peer <地址>` | 与 `--join-controller` 或 `--worker` 一同使用，可重复。在主机的 firewalld 或 ufw 中放行该控制节点 |
 | `--help` | 显示用法 |
 
 环境变量写在 `sudo` 与 `bash` 之间，例如 `sudo FELIS_NAMESPACE=felis bash -s -- --dev`：
@@ -188,7 +188,7 @@ k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 - `minecraft` 命名空间中的登录空间、正式大厅（启用后）、归档服务与用户创建的游戏服务器；
 - 数据库每日备份、看门狗、版本检查等定时任务；
 - 禁止游戏服务器访问主机与各节点的网络策略；
-- firewalld 已启用时，放行 30443/tcp 与 25565/tcp 的规则；
+- firewalld 或 ufw 已启用时，放行 30443/tcp、25565/tcp 与 k3s 内部网段的规则；
 - 主机没有交换空间时，位于 `/var/lib/felis/swap` 的交换文件，见[交换空间](/guide/requirements#swap)。
 
 安装结束前，安装器立即执行一次数据库备份、版本检查与 Java 运行时同步。首次安装等待 Java 运行时同步完成，最长 10 分钟；未完成时给出提示，同步在后台继续。各组件的作用与数据位置见[组件](/operations/#components)。

@@ -11,7 +11,7 @@ This page describes the `felis` command operators use on the Felis controller ho
 
 The installer writes the administrator command `/usr/local/bin/felis` on the controller host. It is a script around `k3s kubectl` and runs subcommands in one of two ways:
 
-- **On the host**: `status`, `logs`, `mirror-build-tools`, `db recover`, and the `list`, `token`, `allow-peer`, `revoke-peer`, `allow-controller` and `revoke-controller` verbs of `node` call `k3s kubectl`, `k3s token` or `firewall-cmd` directly.
+- **On the host**: `status`, `logs`, `mirror-build-tools`, `db recover`, and the `list`, `token`, `allow-peer`, `revoke-peer`, `allow-controller` and `revoke-controller` verbs of `node` call `k3s kubectl`, `k3s token`, `firewall-cmd` or `ufw` directly.
 - **In felis-api**: every other subcommand runs the `felis` subcommand of the same name in the `api` container of the Deployment `felis-api` through `kubectl exec`. When the terminal is interactive, it runs interactively, so full-screen consoles such as `break-glass` work directly. These commands need felis-api to be running.
 
 `converge`, `domain`, and the `approve` and `fence` verbs of `node` hand their work to felis-api as a [platform task](/en/operations/#task-rules): they share the panel's task slot, the task appears in the panel's task history, and the audit log records `command-line` as the actor. The command waits for the task to end and prints its log; the exit status is 0 when the task succeeds and 1 when it fails.
@@ -275,15 +275,15 @@ felis node fence [-yes] -name <node>
 | `token` | Creates a one-time worker join token. The lifetime defaults to `10m`, at most `1h`. A token is revoked once as many new worker nodes are ready as join tokens are open, or when it expires; with a single token, that is when the first new worker node is ready. With `--out`, it is written to a new file readable by root only; otherwise it is printed to the terminal, followed by the next steps for joining and approving the node. |
 | `token list` | Lists the valid join tokens. |
 | `token revoke` | Revokes an unused join token; the token ID is 6 characters. |
-| `allow-peer` | Allows the given address to reach the k3s API (6443/tcp) and VXLAN (8472/udp) in firewalld. |
+| `allow-peer` | Allows the given address to reach the k3s API (6443/tcp) and VXLAN (8472/udp) in firewalld or ufw on the host. |
 | `revoke-peer` | Removes the rules `allow-peer` added. |
-| `allow-controller` | Allows another controller to reach the k3s API (6443/tcp), etcd (2379–2380/tcp), the kubelet (10250/tcp) and VXLAN (8472/udp) in firewalld. |
+| `allow-controller` | Allows another controller to reach the k3s API (6443/tcp), etcd (2379–2380/tcp), the kubelet (10250/tcp) and VXLAN (8472/udp) in firewalld or ufw on the host. |
 | `revoke-controller` | Removes the rules `allow-controller` added. |
 | `approve` | Approves a joined worker so that it can run game servers; for the checks, see [If approval is refused](/en/guide/distributed#node-approval). |
 | `fence` | Fences a lost worker or controller: marks it unschedulable, withdraws its approval and releases its Pods. User servers stay bound to the node; bring them back on another node with a [failover](/en/guide/distributed#manual-failover) in the panel, which fences the node by itself and does not need this command first. Without `-yes`, it only describes the effect and changes nothing. |
 
-- `allow-peer`, `revoke-peer`, `allow-controller` and `revoke-controller` need firewalld to be running; otherwise the command lists the ports to configure by hand and the exit status is 1.
-- `allow-peer` and `allow-controller` add the rules to the firewalld zone of the network interface that leads to the address, and print the name of that zone; `revoke-peer` and `revoke-controller` remove the rules from every zone.
+- `allow-peer`, `revoke-peer`, `allow-controller` and `revoke-controller` need firewalld or ufw to be enabled; otherwise the command lists the ports to configure by hand and the exit status is 1.
+- With firewalld, `allow-peer` and `allow-controller` add the rules to the zone of the network interface that leads to the address, and print the name of that zone; `revoke-peer` and `revoke-controller` remove the rules from every zone.
 - `approve` and `fence` run in felis-api as platform tasks. `fence` accepts only a node that has gone offline, and refuses the controller felis-api runs on and the last online controller.
 - A worker joins the cluster with `felis node join` on the worker itself; see [Adding worker nodes](/en/guide/distributed#add-workers).
 

@@ -81,25 +81,11 @@ The following ports must not be open to the internet:
 ### Host firewall {#firewall}
 
 - **firewalld** (Rocky Linux, AlmaLinux, CentOS, RHEL, Fedora): the installer allows 25565/tcp and 30443/tcp and trusts the internal networks of k3s. No manual steps are needed. The rules are added to the zone of the network interface that leads to the internet. For a reverse proxy of your own, open 80/tcp and 443/tcp yourself; see [Getting a certificate with a reverse proxy](/en/operations/access#reverse-proxy).
-- **ufw** (Ubuntu, Debian): the installer does not change ufw. If `sudo ufw status` prints `Status: active`, run these commands before the installation:
-
-  ::: code-group
-
-  ```bash [Ubuntu and Debian only (ufw)]
-  sudo ufw allow 25565/tcp
-  sudo ufw allow 30443/tcp
-  sudo ufw allow from 10.42.0.0/16
-  sudo ufw allow from 10.43.0.0/16
-  ```
-
-  :::
-
-  On a first installation, the installer stops before it changes the host while ufw does not admit 10.42.0.0/16, and lists the commands to run.
-
+- **ufw** (Ubuntu, Debian): if ufw is active, the installer allows the same ports and internal networks and prints each rule that it adds. No manual steps are needed. These rules carry the comment `Felis`, which `sudo ufw status` shows. Existing rules are left unchanged; if a rule that allows or denies one of these ports already exists, the installer adds none for that port. If ufw is enabled only after the installation, run the install command again to add the rules. For a reverse proxy of your own, open 80/tcp and 443/tcp yourself here as well.
 - **iptables or nftables rules that reject connections they do not name** (system images of some cloud providers): the installer does not change these rules and prints the ports and networks to allow.
 - **No firewall enabled**: nothing to do on the host, but the ports must still be allowed in the security group of the cloud provider. The ports 6443/tcp and 8472/udp mentioned by the installer matter only for multi-node deployments.
 
-Before a worker node joins, 6443/tcp and 8472/udp must be allowed between the controller and that node. For the commands for ufw and firewalld, see [Adding worker nodes](/en/guide/distributed#add-workers).
+Before a worker node joins, 6443/tcp and 8472/udp must be allowed between the controller and that node; see [Adding worker nodes](/en/guide/distributed#add-workers).
 
 k3s uses the internal networks `10.42.0.0/16` and `10.43.0.0/16`. The address of the host, Docker networks and VPN routes must not overlap with them. Otherwise the host cannot reach the components of the platform.
 

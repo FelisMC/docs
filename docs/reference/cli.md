@@ -11,7 +11,7 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 
 安装器在主控主机上写入管理员命令 `/usr/local/bin/felis`。它是一个调用 `k3s kubectl` 的脚本，以两种方式执行子命令：
 
-- **在主机上执行**：`status`、`logs`、`mirror-build-tools`、`db recover` 与 `node` 的 `list`、`token`、`allow-peer`、`revoke-peer`、`allow-controller`、`revoke-controller` 直接调用 `k3s kubectl`、`k3s token` 或 `firewall-cmd`。
+- **在主机上执行**：`status`、`logs`、`mirror-build-tools`、`db recover` 与 `node` 的 `list`、`token`、`allow-peer`、`revoke-peer`、`allow-controller`、`revoke-controller` 直接调用 `k3s kubectl`、`k3s token`、`firewall-cmd` 或 `ufw`。
 - **在 felis-api 中执行**：其余子命令通过 `kubectl exec` 在 Deployment `felis-api` 的 `api` 容器中运行同名的 `felis` 子命令。终端可交互时以交互方式运行，因此 `break-glass` 等全屏控制台可以直接使用。这类命令要求 felis-api 正在运行。
 
 `converge`、`domain` 与 `node` 的 `approve`、`fence` 以[平台任务](/operations/#task-rules)的形式交给 felis-api 执行：与面板共用同一个任务位，任务出现在面板的任务记录中，审计记录的执行者为 `command-line`。命令等待任务结束后输出任务日志，任务成功时退出状态为 0，失败时为 1。
@@ -275,15 +275,15 @@ felis node fence [-yes] -name <节点>
 | `token` | 创建一次性工作节点接入令牌。有效期默认 `10m`，最长 `1h`。新增的就绪工作节点数达到尚未使用的令牌数时，或到期时，令牌自动撤销；仅有一个令牌时，第一个新工作节点就绪后即撤销。指定 `--out` 时写入新建的仅 root 可读文件，否则输出到终端，并给出接入与批准的后续步骤。 |
 | `token list` | 列出有效的接入令牌。 |
 | `token revoke` | 撤销一个尚未使用的接入令牌，令牌 ID 为 6 个字符。 |
-| `allow-peer` | 在 firewalld 中允许指定地址访问 k3s API（6443/tcp）与 VXLAN（8472/udp）。 |
+| `allow-peer` | 在主机的 firewalld 或 ufw 中允许指定地址访问 k3s API（6443/tcp）与 VXLAN（8472/udp）。 |
 | `revoke-peer` | 撤销 `allow-peer` 添加的规则。 |
-| `allow-controller` | 在 firewalld 中允许另一台主控访问 k3s API（6443/tcp）、etcd（2379–2380/tcp）、kubelet（10250/tcp）与 VXLAN（8472/udp）。 |
+| `allow-controller` | 在主机的 firewalld 或 ufw 中允许另一台主控访问 k3s API（6443/tcp）、etcd（2379–2380/tcp）、kubelet（10250/tcp）与 VXLAN（8472/udp）。 |
 | `revoke-controller` | 撤销 `allow-controller` 添加的规则。 |
 | `approve` | 批准一个已加入的工作节点，使其可以运行游戏服务器，检查项见[批准被拒绝](/guide/distributed#node-approval)。 |
 | `fence` | 隔离一个失联的工作节点或主控：设为不可调度，撤销批准，并释放其上的 Pod。用户服务器仍属于该节点，须在面板中通过[故障切换](/guide/distributed#manual-failover)恢复到其他节点；故障切换会自动隔离节点，无需先执行该命令。未指定 `-yes` 时只说明影响，不做任何更改。 |
 
-- `allow-peer`、`revoke-peer`、`allow-controller` 与 `revoke-controller` 要求 firewalld 正在运行；未运行时命令列出须手动配置的端口，退出状态为 1。
-- `allow-peer` 与 `allow-controller` 将规则添加到通往该地址的网络接口所在的 firewalld 区域，并输出区域名称；`revoke-peer` 与 `revoke-controller` 从全部区域移除规则。
+- `allow-peer`、`revoke-peer`、`allow-controller` 与 `revoke-controller` 要求 firewalld 或 ufw 已启用；均未启用时命令列出须手动配置的端口，退出状态为 1。
+- 使用 firewalld 时，`allow-peer` 与 `allow-controller` 将规则添加到通往该地址的网络接口所在的区域，并输出区域名称；`revoke-peer` 与 `revoke-controller` 从全部区域移除规则。
 - `approve` 与 `fence` 在 felis-api 中以平台任务执行。`fence` 只接受已失联的节点，并拒绝隔离 felis-api 所在的主控与最后一台在线主控。
 - 在工作节点上加入集群使用工作节点上的 `felis node join`，见[接入工作节点](/guide/distributed#add-workers)。
 

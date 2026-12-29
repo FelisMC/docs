@@ -18,7 +18,7 @@ Felis is in early development, and an update may bring incompatible changes or d
 - The host meets the [requirements](/en/guide/requirements): 64-bit Linux, at least 4 GB of memory and 40 GB of disk, and a static IPv4 address.
 - Root access or the use of `sudo` is available.
 - The security group of the cloud provider allows 25565/tcp and 30443/tcp; see [Ports](/en/guide/requirements#ports).
-- If the host uses ufw (Ubuntu, Debian), the rules under [Host firewall](/en/guide/requirements#firewall) have been added. With firewalld (Rocky Linux, CentOS, Fedora and others), the installer opens the ports.
+- If the firewall on the host itself is firewalld or ufw, the installer opens the ports and no preparation is needed. For any other firewall, see [Host firewall](/en/guide/requirements#firewall).
 - For a domain of your own, the DNS records have been added; see [Domain](/en/guide/requirements#dns). The domain can also be set after installation.
 - If k3s, Helm or a program that uses these ports is already on the host, read [Hosts with existing software](#existing-software) first.
 
@@ -146,7 +146,7 @@ Options are written after `bash -s --`:
 | `--cli-sha256 <checksum>` | Used with `--worker` and `--version`; verifies the `felis` command against the checksum given by the controller |
 | `--ha` | Installs the first controller with controller high availability; see [Controller high availability](/en/guide/distributed#controller-ha) |
 | `--join-controller --server <address> --token-file <file>` | Adds this host as another controller to a high-availability cluster; see [Installing the controllers](/en/guide/distributed#controller-ha-install) |
-| `--peer <address>` | Used with `--join-controller` or `--worker`, and can be repeated. Allows the given controller in firewalld |
+| `--peer <address>` | Used with `--join-controller` or `--worker`, and can be repeated. Allows the given controller in firewalld or ufw on the host |
 | `--help` | Shows the usage |
 
 Environment variables are written between `sudo` and `bash`, for example `sudo FELIS_NAMESPACE=felis bash -s -- --dev`:
@@ -188,7 +188,7 @@ For the rules that apply to k3s upgrades, see [Upgrading k3s](/en/operations/upg
 - In the `minecraft` namespace: the login space, the lobby (if enabled), the archive service and the game servers created by users.
 - Scheduled jobs for the daily database backup, the watchdog, version checks and others.
 - Network policies that prevent game servers from reaching the host and other nodes.
-- If firewalld is enabled, rules that allow 30443/tcp and 25565/tcp.
+- If firewalld or ufw is enabled, rules that allow 30443/tcp, 25565/tcp and the internal networks of k3s.
 - If the host has no swap space, a swap file in `/var/lib/felis/swap`; see [Swap space](/en/guide/requirements#swap).
 
 Before it finishes, the installer runs a database backup, a version check and the copy of the Java runtimes once. A first installation waits up to 10 minutes for the Java runtimes; if they are not complete by then, it prints a notice and the copy continues in the background. For what each component does and where the data is stored, see [Components](/en/operations/#components).
