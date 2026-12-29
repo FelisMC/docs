@@ -74,7 +74,7 @@ searchWords:
 3. 在「文件」中重命名或删除 `world`、`world_nether` 与 `world_the_end`。
 4. 启动服务器，新世界随即生成。
 
-服务器从未启动过时，无需先生成世界：创建时取消勾选「创建后启动」，在「文件」的根目录中选择「新建文件」，名称填写 `server.properties`，在表单中填写「世界种子」并保存，然后选择「启动」。
+新建服务器时，可以直接在[创建对话框](/guide/create-server#options)中填写「世界种子」。
 
 ## 其他配置文件 {#server-properties}
 

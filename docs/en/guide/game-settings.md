@@ -74,7 +74,7 @@ The seed is only used when a world is generated. To reset the world and use a ne
 3. In **Files**, rename or delete `world`, `world_nether` and `world_the_end`.
 4. Start the server. A new world is generated.
 
-If the server has never been started, no world has to be generated first: clear **Start after creation** when creating it, select **New file** in the root directory under **Files**, name the file `server.properties`, enter the **World seed** in the form and save, then select **Wake**.
+For a new server, enter the **World seed** in the [creation dialog](/en/guide/create-server#options).
 
 ## Other configuration files {#server-properties}
 

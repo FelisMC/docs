@@ -57,6 +57,7 @@ If the panel was opened by IP address, the address shown is that same IP address
 | CPU limit (cores) | Decimals are allowed. Admins and the platform Owner can leave the field empty for no limit. For other accounts, the field is shown only if the quota includes a CPU total. It is then required, and defaults to 1 or what is left of the quota, whichever is smaller. |
 | Storage | In whole GiB, 10 by default; see [Disk quota](/en/guide/server-resources#disk-quota). |
 | Autostart policy | The default depends on who creates the server: **Public** for admins in Team operations mode, **Wake list** for admins in Community hosting, and **Owner only** for self-service creation. |
+| World seed | Optional, at most 64 characters; shown only for server software. The first start generates the world from it. If the field is empty, the game picks a random seed. To use another seed later, see [Changing the world seed](/en/guide/game-settings#seed). |
 | Start after creation | Selected by default; the server starts as soon as it has been created. If it cannot be started, the panel shows the reason; resolve it, then select **Wake** on the server page. For a [custom jar](/en/guide/software#custom-jar), the option is unavailable until a file to upload is chosen. |
 
 Below the memory field, admins see how much memory the node can still allocate, and other accounts see how much is left in their quota. A server with more memory than the node can allocate can be created, but it may not start until other servers stop, and backups and file operations may not run.
