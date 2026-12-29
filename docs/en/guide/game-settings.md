@@ -18,7 +18,7 @@ searchWords:
 The server must be running or stopped. A hibernated server must be resumed or stopped first.
 
 ::: warning
-After saving on a running server, restart it before running `whitelist on`, `whitelist off` or `setidletimeout`. These commands make the game write the whole file again from the old values in its memory, and changes that have not taken effect yet are lost.
+After saving on a running server, restart it before running `whitelist on`, `whitelist off` or `setidletimeout`. These commands make the game write the whole file again from the old values in its memory, and changes that have not taken effect yet are lost. The [whitelist switch](/en/guide/server-players#whitelist-on) on the **Players** tab keeps these changes.
 :::
 
 ## Common settings {#common-settings}

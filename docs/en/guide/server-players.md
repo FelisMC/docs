@@ -32,9 +32,12 @@ To remove a player, select the remove button of the entry and confirm. While the
 
 ### Turning on the whitelist {#whitelist-on}
 
-While the whitelist is off, the **Players** tab shows "The whitelist is off. Players who are not listed can also join the server." Add yourself to the list before turning it on.
+1. Add yourself and the other players who need to join to the list. While the list is empty, only operators can join the server.
+2. Turn on **Enable whitelist** in the whitelist section.
 
-While the server is running, run `whitelist on` on the **Console** tab. It takes effect immediately. Alternatively, enable **Whitelist** in the form of `server.properties`; this takes effect when the server next starts.
+On a running server the switch takes effect immediately. On a stopped server the setting is written to `server.properties` and takes effect when the server next starts. Turning the switch off keeps the list, which then no longer restricts who can join.
+
+While the server is running, `whitelist on` and `whitelist off` can also be run on the **Console** tab.
 
 ::: tip Whitelist and wake list
 The whitelist determines who can join the server. The wake list determines who can start a stopped server by connecting to it; see [Autostart policy](/en/guide/server-power#autostart).

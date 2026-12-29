@@ -18,7 +18,7 @@ searchWords:
 服务器须处于运行中或已停止状态；已休眠的服务器须先唤醒或停止。
 
 ::: warning 注意
-在运行中的服务器上保存后，请先重启，再执行 `whitelist on`、`whitelist off` 或 `setidletimeout` 命令。这些命令会使游戏按内存中的旧值重写整个文件，尚未生效的修改随之丢失。
+在运行中的服务器上保存后，请先重启，再执行 `whitelist on`、`whitelist off` 或 `setidletimeout` 命令。这些命令会使游戏按内存中的旧值重写整个文件，尚未生效的修改随之丢失。「玩家」标签页的[白名单开关](/guide/server-players#whitelist-on)会保留这些修改。
 :::
 
 ## 常用设置 {#common-settings}
