@@ -32,7 +32,7 @@ searchWords:
 | 缺少个人资料公钥（Missing profile public key），或聊天已被禁用（Chat disabled due to missing profile public key） | 服务器要求玩家资料由 Mojang 签名，第三方认证站账号与 1.19.2 及更早版本的客户端没有该签名。在 [`server.properties`](/guide/game-settings#common-settings) 中关闭「要求签名玩家资料」，再重启服务器。 |
 | 认证服务器正在维护（Authentication servers are down） | 稍后重试。使用第三方认证站时，在「平台 → 认证源」中选择「测试连接」，检查该认证站是否可用。 |
 | 客户端版本过旧或过新（Outdated client / Outdated server） | 换用服务器的游戏版本。 |
-| You are logging in too fast, try again later. | 同一公网 IP 的两次登录间隔须不少于半秒。重新连接即可。 |
+| You are logging in too fast, try again later. | 同一公网 IP 的两次登录间隔须不少于 0.1 秒。重新连接即可。 |
 
 ## 连接时被拒绝 {#join-refusals}
 

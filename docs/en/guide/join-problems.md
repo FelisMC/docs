@@ -32,7 +32,7 @@ The message is "Connection timed out" or "Connection refused", or the server lis
 | "Missing profile public key" or "Chat disabled due to missing profile public key" | The server requires player profiles signed by Mojang, which accounts from third-party authentication sites and clients on 1.19.2 or earlier do not have. Turn off **Require signed player profiles** in [`server.properties`](/en/guide/game-settings#common-settings) and restart the server. |
 | "Authentication servers are down" | Try again later. For a third-party authentication site, select **Test connection** under **Platform → Authentication sources** to check whether the site is available. |
 | "Outdated client" or "Outdated server" | Use the game version of the server. |
-| "You are logging in too fast, try again later." | Two sign-ins from the same public IP must be at least half a second apart. Connect again. |
+| "You are logging in too fast, try again later." | Two sign-ins from the same public IP must be at least 0.1 seconds apart. Connect again. |
 
 ## Refused while connecting {#join-refusals}
 
