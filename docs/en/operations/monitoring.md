@@ -255,3 +255,5 @@ If it is not running, or stays not ready for a long time, restart it:
 ```bash
 sudo k3s kubectl -n kube-system rollout restart deployment metrics-server
 ```
+
+If only the servers on one worker node have no data, allow 10250/tcp from the controller in the security group and firewall of that worker node. On a worker node with firewalld or ufw, run its [install command](/en/guide/distributed#add-worker-steps) again and the installer adds the rule.

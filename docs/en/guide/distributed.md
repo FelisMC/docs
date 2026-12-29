@@ -56,7 +56,7 @@ Step 6 runs the install command again on the controller. If there is a new versi
    | Location | Port | Allowed from |
    | --- | --- | --- |
    | Controller | 6443/tcp, 8472/udp | Worker node |
-   | Worker node | 8472/udp | Controller |
+   | Worker node | 8472/udp, 10250/tcp | Controller |
 
    If firewalld or ufw is enabled on the controller, run this on the controller:
 
@@ -114,7 +114,7 @@ Existing servers keep running on their machine. To move them, [migrate](#migrate
 
 If a server on a worker node uses [extra ports](/en/guide/server-settings#extra-ports), the external ports shown in the panel (30000–32767) must also be opened in the security group and firewall of that worker node.
 
-Running the command of step 3 again on a node that has already joined updates its k3s. The node stays joined and approved, and no new token is needed; see [Upgrading k3s](/en/operations/upgrade#k3s).
+Running the command of step 3 again on a node that has already joined updates its k3s and adds missing rules to firewalld or ufw. The node stays joined and approved, and no new token is needed; see [Upgrading k3s](/en/operations/upgrade#k3s).
 
 ### If approval is refused {#node-approval}
 

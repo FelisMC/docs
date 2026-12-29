@@ -255,3 +255,5 @@ sudo k3s kubectl top pods -n minecraft
 ```bash
 sudo k3s kubectl -n kube-system rollout restart deployment metrics-server
 ```
+
+只有某个工作节点上的服务器没有数据时，在该工作节点的安全组与防火墙中对主控放行 10250/tcp。启用了 firewalld 或 ufw 的工作节点可以重新运行其[安装命令](/guide/distributed#add-worker-steps)，由安装器添加规则。
