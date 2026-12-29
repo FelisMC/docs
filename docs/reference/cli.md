@@ -45,6 +45,7 @@ description: 主控主机上的 felis 管理员命令：各子命令的用法、
 | [`felis mirror-build-tools`](#mirror-build-tools) | 主机 | 立即运行一次构建工具同步 | 无 |
 | [`felis converge`](#converge) | felis-api | 修复玩家入口，为较早创建的服务器补全默认设置 | 「平台设置 → 访问与安全」→「系统服务器补全」 |
 | [`felis domain`](#domain) | felis-api | 检查或更换根域名 | 「平台设置 → 访问与安全」→「访问方式与域名」→「根域名」 |
+| [`felis access`](#access) | felis-api | 将访问方式切换为直接访问 | 「平台设置 → 访问与安全」→「访问方式与域名」 |
 | [`felis node`](#node) | 主机；`approve`、`fence` 在 felis-api | 列出节点、生成接入令牌、维护节点的防火墙放行规则，批准工作节点与隔离失联节点 | 「平台设置 → 分布式」 |
 | [`felis server-migrate`](#server-migrate) | felis-api | 将停止的服务器迁移到另一个节点 | 「服务器」列表右侧的「停服迁移」 |
 | [`felis nano setup`](#nano-setup) | Felis-nano 容器 | 在 Felis-nano 上创建所有者并输出一次性初始化链接 | 无 |
@@ -240,15 +241,33 @@ sudo felis converge [-user-rcon]
 
 ```bash
 sudo felis domain check
-sudo felis domain set [-yes] <根域名>
+sudo felis domain set [-yes] [-default-server <服务器名>] <根域名>
 ```
 
 - `check` 逐项报告配置 Secret、运行中的 felis-api、登录空间、游戏代理与 DNS 是否已使用当前域名；仍有项目落后时退出状态为 1。DNS 一行列出每个名称解析到的地址；域名没有解析、经过 Cloudflare 代理或指向其他公网地址时显示为 `warn`，不影响退出状态。
 - `set` 未指定 `-yes` 时只列出更换的影响、新的地址、事前准备与恢复命令，不做任何更改；指定 `-yes` 时执行更换。felis-api 在保存更改后重启，命令可能因此提前结束，约 1 分钟后运行 `sudo felis domain check` 确认结果。登录空间与游戏代理在 felis-api 恢复后更新，在此之前显示为 `FAIL`；持续显示时执行 `sudo felis converge`。
+- `-default-server` 同时将该服务器设为[默认服务器](/guide/player-entry#single-server)，供使用 IP 地址或根域名加入的玩家进入。更换域名失败时，默认服务器恢复为原来的设置。
 
 **更改内容**：更换域名会重启 felis-api 与游戏代理，断开所有在线玩家，所有用户须重新登录。前提条件与后续处理见[设置或更换根域名](/operations/access#change-domain)。
 
 **面板**：「平台设置 → 访问与安全」→「访问方式与域名」→「根域名」。
+
+### felis access {#access}
+
+反向代理或 Cloudflare Tunnel 失效、面板无法打开时，将访问方式切换为直接访问。
+
+```bash
+sudo felis access local [-yes]
+```
+
+- 未指定 `-yes` 时只列出切换的影响、事前准备与管理控制台的新地址，不做任何更改；指定 `-yes` 时执行切换。
+- 执行前，在安全组与防火墙中放行 30443/tcp。
+- 域名的 DNS 记录须指向主机，并关闭 Cloudflare 代理（仅 DNS）。记录更新之前，将输出中的一行加入浏览器所在设备的 hosts 文件，即可打开管理控制台。
+- felis-api 在保存更改后重启，命令可能因此提前结束。约 1 分钟后再次运行 `sudo felis access local`，输出 `The panel already uses direct access` 时表示切换已经完成。
+
+**更改内容**：切换会重启 felis-api 与游戏代理，断开所有在线玩家。原访问方式为 Cloudflare Tunnel 时，隧道连接器被删除，Cloudflare 账户中的隧道与 DNS 记录保持不变。没有安装自有证书时，面板使用自签名证书，见[切换访问方式](/operations/access#change-access-method)。
+
+**面板**：「平台设置 → 访问与安全」→「访问方式与域名」。恢复原来的访问方式时，在此重新应用。
 
 ## 节点 {#nodes}
 

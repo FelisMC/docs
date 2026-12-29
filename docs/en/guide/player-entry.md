@@ -34,6 +34,8 @@ The automatically selected server is shown under **Default destination (optional
 1. In the **Player entry policy**, choose the server under **Default destination (optional)**.
 2. Select **Save entry policy**.
 
+If no default server has been chosen yet, the confirmation dialog for [setting the root domain](/en/operations/access#set-domain) offers this option as well.
+
 Entering the public IP address of the host in Minecraft Java Edition is enough to connect. With the default port, no port number is needed. For what the top of the server page shows, see [Server address](/en/guide/create-server#join-address). On a cloud server, 25565/tcp must be allowed in the security group; see [Ports](/en/guide/requirements#ports). To let player connections wake the server, set **Autostart policy** to **Public — any player join wakes it** on the **Settings** tab of that server, and make sure that [When the destination is offline](#entry-offline) is **Start automatically and wait**.
 
 Other servers can be reached in these ways:

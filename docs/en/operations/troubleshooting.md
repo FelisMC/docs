@@ -223,7 +223,7 @@ Other cases:
 | "Initialization failed to start" | Select **Retry**. If the link is then refused, run `sudo felis setup-link` to get a new link |
 | "The platform has no domain yet, so its administration pages open only by IP address. …" | Replace the host name in the setup link with the IP address of the host, and open it again. The link has not been used yet |
 | The panel opens by IP address but not by domain | The DNS record is wrong or not active yet; see [Domain](/en/guide/requirements#dns) |
-| `:30443` no longer opens after switching to Cloudflare Tunnel | This access method closes port 30443. Use the domain. If the domain does not open either, check the two published applications and the Access application in Cloudflare; see [Cloudflare Tunnel](/en/operations/access#cloudflare) |
+| `:30443` no longer opens after switching to Cloudflare Tunnel | This access method closes port 30443. Use the domain. If the domain does not open either, check the two published applications and the Access application in Cloudflare; see [Cloudflare Tunnel](/en/operations/access#cloudflare). If the tunnel cannot be restored, run `sudo felis access local -yes` to switch to direct access; see [`felis access`](/en/reference/cli#access) |
 
 ### A platform service is down {#services-down}
 

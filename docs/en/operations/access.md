@@ -43,7 +43,7 @@ Management features work only in the admin console. At the panel address, they a
 ::: warning All users must sign in again after a change
 Changing the root domain restarts the panel and the game proxy, disconnects all online players, and makes existing passkeys unusable. Server addresses change to `<subdomain>.<new root domain>`, and the old addresses stop working.
 
-If the platform has several servers and the lobby is not enabled, players who join by IP address or by the root domain are refused once a root domain is set. To keep this way of joining, first choose a server under **Platform settings → Player entry → Default destination (optional)** and select **Save entry policy**; see [Default server](/en/guide/player-entry#single-server).
+If the platform has several servers and the lobby is not enabled, players who join by IP address or by the root domain need a default server once a root domain is set; without one, they are refused. If no default server has been chosen yet, the confirmation dialog offers **Default destination (optional)**, with the server these players enter at present already selected; see [Default server](/en/guide/player-entry#single-server).
 :::
 
 ### Before the change {#before-change-domain}
@@ -61,8 +61,9 @@ The panel refuses the change if the account that makes it would have no way to s
 ### The change {#set-domain}
 
 1. Open **Platform settings → Access and security** and find the root domain under **Access and domain**.
-2. Select **Set domain** or **Change domain**, enter the new root domain and confirm.
-3. Wait until the task has finished, then sign in again at the new address.
+2. Enter the new root domain and select **Set domain** or **Change domain**.
+3. If the dialog shows **Default destination (optional)**, choose the server for players who join by IP address or by the root domain, or choose to set no default, then confirm.
+4. Wait until the task has finished, then sign in again at the new address.
 
 The same change can be made on the host:
 
@@ -70,7 +71,7 @@ The same change can be made on the host:
 sudo felis domain set -yes example.com
 ```
 
-Without `-yes`, the command only shows the effects, the new addresses of the panel and the admin console, and the command that restores the old domain. The command line checks neither whether the names resolve nor whether the current account can sign in at the new address.
+To choose the default server at the same time, add `-default-server <server>` before the domain. Without `-yes`, the command only shows the effects, the new addresses of the panel and the admin console, and the command that restores the old domain. The command line checks neither whether the names resolve nor whether the current account can sign in at the new address.
 
 Once set, the root domain can be changed but not removed.
 
@@ -243,6 +244,14 @@ When a hostname changes, or when switching between direct access and another met
 After a switch from Cloudflare Tunnel to another method, Felis removes the tunnel connector and opens the panel on port 30443 again. Before switching to direct access, allow 30443/tcp in the security group and the firewall. If another service in the cluster already uses this port, the task fails. After the switch, change the DNS records of the panel and admin console hostnames in Cloudflare from the tunnel to the public IP address of the host, with the proxy turned off (DNS only). Otherwise the panel cannot be opened at these two hostnames.
 
 Browsers that have opened the panel with a trusted certificate may refuse the self-signed one without an option to continue. Before switching to direct access, [install your own certificate](#own-certificate) or use another browser.
+
+If the reverse proxy or Cloudflare Tunnel no longer works and the panel cannot be opened, switch to direct access on the host:
+
+```bash
+sudo felis access local -yes
+```
+
+The command prints the new address of the admin console. If the DNS records of the domain do not point to the host yet, add the line from the output to the hosts file of the device running the browser, then open the address; see [`felis access`](/en/reference/cli#access).
 
 If a change fails, Felis restores the previous access method and tunnel token. If a change is interrupted by a restart of the panel or a power failure, Felis settles it within about a minute after it is running again: if the new settings had not been saved yet, the previous access method is restored; otherwise the change is completed and the previous way in is closed.
 

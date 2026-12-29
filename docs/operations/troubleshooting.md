@@ -223,7 +223,7 @@ sudo k3s kubectl -n felis logs deploy/felis-operator --tail=500
 | 「初始化启动失败」 | 选择「重试」。随后提示链接无效时，执行 `sudo felis setup-link` 获取新链接 |
 | 「平台尚未配置域名，管理页面仅可通过 IP 地址访问。……」 | 将设置链接中的主机名替换为主机的 IP 地址，再重新打开。该链接尚未使用 |
 | 使用域名时无法打开，使用 IP 可以打开 | DNS 记录尚未生效或有误，见[域名](/guide/requirements#dns) |
-| 使用 Cloudflare Tunnel 后 `:30443` 无法打开 | 该方式会关闭 30443 端口，使用域名访问。域名也无法打开时，在 Cloudflare 中检查两条 Published application 与 Access 应用，见 [Cloudflare Tunnel](/operations/access#cloudflare) |
+| 使用 Cloudflare Tunnel 后 `:30443` 无法打开 | 该方式会关闭 30443 端口，使用域名访问。域名也无法打开时，在 Cloudflare 中检查两条 Published application 与 Access 应用，见 [Cloudflare Tunnel](/operations/access#cloudflare)。隧道无法恢复时，执行 `sudo felis access local -yes` 切换到直接访问，见 [`felis access`](/reference/cli#access) |
 
 ### 平台服务未运行 {#services-down}
 

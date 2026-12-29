@@ -45,6 +45,7 @@ The `felis` on a worker node is the complete binary and is used only to [join th
 | [`felis mirror-build-tools`](#mirror-build-tools) | Host | Run the build tool sync once now | None |
 | [`felis converge`](#converge) | felis-api | Repair the player entry and fill in defaults that older servers lack | **Platform settings → Access and security** → **System server completion** |
 | [`felis domain`](#domain) | felis-api | Check or change the root domain | **Platform settings → Access and security** → **Access and domain** → **Root domain** |
+| [`felis access`](#access) | felis-api | Switch the access method to direct access | **Platform settings → Access and security** → **Access and domain** |
 | [`felis node`](#node) | Host; `approve` and `fence` in felis-api | List nodes, create join tokens, maintain the nodes' firewall rules, approve workers and fence lost nodes | **Platform settings → Distributed** |
 | [`felis server-migrate`](#server-migrate) | felis-api | Migrate a stopped server to another node | **Migrate world** to the right of the server in the **Servers** list |
 | [`felis nano setup`](#nano-setup) | Felis-nano container | Create the Owner on Felis-nano and print a one-time setup link | None |
@@ -240,15 +241,33 @@ Checks or changes the root domain.
 
 ```bash
 sudo felis domain check
-sudo felis domain set [-yes] <root domain>
+sudo felis domain set [-yes] [-default-server <server>] <root domain>
 ```
 
 - `check` reports, item by item, whether the config Secrets, the running felis-api, the login space, the game proxy and DNS use the current domain; the exit status is 1 while any item lags behind. The DNS line lists the addresses each name resolves to. A name that does not resolve, goes through the Cloudflare proxy or points to another public address is marked `warn` and does not affect the exit status.
 - Without `-yes`, `set` only prints the effect of the change, the new addresses, what to prepare and the command that recovers access, and changes nothing; with `-yes`, it makes the change. felis-api restarts once the change is saved, which can end the command early; run `sudo felis domain check` about a minute later to confirm the result. The login space and the game proxy are updated once felis-api is back and are marked `FAIL` until then; if this persists, run `sudo felis converge`.
+- `-default-server` also makes this server the [default server](/en/guide/player-entry#single-server), which players who join by IP address or by the root domain enter. If the domain change fails, the previous default server is restored.
 
 **What it changes**: changing the domain restarts felis-api and the game proxy, which disconnects every player, and every user signs in again. For prerequisites and follow-up steps, see [Setting or changing the root domain](/en/operations/access#change-domain).
 
 **Panel**: **Platform settings → Access and security** → **Access and domain** → **Root domain**.
+
+### felis access {#access}
+
+Switches the access method to direct access when the reverse proxy or Cloudflare Tunnel no longer works and the panel cannot be opened.
+
+```bash
+sudo felis access local [-yes]
+```
+
+- Without `-yes`, the command only prints the effect of the switch, what to prepare and the new address of the admin console, and changes nothing; with `-yes`, it makes the switch.
+- Allow 30443/tcp in the security group and the firewall first.
+- The DNS records of the domain must point to the host, with the Cloudflare proxy turned off (DNS only). Until they do, the admin console opens once the line from the output has been added to the hosts file of the device running the browser.
+- felis-api restarts once the change is saved, which can end the command early. Run `sudo felis access local` again about a minute later; the output `The panel already uses direct access` means that the switch is complete.
+
+**What it changes**: the switch restarts felis-api and the game proxy, which disconnects every player. If the previous access method was Cloudflare Tunnel, the tunnel connector is removed; the tunnel and its DNS records in the Cloudflare account stay unchanged. Unless a custom certificate is installed, the panel uses its self-signed certificate; see [Switching the access method](/en/operations/access#change-access-method).
+
+**Panel**: **Platform settings → Access and security** → **Access and domain**. To return to the previous access method, apply it again there.
 
 ## Nodes {#nodes}
 
