@@ -40,8 +40,8 @@ sequenceDiagram
         Velocity->>API: POST /api/v1/internal/servers/{name}/wake {mc_uuid}
         API->>Cluster: GetServer(name)
         API->>API: authorize autostartPolicy, cooldown, running cap
-        opt inside the cooldown
-            API-->>Velocity: 429 cooldown, then requested again every 10 seconds
+        opt inside the cooldown or during a backup
+            API-->>Velocity: 429 cooldown or world_busy, then requested again every 10 seconds
         end
         API->>Cluster: SetDesiredState(name, Running)
         API-->>Velocity: 202 phase/ready

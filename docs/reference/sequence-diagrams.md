@@ -40,8 +40,8 @@ sequenceDiagram
         Velocity->>API: POST /api/v1/internal/servers/{name}/wake {mc_uuid}
         API->>Cluster: GetServer(name)
         API->>API: 检查 autostartPolicy、冷却时间和运行数量上限
-        opt 处于冷却时间
-            API-->>Velocity: 429 cooldown，此后每 10 秒重新请求一次
+        opt 处于冷却时间或正在备份
+            API-->>Velocity: 429 cooldown 或 world_busy，此后每 10 秒重新请求一次
         end
         API->>Cluster: SetDesiredState(name, Running)
         API-->>Velocity: 202 阶段/就绪状态
