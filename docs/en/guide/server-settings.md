@@ -62,7 +62,7 @@ Server events can be sent to the server owner by e-mail. This requires that the 
 
 | Notification | Default | Events |
 | --- | --- | --- |
-| Problems | On | Crashes and the results of automatic restarts, failed starts, failed resumes, a lost hibernation state, host restarts, host memory or disk shortages, disk usage reaching 90% and 100% of the quota, and starts blocked because the usage cannot be measured |
+| Problems | On | Crashes and the results of automatic restarts, failed starts, failed resumes, a lost hibernation state, host restarts, host memory or disk shortages, disk usage reaching 90% and 100% of the quota, starts blocked because the usage cannot be measured, and [schedules that failed or were missed](/en/guide/schedules#failure-mail) |
 | Server started | Off | The server has started |
 | Server stopped | Off | The server has stopped, including when it was idle |
 

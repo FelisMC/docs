@@ -92,6 +92,12 @@ While the clock of the host is not synchronised after a start, no task is record
 
 For solutions, see [A schedule did not run](/en/operations/troubleshooting#schedule-errors).
 
+### Failure notifications {#failure-mail}
+
+When a task fails or is missed, the platform sends an e-mail to the server owner. The requirements are the same as for other [e-mail notifications](/en/guide/server-settings#notifications). No e-mail is sent while the **Problems** notification is off.
+
+While a task keeps failing or being missed, only the first e-mail is sent until the task succeeds again. When a task fails only from time to time, at most one e-mail is sent for it within 24 hours. Saving the task resets these limits. If several tasks of one server are due for a notification, they are combined into one e-mail.
+
 ## Rules {#rules}
 
 - A task starts within about 15 seconds of its scheduled time. While it runs, it cannot be edited or run again. While it is waiting for other operations, in a delay or in the countdown of a restart, it can be turned off, which cancels the run; a server that the task had stopped is started again. In these states it can also be deleted if it has not stopped the server.
