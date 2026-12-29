@@ -44,6 +44,8 @@ A task that runs one time only, or that reaches its number of runs, turns off af
 
 To pause a task, turn off **Enabled**.
 
+If a task is turned off, deleted or moved to another time after players were warned, the players online are told in the game that it was called off.
+
 ## Steps {#steps}
 
 | Step | While the server is running | While the server is stopped |
