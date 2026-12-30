@@ -113,6 +113,10 @@ Felis does not host resource packs. Upload the pack to a URL that allows direct 
 
 Yes. Each server has one owner, and other accounts join as [collaborators](/en/guide/collaborators), who are added by an admin or the platform Owner.
 
+### Can an AI tool manage the servers? {#ai-tools}
+
+Yes. Tools that support MCP, such as Claude Code, Codex and ChatGPT, can connect to Felis and read logs, change configuration files and manage servers within the selected permissions; see [AI tools (MCP)](/en/guide/mcp).
+
 ### Can the server status be sent to Discord or another chat app? {#notifications}
 
 Felis supports [e-mail notifications](/en/guide/server-settings#notifications) only. For chat apps, install a suitable plugin on the game server, or write a script against the [API](/en/reference/api#api-keys).

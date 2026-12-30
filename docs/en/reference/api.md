@@ -14,7 +14,7 @@ felis-api is served by the `felis` binary and runs two faces at once:
 | Face | Callers | Where it is reached | Authentication |
 | --- | --- | --- | --- |
 | Internal face | The game proxy, the login space, image build jobs, file and export jobs, some `felis` commands on the host | The in-cluster ClusterIP Service `felis-api-internal`, port `8081`, plain HTTP | A per-caller service token; one-time tokens for job transfers |
-| External face | The web panel and clients that use a session | The panel hostnames: the player console `console.<root_domain>` and the operator console `op.console.<root_domain>` | The `__Host-felis_session` session cookie or an API key |
+| External face | The web panel, and scripts and AI tools that use an API key | The panel hostnames: the player console `console.<root_domain>` and the operator console `op.console.<root_domain>` | The `__Host-felis_session` session cookie or an API key; `/mcp` accepts an API key or an application authorization |
 
 The external face is served through the NodePort Service `felis-api` (port `443`), behind the access method chosen at install time; the panel pages and the API share the same host. The internal face is never wrapped in Zero Trust and is never published on a node's external address. The network policies of game servers block access to it, with the login space as the only exception; image build jobs reach it through their own egress policy; the game proxy reaches it from the host through the ClusterIP. See [Access and domains](/en/operations/access#access-methods) for the access methods.
 
@@ -24,6 +24,7 @@ The complete OpenAPI 3.1 document is published at [/openapi.yaml](/openapi.yaml)
 | --- | --- | --- |
 | `x-felis-face` | Every operation | The face it belongs to: `internal`, `external`, or both (such as `/healthz`) |
 | `x-felis-tier` | Every operation | The access tier, see [Access tiers](#access-tiers) |
+| `x-felis-key` | External operations that take a signed-in account | Whether an API key may call the operation and the permissions it needs, see [Key permissions](#key-scopes) |
 | `x-felis-callers` | Internal operations | The service-token callers allowed to call the operation |
 | `x-felis-setup-allowed` | External operations | Operations an account still in first-run setup may call, see [Setup lockdown](#setup-lockdown) |
 | `x-felis-common-responses` | Document root | Responses any operation can give under a stated condition, not repeated under each operation |
@@ -72,14 +73,70 @@ An API key lets a script call the external face as the account that created it. 
 curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v1/me/servers
 ```
 
-- **Availability**: the Owner must turn API keys on in the platform settings before keys can be created or used. The setting is off by default; see [API keys](/en/guide/platform-settings#api-keys). When it is turned off, every existing key stops working immediately. When it is turned on again, keys that have neither expired nor been revoked work again.
+- **Availability**: the Owner must turn API keys on in the platform settings before keys can be created or used. The setting is off by default; see [API keys and authorized applications](/en/guide/platform-settings#api-keys). When it is turned off, every existing key stops working immediately. When it is turned on again, keys that have neither expired nor been revoked work again.
 - **Identity**: a key represents the account that created it. A request that carries both a session cookie and an API key returns `401`.
-- **Operations that require a session**: some operations do not accept an API key and return `403 session_required`; see [Session-only operations](#session-only).
+- **Permissions**: the request that creates a key must set `scope` to `read`, `operate` or `full`; see [Key permissions](#key-scopes).
 - **Validity and limit**: every key must have an expiry; an ordinary key can last at most 365 days. Each account can hold up to 10 keys.
-- **Revocation with sessions**: when a user signs out other devices, or the Owner or an Admin revokes all of that user's sessions, every key of the account is revoked as well.
+- **Revocation with sessions**: when a user signs out other devices, or the Owner or an Admin revokes all of that user's sessions, every key and application authorization of the account is revoked as well. All keys and application authorizations also stop working after the database is restored from a backup.
 - **Admin keys**: Admins and the Owner can set `admin: true` when they create a key. An admin key holds administrative permissions only on the operator console domain. It must have a validity period of no more than 90 days.
 - **Storage and audit**: the creation response returns the plain-text key once; the server stores only its SHA-256 digest. The audit log records the source as `api_key:<prefix>`, where the prefix is the first 18 characters of the key.
 - **Cross-site checks**: requests made with an API key are not subject to the [cross-site write](#common-behaviour) check.
+
+### Key permissions {#key-scopes}
+
+Each operation that takes a signed-in account states in `x-felis-key` when an API key may call it. The permissions build on each other: `full` includes `operate`, and `operate` includes `read`.
+
+| Value | Keys that may call the operation |
+| --- | --- |
+| `read` | Every key |
+| `operate` | Keys with `operate` or `full` |
+| `full` | Keys with `full` |
+| `approval` | Keys with `full`; the account holder must approve the request before it runs |
+| `partly-approval` | Keys with `full`; the account holder must approve some of the requests, as stated in the description of the operation |
+| `session` | None, see [Session-only operations](#session-only) |
+
+A key with insufficient permissions receives `403 key_scope`. These permissions only limit which operations a key may call; the checks of the access tier and of server ownership apply as well.
+
+### Approval of operations {#approvals}
+
+When a key calls an operation that needs approval, the operation does not run. The response is `403 approval_required`, and its error object carries `approval`:
+
+```json
+{
+  "error": {
+    "code": "approval_required",
+    "message": "…",
+    "request_id": "…",
+    "approval": {
+      "id": "…",
+      "url": "https://op.console.example.com/account/approvals/…",
+      "expires_at": "2026-01-02T00:00:00Z"
+    }
+  }
+}
+```
+
+Once the account holder opens `url` in the panel and approves the request, the platform runs the request as it was stored. The caller reads the state and the result from `GET /api/v1/account/approvals/{id}`.
+
+- A request is valid for 24 hours, and its record is kept for 7 days.
+- Sending the same request again while it waits returns the same approval.
+- A key can have up to 10 requests waiting for approval; beyond that the response is `409 approval_limit`.
+- The key and the account are checked again at approval: a request does not run if its key has been revoked or the account has lost the permission.
+- One-time credentials in a result, such as sign-in links, are shown only in the panel and are left out of the answer to the caller.
+
+### Application authorization {#oauth}
+
+Applications such as AI tools can obtain an access token through the OAuth 2.1 authorization code flow (PKCE with `S256`) without an API key. See [AI tools (MCP)](/en/guide/mcp#authorize) for its use.
+
+| Path | Purpose |
+| --- | --- |
+| `/.well-known/oauth-protected-resource/mcp` | Metadata of the protected resource |
+| `/.well-known/oauth-authorization-server` | Metadata of the authorization server |
+| `POST /api/v1/oauth/register` | Dynamic client registration |
+| `/authorize` | The authorization page in the panel |
+| `POST /api/v1/oauth/token` | Exchanges an authorization code or a refresh token for an access token |
+
+An access token is valid for 1 hour and only for `/mcp` on the panel hostname that issued it; other endpoints answer it with `401`. A refresh token is replaced each time it is used. Permissions, administrative permissions, validity, revocation and approval follow the same rules as API keys. Each account can authorize up to 20 applications.
 
 ### Access tiers {#access-tiers}
 
@@ -89,9 +146,9 @@ The `x-felis-tier` of each operation takes one of these values:
 | --- | --- | --- |
 | `public` | Internal, external | No authentication. Covers the health checks, metrics, the sign-in endpoints and sign-out |
 | `service` | Internal | A valid service token whose caller is listed in `x-felis-callers` |
-| `app` | External | Any signed-in account. Operations on a server also check its ownership |
-| `admin` | External | A session of an Admin or the Owner that arrives through the operator console hostname |
-| `owner` | External | A session of the Owner that arrives through the operator console hostname |
+| `app` | External | Any signed-in account or API key. Operations on a server also check its ownership |
+| `admin` | External | A session or an admin key of an Admin or the Owner that arrives through the operator console hostname |
+| `owner` | External | A session or an admin key of the Owner that arrives through the operator console hostname |
 
 The operator console is open to staff only: any request from a User session on the operator console hostname returns `403 forbidden`. An Admin or the Owner signed in through the player console hostname has `app`-tier access only. See [Roles](/en/guide/administration#roles) for the roles.
 
@@ -99,10 +156,10 @@ The operator console is open to staff only: any request from a User session on t
 
 The following operations accept a signed-in session only; a request made with an API key returns `403 session_required`:
 
-- Managing API keys, that is, the endpoints under `/api/v1/account/api-tokens`.
-- Adding, removing or changing a way into an account, and signing out other devices.
-- Adding, changing or removing a server's collaborators, and assigning a server to another user.
-- Platform administration such as changing platform settings, managing users, starting or retrying platform tasks and exporting the audit log; see [Platform task endpoints](#platform-tasks). The endpoints of the global player blacklist are an exception: an Owner's admin key can call them.
+- Creating, listing or revoking API keys, and changing the platform switch for API keys.
+- Authorizing applications, and approving or denying requests that need [approval](#approvals).
+- Adding, removing or changing the account's own sign-in methods, e-mail address and game profile links.
+- Revoking the account's own sessions, and migrating the account.
 
 ### Setup lockdown {#setup-lockdown}
 
@@ -148,9 +205,12 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Current user | `/api/v1/me`, `/api/v1/me/servers`, `/api/v1/me/server-quota` | `app` | Account details, the user's own servers and server quota; creating and changing their own servers within it |
 | Server software | `/api/v1/software…` | `app` | Available cores, game versions, builds and the Java each needs |
 | Account | `/api/v1/account/…` | `app` | Account linking, email, passkeys, sessions, API keys, account migration |
+| MCP | `/mcp` | `app` | The MCP server for AI tools (Streamable HTTP), see [AI tools (MCP)](/en/guide/mcp) |
+| Application authorization | `/api/v1/oauth/…`, `/.well-known/oauth-…` | `public`, `app` | See [Application authorization](#oauth) |
+| Approvals | `/api/v1/account/approvals…` | `admin` | List, view, approve and deny the requests of keys and applications |
 | Server actions | `/api/v1/servers/{name}/…` | `app` | Wake, stop, cancel a stop (`DELETE …/stop`), restart, claim, status, retirement, job records |
 | Startup settings | `GET /api/v1/servers/{name}/startup-settings` | `app` | The server owner, collaborators at the **Manager** level and Admins read JVM arguments, server arguments, user environment variables and stop commands |
-| Console and players | `/api/v1/servers/{name}/console`, `…/command`, `…/access/…`, `…/allowlist` | `app` | The console event stream and RCON commands; whitelist, bans, kicks, OP, LuckPerms |
+| Console and players | `/api/v1/servers/{name}/console`, `…/console/recent`, `…/command`, `…/access/…`, `…/allowlist` | `app` | The console event stream, the most recent output and RCON commands; whitelist, bans, kicks, OP, LuckPerms |
 | Files | `/api/v1/servers/{name}/files…`, `…/file` | `app` | Browse, edit, upload (including chunked uploads), download, unzip, rename |
 | Backups and exports | `/api/v1/backups`, `/api/v1/servers/{name}/backup`, `…/restore-backup`, `…/world/export`, `/api/v1/exports/…` | `app` | World backup list, backup now, restore, export and download |
 | Schedules | `/api/v1/servers/{name}/schedules…` | `app` | Create, change, delete and run scheduled tasks |

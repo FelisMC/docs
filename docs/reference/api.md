@@ -14,7 +14,7 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 | 接口面 | 调用方 | 访问位置 | 认证方式 |
 | --- | --- | --- | --- |
 | 内部接口 | 游戏代理、登录空间、镜像构建任务、文件与导出任务、主机上的部分 `felis` 命令 | 集群内 ClusterIP Service `felis-api-internal`，端口 `8081`，明文 HTTP | 按调用方分配的服务令牌；任务传输使用一次性令牌 |
-| 外部接口 | Web 面板及使用会话的客户端 | 面板域名：玩家控制台 `console.<root_domain>` 与管理控制台 `op.console.<root_domain>` | `__Host-felis_session` 会话 Cookie 或 API 密钥 |
+| 外部接口 | Web 面板、使用 API 密钥的脚本与 AI 工具 | 面板域名：玩家控制台 `console.<root_domain>` 与管理控制台 `op.console.<root_domain>` | `__Host-felis_session` 会话 Cookie 或 API 密钥；`/mcp` 接受 API 密钥与应用授权 |
 
 外部接口通过 NodePort Service `felis-api`（端口 `443`）提供，前面是安装时选择的访问方式，面板页面与 API 同域。内部接口不经过零信任认证，也不发布到节点的外部地址。游戏服务器的网络策略禁止访问它，只有登录空间例外；镜像构建任务通过自己的出站策略访问它；游戏代理在主机上通过 ClusterIP 连接。访问方式见[访问与域名](/operations/access#access-methods)。
 
@@ -24,6 +24,7 @@ felis-api 由 `felis` 二进制提供，同时运行两个接口面：
 | --- | --- | --- |
 | `x-felis-face` | 每个操作 | 所属接口面：`internal`、`external`，或两者（如 `/healthz`） |
 | `x-felis-tier` | 每个操作 | 访问等级，见[访问等级](#access-tiers) |
+| `x-felis-key` | 接受登录账户的外部接口操作 | API 密钥能否调用该操作以及所需的权限范围，见[密钥的权限范围](#key-scopes) |
 | `x-felis-callers` | 内部接口操作 | 允许调用该操作的服务令牌调用方 |
 | `x-felis-setup-allowed` | 外部接口操作 | 仍处于首次设置阶段的账户可以调用的操作，见[首次设置锁定](#setup-lockdown) |
 | `x-felis-common-responses` | 文档顶层 | 在给定条件下任何操作都可能返回的响应，不在各操作下重复列出 |
@@ -72,14 +73,70 @@ API 密钥让脚本以创建者本人的身份调用外部接口。请求头的�
 curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v1/me/servers
 ```
 
-- **开启条件**：所有者在平台设置中开启后才可创建与使用密钥，默认关闭，见[允许用户创建 API 密钥](/guide/platform-settings#api-keys)。关闭后所有已有密钥立即失效，重新开启后未过期也未撤销的密钥恢复可用。
+- **开启条件**：所有者在平台设置中开启后才可创建与使用密钥，默认关闭，见[API 密钥与应用授权](/guide/platform-settings#api-keys)。关闭后所有已有密钥立即失效，重新开启后未过期也未撤销的密钥恢复可用。
 - **身份**：密钥代表创建它的账户。同一请求同时带有会话 Cookie 与 API 密钥时返回 `401`。
-- **会话限定的操作**：部分操作不接受 API 密钥，返回 `403 session_required`，见[会话限定的操作](#session-only)。
+- **权限范围**：创建时必须以 `scope` 指定 `read`、`operate` 或 `full`，见[密钥的权限范围](#key-scopes)。
 - **有效期与数量**：每个密钥都必须设置有效期，普通密钥最长 365 天。每个账户最多 10 个密钥。
-- **随会话撤销**：用户退出其他设备，或所有者、管理员撤销该用户的全部会话时，该账户的全部密钥一并撤销。
+- **随会话撤销**：用户退出其他设备，或所有者、管理员撤销该用户的全部会话时，该账户的全部密钥与应用授权一并撤销。从备份恢复数据库后，全部密钥与应用授权同样失效。
 - **管理密钥**：管理员与所有者创建密钥时可设置 `admin: true`。管理密钥只在管理控制台域名下具有管理权限，必须设置不超过 90 天的有效期。
 - **存储与审计**：创建响应返回一次明文密钥，服务端只保存其 SHA-256 摘要。审计日志以 `api_key:<前缀>` 记录来源，前缀是密钥开头的 18 个字符。
 - **跨站检查**：使用 API 密钥的请求不受[跨站写入](#common-behaviour)检查限制。
+
+### 密钥的权限范围 {#key-scopes}
+
+每个接受登录账户的操作以 `x-felis-key` 标明 API 密钥的调用条件。范围依次包含：`full` 包含 `operate`，`operate` 包含 `read`。
+
+| 值 | 密钥的调用条件 |
+| --- | --- |
+| `read` | 任意范围的密钥 |
+| `operate` | 范围为 `operate` 或 `full` 的密钥 |
+| `full` | 范围为 `full` 的密钥 |
+| `approval` | 范围为 `full` 的密钥，执行前须经本人批准 |
+| `partly-approval` | 范围为 `full` 的密钥，其中一部分请求须经本人批准，条件见该操作的说明 |
+| `session` | 不接受密钥，见[会话限定的操作](#session-only) |
+
+密钥的范围不足时返回 `403 key_scope`。范围只限制密钥可以调用的操作，访问等级与服务器归属的检查同样适用。
+
+### 操作审批 {#approvals}
+
+需要批准的操作由密钥发起时不会执行，返回 `403 approval_required`，错误对象附带 `approval`：
+
+```json
+{
+  "error": {
+    "code": "approval_required",
+    "message": "…",
+    "request_id": "…",
+    "approval": {
+      "id": "…",
+      "url": "https://op.console.example.com/account/approvals/…",
+      "expires_at": "2026-01-02T00:00:00Z"
+    }
+  }
+}
+```
+
+该账户的用户在面板中打开 `url` 并批准后，平台执行已保存的请求。调用方以 `GET /api/v1/account/approvals/{id}` 查询状态与结果。
+
+- 请求在 24 小时内有效，处理记录保留 7 天。
+- 相同的请求等待批准期间再次提交时，返回同一个审批。
+- 每个密钥最多同时有 10 个等待批准的请求，超出时返回 `409 approval_limit`。
+- 批准时重新检查密钥与账户：密钥已撤销或账户权限已变更的请求不会执行。
+- 执行结果中的登录链接等一次性凭据只在面板中显示，不包含在查询结果中。
+
+### 应用授权 {#oauth}
+
+AI 工具等应用可以通过 OAuth 2.1 授权码流程（PKCE，`S256`）取得访问令牌，无需创建 API 密钥。使用方式见[AI 工具（MCP）](/guide/mcp#authorize)。
+
+| 路径 | 用途 |
+| --- | --- |
+| `/.well-known/oauth-protected-resource/mcp` | 受保护资源的元数据 |
+| `/.well-known/oauth-authorization-server` | 授权服务器的元数据 |
+| `POST /api/v1/oauth/register` | 动态注册客户端 |
+| `/authorize` | 面板中的授权页面 |
+| `POST /api/v1/oauth/token` | 以授权码或刷新令牌换取访问令牌 |
+
+访问令牌有效期为 1 小时，只能用于签发它的面板域名下的 `/mcp`，调用其他接口时返回 `401`。刷新令牌每次使用后更换。权限范围、管理权限、有效期、撤销与审批的规则与 API 密钥相同；每个账户最多授权 20 个应用。
 
 ### 访问等级 {#access-tiers}
 
@@ -89,9 +146,9 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | --- | --- | --- |
 | `public` | 内部、外部 | 无需认证。包括健康检查、指标、登录入口和退出登录 |
 | `service` | 内部 | 有效的服务令牌，且调用方列在 `x-felis-callers` 中 |
-| `app` | 外部 | 任意已登录账户。针对服务器的操作还检查归属 |
-| `admin` | 外部 | 管理员或所有者的会话，且请求经管理控制台域名到达 |
-| `owner` | 外部 | 所有者的会话，且请求经管理控制台域名到达 |
+| `app` | 外部 | 任意已登录账户或 API 密钥。针对服务器的操作还检查归属 |
+| `admin` | 外部 | 管理员或所有者的会话或管理密钥，且请求经管理控制台域名到达 |
+| `owner` | 外部 | 所有者的会话或管理密钥，且请求经管理控制台域名到达 |
 
 管理控制台只对工作人员开放：普通用户的会话从管理控制台域名发出的任何请求都返回 `403 forbidden`。管理员或所有者经玩家控制台域名登录时，只具有 `app` 等级的权限。角色说明见[角色](/guide/administration#roles)。
 
@@ -99,10 +156,10 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 
 以下操作只接受已登录的会话，使用 API 密钥的请求返回 `403 session_required`：
 
-- 管理 API 密钥，即 `/api/v1/account/api-tokens` 下的接口。
-- 增加、删除或更改账户的登录方式，以及退出其他设备。
-- 添加、更改或移除服务器协作者，以及将服务器分配给其他用户。
-- 修改平台设置、管理用户、启动或重试平台任务、导出审计日志等平台管理操作，见[平台任务接口](#platform-tasks)。全局玩家黑名单的接口除外，所有者的管理密钥可以调用。
+- 创建、查看或撤销 API 密钥，以及更改 API 密钥的平台开关。
+- 授权应用，以及批准或拒绝[操作审批](#approvals)中的请求。
+- 增加、删除或更改本人的登录方式、邮箱与游戏角色关联。
+- 撤销本人的会话，以及迁移账户。
 
 ### 首次设置锁定 {#setup-lockdown}
 
@@ -148,9 +205,12 @@ curl -H "Authorization: Bearer $FELIS_API_KEY" https://console.example.com/api/v
 | 当前用户 | `/api/v1/me`、`/api/v1/me/servers`、`/api/v1/me/server-quota` | `app` | 账户信息、本人的服务器与建服配额；在配额内创建与修改本人的服务器 |
 | 服务端软件 | `/api/v1/software…` | `app` | 可选核心、游戏版本、构建与所需 Java 版本 |
 | 账户 | `/api/v1/account/…` | `app` | 账号绑定、邮箱、Passkey、会话管理、API 密钥、账户迁移 |
+| MCP | `/mcp` | `app` | AI 工具使用的 MCP 服务（Streamable HTTP），见[AI 工具（MCP）](/guide/mcp) |
+| 应用授权 | `/api/v1/oauth/…`、`/.well-known/oauth-…` | `public`、`app` | 见[应用授权](#oauth) |
+| 操作审批 | `/api/v1/account/approvals…` | `admin` | 列出、查看、批准与拒绝密钥与应用发起的请求 |
 | 服务器操作 | `/api/v1/servers/{name}/…` | `app` | 唤醒、停止、取消停止（`DELETE …/stop`）、重启、认领、状态、退役、任务记录 |
 | 启动设置 | `GET /api/v1/servers/{name}/startup-settings` | `app` | 服务器所有者、「管理组」协作者与管理员读取 JVM 参数、启动参数、用户环境变量与停止命令 |
-| 控制台与玩家 | `/api/v1/servers/{name}/console`、`…/command`、`…/access/…`、`…/allowlist` | `app` | 控制台事件流与 RCON 命令；白名单、封禁、踢出、OP、LuckPerms |
+| 控制台与玩家 | `/api/v1/servers/{name}/console`、`…/console/recent`、`…/command`、`…/access/…`、`…/allowlist` | `app` | 控制台事件流、最近的输出与 RCON 命令；白名单、封禁、踢出、OP、LuckPerms |
 | 文件 | `/api/v1/servers/{name}/files…`、`…/file` | `app` | 浏览、编辑、上传（含分片上传）、下载、解压、重命名 |
 | 备份与导出 | `/api/v1/backups`、`/api/v1/servers/{name}/backup`、`…/restore-backup`、`…/world/export`、`/api/v1/exports/…` | `app` | 世界备份列表、立即备份、恢复、导出与下载 |
 | 计划任务 | `/api/v1/servers/{name}/schedules…` | `app` | 计划任务的增删改与立即执行 |

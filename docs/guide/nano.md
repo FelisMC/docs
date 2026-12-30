@@ -12,7 +12,7 @@ Felis-nano 是 Felis 的极简形态，只负责登录控制。服务器、路�
 | 类别 | 内容 |
 | --- | --- |
 | 登录 | Mojang 正版账号与第三方 Yggdrasil 认证源同时可用。玩家 UUID 的计算方式与完整平台一致，详见[认证源](/guide/player-entry#auth-sources)。 |
-| 账号 | 面板登录（Passkey、认证器应用、所有者密码、邮箱验证码、游戏内批准）、游戏账号绑定、会话管理与个人 API 令牌。 |
+| 账号 | 面板登录（Passkey、认证器应用、所有者密码、邮箱验证码、游戏内批准）、游戏账号绑定、会话管理、API 密钥与 [AI 工具（MCP）](/guide/mcp)连接。 |
 | 管理 | 用户管理、认证源、审计日志、邮件发送、默认界面语言与面板外观。 |
 | 游戏内命令 | `/link`、`/felis web` 与 `/felis web op approve <code>`。 |
 

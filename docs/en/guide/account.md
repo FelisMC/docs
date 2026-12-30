@@ -92,18 +92,20 @@ The Owner and admins can also link by profile name: choose an **Authentication s
 
 ## Signed-in devices {#sessions}
 
-**Signed-in devices** lists the browser sessions of the current account. If an unknown device appears, sign out its session or select **Sign out other devices**. Signing out other devices also revokes all API keys and unused sign-in links of the account.
+**Signed-in devices** lists the browser sessions of the current account. If an unknown device appears, sign out its session or select **Sign out other devices**. Signing out other devices also revokes all API keys, authorized applications and unused sign-in links of the account.
 
-The platform signs out other devices in this way automatically after a verified e-mail address is changed, an authenticator is replaced or removed, a passkey is deleted, a Minecraft account is unlinked, or the Owner password is changed or removed. Scripts that use an API key then need a new key.
+The platform signs out other devices in this way automatically after a verified e-mail address is changed, an authenticator is replaced or removed, a passkey is deleted, a Minecraft account is unlinked, or the Owner password is changed or removed. Scripts that use an API key then need a new key, and applications must be authorized again.
 
 ## API keys {#api-keys}
 
-An API key lets a script call the Felis API as this account. It is available after the platform Owner has [enabled API keys](/en/guide/platform-settings#api-keys):
+An API key lets a script or an AI tool call the Felis API as this account. It is available after the platform Owner has [enabled API keys](/en/guide/platform-settings#api-keys):
 
-1. Under **API keys**, select **Create key**, enter a name and choose a validity period.
+1. Under **API keys**, select **Create key**, enter a name and choose a validity period and the [permissions](/en/guide/mcp#permissions).
 2. Copy and store the key. It is shown once and cannot be viewed again after the dialog is closed.
 
-An account can have up to 10 keys. After a key is revoked with **Revoke**, scripts that use it stop working immediately. For the request format, see [API keys](/en/reference/api#api-keys).
+The **API keys** list also shows the authorized applications; see [Connecting by authorization](/en/guide/mcp#authorize). An account can have up to 10 keys and 20 applications. After **Revoke** is selected, the script or application loses access immediately.
+
+For the steps to connect an AI tool, see [AI tools (MCP)](/en/guide/mcp). For the request format of the API, see [API keys](/en/reference/api#api-keys).
 
 ## Theme {#panel-appearance}
 

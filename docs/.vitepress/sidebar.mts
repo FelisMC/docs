@@ -52,6 +52,7 @@ const groups: Group[] = [
       ['/guide/player-entry', '玩家进入与认证源', 'Player entry and authentication'],
       ['/operations/access', '域名与 HTTPS', 'Domains and HTTPS'],
       ['/guide/account', '面板账户', 'Panel accounts'],
+      ['/guide/mcp', 'AI 工具（MCP）', 'AI tools (MCP)'],
     ],
   },
   {

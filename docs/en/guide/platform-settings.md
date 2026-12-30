@@ -132,17 +132,17 @@ How a change affects existing backups:
 
 To free disk space immediately, see [Freeing disk space](/en/operations/storage#free-space).
 
-## API keys {#api-keys}
+## API keys and authorized applications {#api-keys}
 
-With an API key, a script can call the API as a user, for example to start a server automatically.
+When this setting is on, users can create API keys for scripts and authorize [AI tools](/en/guide/mcp) to run operations as their account. It is off by default.
 
-1. Open **Platform settings → Access and security → API keys** and turn on **Allow users to create API keys**.
+1. Open **Platform settings → Access and security → API keys** and turn on **Allow users to create API keys and authorize applications**.
 2. Select **Save API key setting**.
-3. Users select **Create key** under **Account → API keys**. Each account can have up to 10 keys.
+3. Users [create a key](/en/guide/account#api-keys) under **Account → API keys**, or start the authorization from an AI tool.
 
-When the setting is turned off, all existing keys stop working immediately. When it is turned on again, keys that have not expired or been revoked work again.
+When the setting is turned off, all existing keys and authorized applications stop working immediately. When it is turned on again, those that have not expired or been revoked work again.
 
-Admins and the Owner can also create admin keys, which can call the management API. Admin keys are valid for at most 90 days and work only on the hostname of the admin console. For the request format and examples, see [API keys](/en/reference/api#api-keys).
+Admins and the Owner can select **Include administrative permissions** for a key or an application, which can then call the management API; see [Administrative permissions](/en/guide/mcp#admin). Sensitive operations run after approval in the panel; see [Approving operations](/en/guide/mcp#approvals).
 
 ## Branding {#branding}
 

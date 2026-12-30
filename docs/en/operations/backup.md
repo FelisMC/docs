@@ -129,8 +129,9 @@ State after the restore:
 
 | Data | State after the restore |
 | --- | --- |
-| Accounts, passwords, API keys, collaborators and platform settings | As they were at the time of the backup. Rights and keys revoked since then are valid again and must be revoked again. |
+| Accounts, passwords, collaborators and platform settings | As they were at the time of the backup. Rights revoked since then are valid again and must be revoked again. |
 | Sessions and trusted devices | All ended. Every user must sign in again. |
+| API keys and authorized applications | All revoked. Create new keys and authorize the applications again. |
 | Servers created after the backup | Kept, including schedules, collaborators and the [wake list](/en/guide/server-power#wake-list). Accounts that are not in the backup are removed from them. If the owner is not in the backup, the server has no owner and **Protected server** is turned on. |
 | Servers deleted after the backup | Remain deleted. |
 | World backups | All world backups that still exist are kept. |

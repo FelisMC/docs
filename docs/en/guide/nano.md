@@ -12,7 +12,7 @@ Felis-nano is the minimal form of Felis and handles login control only. The oper
 | Area | Contents |
 | --- | --- |
 | Login | Mojang accounts and third-party Yggdrasil authentication sources side by side. Player UUIDs are derived as on the full platform; see [Authentication sources](/en/guide/player-entry#auth-sources). |
-| Accounts | Panel sign-in (passkey, authenticator app, Owner password, e-mail code, in-game approval), game account linking, session management and personal API tokens. |
+| Accounts | Panel sign-in (passkey, authenticator app, Owner password, e-mail code, in-game approval), game account linking, session management, API keys and connections for [AI tools (MCP)](/en/guide/mcp). |
 | Administration | User management, authentication sources, the audit log, mail delivery, the default interface language and the panel's appearance. |
 | In-game commands | `/link`, `/felis web` and `/felis web op approve <code>`. |
 

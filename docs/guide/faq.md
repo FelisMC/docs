@@ -113,6 +113,10 @@ Felis 不托管资源包。将资源包上传到可以直接下载的网址，�
 
 可以。每台服务器只有一位所有者，其他账户作为[协作者](/guide/collaborators)加入，由管理员或平台所有者添加。
 
+### 可以让 AI 工具管理服务器吗？ {#ai-tools}
+
+可以。Claude Code、Codex、ChatGPT 等支持 MCP 的工具可以连接 Felis，按所选权限查看日志、修改配置与管理服务器，见 [AI 工具（MCP）](/guide/mcp)。
+
 ### 可以把服务器状态发送到 Discord 或 QQ 群吗？ {#notifications}
 
 Felis 仅支持[邮件通知](/guide/server-settings#notifications)。需要接入聊天软件时，可以在游戏服务器中安装相应的插件，或使用 [API](/reference/api#api-keys) 编写脚本。

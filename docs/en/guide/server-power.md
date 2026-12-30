@@ -54,7 +54,7 @@ The two actions differ as follows:
 
 Hibernation requires enough [swap space](/en/guide/requirements#swap) on the host and a kernel of Linux 5.19 or later (the kernel of the RHEL 9 family also supports it). Otherwise, the server stops instead. Servers that run from an image always stop.
 
-Changing files, installing plugins or mods, sending console commands and managing the whitelist or bans in the panel restarts the waiting time. Merely opening a page does not, and neither do schedules or operations with an API key.
+Changing files, installing plugins or mods, sending console commands and managing the whitelist or bans in the panel restarts the waiting time. Merely opening a page does not, and neither do schedules or operations carried out with an API key or by an AI tool.
 
 If the number of players online cannot be read, idle handling pauses and the server keeps running.
 
