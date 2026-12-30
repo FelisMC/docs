@@ -55,6 +55,8 @@ After an upgrade from v0.1.0 or an earlier development snapshot, the Minecraft l
 
 When upgrading from v0.1.0 with several authentication sources, a third-party player whose profile name begins with a configured prefix and an underscore gets the prefix at the first join after the upgrade. Servers without identity forwarding identify players by name, so the inventory, operator status and whitelist entry of such a player do not carry over to the new name.
 
+With the self-signed certificate, an upgrade from v0.1.0 or an earlier development snapshot issues a new certificate that includes the IP addresses. Browsers ask to accept it again; see [Self-signed certificate](/en/operations/access#tls).
+
 ### Maintenance window {#update-window}
 
 The Owner can set a start and an end time under **Maintenance & Backups → Updates → Maintenance window (optional)**:

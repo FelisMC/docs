@@ -286,6 +286,6 @@ The sign-in rate limit counts by client address. Where the address comes from de
 
 ### Self-signed certificate {#tls}
 
-The self-signed certificate is created during the first installation, is valid for 10 years, and is stored in the Secret `felis-api-tls`. It is kept during upgrades and reinstallation. After a change of the domain, Felis issues a new one for the new domain. A custom certificate is never changed; if it does not cover the new domain, the task log asks you to replace it.
+The self-signed certificate is created during the first installation, is valid for 10 years, and is stored in the Secret `felis-api-tls`. It covers the panel and admin console hostnames, the public IP address and the IP addresses of the controllers. It is kept during upgrades and reinstallation. After a change of the domain, or when the panel starts and one of these addresses has changed, Felis issues a new certificate, which browsers ask to accept again. A custom certificate is never changed; if it does not cover the new domain, the task log asks you to replace it.
 
 The certificates of k3s itself are separate from the certificate of the panel; see [k3s certificates are about to expire](/en/operations/troubleshooting#k3s-certificates).
