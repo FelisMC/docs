@@ -9,6 +9,8 @@ searchWords:
 
 The **Players** tab shows the players online and manages the whitelist, the ban list and the [wake list](/en/guide/server-power#wake-list). Operator status is granted with a console command.
 
+The avatar next to a player's name shows the skin of that player's latest login to the platform, including players from third-party authentication sites. For an official account that has never logged in, the platform asks Mojang. A generic icon is shown for a player without a skin of their own, and while a skin cannot be read.
+
 ## Whitelist {#whitelist}
 
 The whitelist limits which players can join the server. It is off by default.

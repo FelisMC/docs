@@ -207,6 +207,7 @@ Offline installation is not supported. A host with restricted outbound access mu
 | `ghcr.io`, `pkg-containers.githubusercontent.com` | Chart and images of Felis |
 | `registry-1.docker.io`, `auth.docker.io`, `production.cloudflare.docker.com` | PostgreSQL, image registry, cloudflared, Java runtimes and k3s components |
 | `sessionserver.mojang.com`, `api.mojang.com` | Verifying the Minecraft accounts of players |
+| `textures.minecraft.net` | Avatars of players in the panel |
 | `launcher.mojang.com`, `piston-meta.mojang.com`, `piston-data.mojang.com`, `libraries.minecraft.net` | Vanilla Minecraft server |
 | `fill.papermc.io`, `fill-data.papermc.io`, `api.purpurmc.org` | Paper and Purpur |
 | `meta.fabricmc.net`, `maven.fabricmc.net`, `meta.quiltmc.org`, `maven.quiltmc.org` | Fabric and Quilt |
@@ -240,7 +241,7 @@ If Felis was first installed without a proxy, run the same command to switch to 
 curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy= bash -s -- --dev
 ```
 
-The verification of player logins, mail and object storage always connect directly. The host must still be able to reach `sessionserver.mojang.com` and `api.mojang.com` directly, as well as the address of a third-party authentication site if one is used.
+The verification of player logins, player avatars, mail and object storage always connect directly. The host must still be able to reach `sessionserver.mojang.com` and `api.mojang.com` directly, as well as the address of a third-party authentication site if one is used. If `textures.minecraft.net` cannot be reached directly, the panel shows a generic icon in place of the avatars of official accounts; everything else keeps working.
 
 ### Use a registry mirror {#registry-mirrors}
 

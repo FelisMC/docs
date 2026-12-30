@@ -207,6 +207,7 @@ k3s 的升级规则见[升级 k3s](/operations/upgrade#k3s)。
 | `ghcr.io`、`pkg-containers.githubusercontent.com` | Felis 的 chart 与镜像 |
 | `registry-1.docker.io`、`auth.docker.io`、`production.cloudflare.docker.com` | PostgreSQL、镜像仓库、cloudflared、Java 运行时与 k3s 组件 |
 | `sessionserver.mojang.com`、`api.mojang.com` | 验证玩家的 Minecraft 账号 |
+| `textures.minecraft.net` | 面板中的玩家头像 |
 | `launcher.mojang.com`、`piston-meta.mojang.com`、`piston-data.mojang.com`、`libraries.minecraft.net` | Minecraft 原版服务端 |
 | `fill.papermc.io`、`fill-data.papermc.io`、`api.purpurmc.org` | Paper 与 Purpur |
 | `meta.fabricmc.net`、`maven.fabricmc.net`、`meta.quiltmc.org`、`maven.quiltmc.org` | Fabric 与 Quilt |
@@ -240,7 +241,7 @@ k3s 以及服务端软件、模组与 Java 运行时的下载也使用该代理�
 curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo https_proxy= bash -s -- --dev
 ```
 
-玩家登录验证、邮件与对象存储始终直接连接。主机仍须能直接访问 `sessionserver.mojang.com` 与 `api.mojang.com`，使用第三方验证站点时还包括该站点的地址。
+玩家登录验证、玩家头像、邮件与对象存储始终直接连接。主机仍须能直接访问 `sessionserver.mojang.com` 与 `api.mojang.com`，使用第三方验证站点时还包括该站点的地址。无法直接访问 `textures.minecraft.net` 时，面板以通用图标代替正版玩家的头像，其他功能不受影响。
 
 ### 使用镜像加速地址 {#registry-mirrors}
 
