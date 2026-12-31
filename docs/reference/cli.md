@@ -203,13 +203,13 @@ sudo felis db recover [-yes] [备份名称]
 
 ### felis mirror-build-tools {#mirror-build-tools}
 
-以 CronJob `felis-build-tools` 为模板立即创建一个 Job，将服务器与程序所需的 Java 运行时和 frp 客户端复制到集群内镜像仓库；启用自定义容器镜像时，同时复制 BuildKit、Trivy 及其漏洞库。复制使用[安装时指定的代理](/guide/deployment#proxy)。
+以 CronJob `felis-build-tools` 为模板立即创建一个 Job，将服务器所需的 Java 运行时复制到集群内镜像仓库；启用自定义容器镜像时，同时复制 BuildKit、Trivy 及其漏洞库。复制使用[安装时指定的代理](/guide/deployment#proxy)。
 
 ```bash
 sudo felis mirror-build-tools [-only 工具,…]
 ```
 
-指定 `-only` 时只同步列出的工具，名称以英文逗号分隔。可用的名称按复制顺序为 `frpc`、`runtime-java25`、`runtime-java21`、`runtime-java17`、`runtime-java8`、`buildkit`、`buildkit-rootless`、`trivy`、`trivy-db` 与 `trivy-java-db`。名称有误时 Job 失败，其日志列出全部可用名称。
+指定 `-only` 时只同步列出的工具，名称以英文逗号分隔。可用的名称按复制顺序为 `runtime-java25`、`runtime-java21`、`runtime-java17`、`runtime-java8`、`buildkit`、`buildkit-rootless`、`trivy`、`trivy-db` 与 `trivy-java-db`。名称有误时 Job 失败，其日志列出全部可用名称。
 
 命令创建 Job 后输出 `job.batch/<Job 名称> created` 并立即返回。使用其中的 Job 名称查看进度：
 

@@ -15,7 +15,7 @@ A panel account is not always needed to connect to a game server; see [Web sign-
 | --- | --- |
 | Owner | Everything an admin can do, plus users, authentication sources, maintenance and backups, the audit log, and platform settings. Each platform has exactly one Owner. |
 | Admin | Create and manage all servers and [programs](/en/guide/programs), configure the login space and the lobby, and manage images and submissions. |
-| User | Manage the servers and programs they own or collaborate on. In Community hosting, also create or claim servers, create programs and submit modpacks. |
+| User | Manage the servers they own or collaborate on. In Community hosting, also create or claim servers and submit modpacks. |
 
 The Owner account is created during installation. Its role cannot be changed, and it cannot be disabled or deleted.
 
@@ -102,7 +102,7 @@ Users must first [link their Minecraft account](/en/guide/account#account-linkin
 
 ## Quotas {#quotas}
 
-A quota limits how many servers and [programs](/en/guide/programs) a user can own together, and their total memory, CPU and storage. Stopped servers and programs count as well.
+A quota limits how many servers a user can own, and the total memory, CPU and storage of these servers. Stopped servers count as well.
 
 One of two quotas applies to each user:
 
@@ -118,7 +118,7 @@ If all fields are empty, no quota applies to the user. Changing back to **Defaul
 
 ### When quotas are checked {#quota-scope}
 
-Quotas are checked when a user creates a server or a program, claims a server, increases CPU, memory or storage, or receives servers and programs through an account migration. An account whose quota includes a CPU total can claim and receive only servers with a CPU limit. Lowering a quota does not stop or delete existing servers. It only limits later operations.
+Quotas are checked when a user creates or claims a server, increases its CPU, memory or storage, or receives servers through an account migration. An account whose quota includes a CPU total can claim and receive only servers with a CPU limit. Lowering a quota does not stop or delete existing servers. It only limits later operations.
 
 The number of servers running at the same time on the whole platform is limited by the [startup and wake policy](/en/guide/platform-settings#wake-policy). The disk usage of a single server is limited by its [disk quota](/en/guide/server-resources#disk-quota).
 

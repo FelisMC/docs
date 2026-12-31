@@ -34,7 +34,7 @@ description: 按现象查找安装失败、面板无法访问、玩家无法加�
 | 一直显示「启动中」 | [服务器一直处于「启动中」](#server-stuck-starting) |
 | 显示「启动失败」 | [服务器启动失败](#server-failed) |
 | 提示「服务器连续崩溃，已停止自动重启」 | [服务器因崩溃停止](#server-crash-stopped) |
-| 提示「所需的运行环境尚未就绪」 | [运行环境不可用](#runtime-unavailable) |
+| 提示「所需的 Java 运行环境尚未就绪」 | [Java 运行时不可用](#runtime-unavailable) |
 | 无法停止 | [服务器无法停止](#server-wont-stop) |
 | 无人在线时仍持续运行 | [服务器无人时不休眠或停止](#idle-stop) |
 | 无人后停止，没有休眠 | [空闲服务器停止而没有休眠](#hibernate-fallback) |
@@ -626,11 +626,11 @@ sudo k3s kubectl -n minecraft logs <服务器>-0 -c install-server
 
 已经安装完成的服务器再次启动时不需要下载。
 
-### 运行环境不可用 {#runtime-unavailable}
+### Java 运行时不可用 {#runtime-unavailable}
 
-服务器与程序使用的 Java 运行时和 frp 客户端在安装 Felis 后自动从 Docker Hub 复制，每天更新。复制依次处理 frp 客户端与 Java 25、21、17、8，首次通常需要数分钟，完成一项后即可创建使用该项的服务器或程序。
+服务器使用的 Java 运行时在安装 Felis 后自动从 Docker Hub 复制，每天更新。复制依次处理 Java 25、21、17 与 8，首次通常需要数分钟，完成一个版本后，使用该版本的服务器即可创建。
 
-提示「所需的运行环境尚未就绪」时，等待数分钟后重试。持续出现时：
+提示「所需的 Java 运行环境尚未就绪」时，等待数分钟后重试。持续出现时：
 
 1. 查看复制进度：
 
@@ -638,7 +638,7 @@ sudo k3s kubectl -n minecraft logs <服务器>-0 -c install-server
    sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50
    ```
 
-2. 日志出现 `timeout`、`connection reset` 或 `connection refused` 时，主机无法访问 Docker Hub。按[通过代理安装](/guide/deployment#proxy)或[使用镜像加速地址](/guide/deployment#registry-mirrors)重新运行安装命令，或按[无法访问互联网的主机](#offline-build-tools)手动推送 `mirror/eclipse-temurin` 与 `mirror/frpc`。
+2. 日志出现 `timeout`、`connection reset` 或 `connection refused` 时，主机无法访问 Docker Hub。按[通过代理安装](/guide/deployment#proxy)或[使用镜像加速地址](/guide/deployment#registry-mirrors)重新运行安装命令，或按[无法访问互联网的主机](#offline-build-tools)手动推送 `mirror/eclipse-temurin`。
 3. 重新执行复制，完成后再次创建服务器或保存服务端设置：
 
    ```bash
@@ -1210,7 +1210,7 @@ sudo sysctl --system
 
 #### 无法访问互联网的主机 {#offline-build-tools}
 
-在可以访问互联网的计算机上获取以下镜像，再推送到内部镜像仓库。未启用自定义容器镜像时，只需推送 `eclipse-temurin`，以及 [frp 客户端](/guide/programs#frp)使用的 `frpc`。镜像的处理器架构须与主机相同。来源为 `docker.io` 的镜像可以经[加速地址](/guide/deployment#registry-mirrors)自动复制，主机能访问加速地址时无需手动推送。
+在可以访问互联网的计算机上获取以下镜像，再推送到内部镜像仓库。未启用自定义容器镜像时，只需推送 `eclipse-temurin`。镜像的处理器架构须与主机相同。来源为 `docker.io` 的镜像可以经[加速地址](/guide/deployment#registry-mirrors)自动复制，主机能访问加速地址时无需手动推送。
 
 | 内部名称 | 来源 |
 | --- | --- |
@@ -1220,7 +1220,6 @@ sudo sysctl --system
 | `mirror/trivy-db:2` | `mirror.gcr.io/aquasec/trivy-db:2` |
 | `mirror/trivy-java-db:1` | `mirror.gcr.io/aquasec/trivy-java-db:1` |
 | `mirror/eclipse-temurin:<8、17、21 或 25>-jre` | `docker.io/library/eclipse-temurin:<版本>-jre` |
-| `mirror/frpc:0` | `docker.io/fatedier/frpc:v0.73.0` |
 
 以下步骤在主控上执行：
 

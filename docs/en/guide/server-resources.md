@@ -82,7 +82,7 @@ The platform Owner can limit how many servers each account owns and their total 
 - increasing the CPU, memory or storage of a server;
 - receiving servers through an account transfer.
 
-All servers count towards the quota, including stopped ones, and so do [programs](/en/guide/programs) under the same rules. Lowering a quota does not affect existing servers and programs.
+All servers count towards the quota, including stopped ones. Lowering a quota does not affect existing servers.
 
 If the account has a CPU quota, every server must have a **CPU Limit** before its memory or storage can be increased.
 

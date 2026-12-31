@@ -172,7 +172,7 @@ After the connection is set up, the AI tool can use the following functions. The
 | Category | Functions |
 | --- | --- |
 | Servers | View the list, status and resource usage; start, stop, restart, create and delete servers |
-| Programs | View the list, create [programs](/en/guide/programs), view and change frp tunnels |
+| Programs | View the list, create [programs](/en/guide/programs), change what they run, such as the image and the start command, view and change frp tunnels |
 | Console | Read recent output, run console commands |
 | Files | List, search, read, write, edit by replacing text, delete |
 | Players | View online players, manage the whitelist and bans, kick players |

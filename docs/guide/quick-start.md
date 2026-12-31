@@ -97,7 +97,7 @@ sudo felis setup-link
 6. 保持勾选「创建后启动」，同意 Minecraft EULA，选择「创建」。
 7. 面板自动打开服务器页面，服务器开始启动。等待状态变为「运行中」。首次启动须下载服务端并生成世界，通常需要几分钟，当前阶段与已等待的时间显示在「控制台」标签页。
 
-提示「所需的运行环境尚未就绪」时，平台仍在下载 Java，等待数分钟后再次选择「创建」。持续出现时，见[运行环境不可用](/operations/troubleshooting#runtime-unavailable)。
+提示「所需的 Java 运行环境尚未就绪」时，平台仍在下载 Java，等待数分钟后再次选择「创建」。持续出现时，见[Java 运行时不可用](/operations/troubleshooting#runtime-unavailable)。
 
 网络较慢时，在服务器的「设置」中延长「启动时限」（默认 5 分钟）。修改对正在进行的启动同样有效。
 

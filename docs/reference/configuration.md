@@ -46,6 +46,7 @@ Felis 的配置分为四层：
 | `downloads.httpsProxy` | 空 | 下载服务端软件、模组、Java 运行时与构建工具以及检查新版本时使用的代理，例如 `http://192.168.1.10:7890`，须能从集群内的 Pod 访问。安装命令设置了 `https_proxy` 时由安装器填写，保存在 Secret `felis-download-proxy` 中，见[通过代理安装](/guide/deployment#proxy)。 |
 | `downloads.dockerMirror` | 空 | 同步 Java 运行时与构建工具时优先使用的 Docker Hub 加速地址，例如 `https://mirror.example.com`，须能从集群内的 Pod 访问。由安装选项 `--docker-mirror` 设置，见[使用镜像加速地址](/guide/deployment#registry-mirrors)。 |
 | `networkPolicies.serverEgressAllowCIDRs` | 空 | 允许游戏服务器访问的额外网段，见[网络隔离](/reference/architecture#network-isolation)。 |
+| `networkPolicies.clusterCIDRs` | `10.42.0.0/16`、`10.43.0.0/16` | 集群的 Pod 与 Service 网段，[程序](/guide/programs#network)不能访问其中的平台组件。k3s 使用其他网段时须相应修改。 |
 | `networkPolicies.velocityCIDRs` | 空 | 允许访问游戏服务器端口 25565 的额外网段，例如集群外的代理。 |
 | `networkPolicies.packageSourceCIDRs` | 空 | 构建 Pod 可以访问的外部软件源网段。为空时构建 Pod 无法访问外网。 |
 | `networkPolicies.registryNodeCIDRs` | 空 | 可以从集群内镜像仓库拉取镜像的节点地址。集群中有工作节点时由安装器填写。 |

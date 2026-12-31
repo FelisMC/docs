@@ -16,7 +16,7 @@ Felis 运行在 k3s 上，由 Helm chart `felis` 部署。控制面镜像中的 
 | felis-api | `felis` 命名空间中的 Deployment `felis-api`，单副本 | 提供内部接口、外部接口和 Web 面板；读写 PostgreSQL；创建备份、恢复、文件和构建任务；执行面板中的平台任务。见 [API 参考](/reference/api) |
 | felis-operator | Deployment `felis-operator` | 协调每台服务器的 `MinecraftServer` 自定义资源，创建并维护其 Pod、Service 和世界卷，并判断服务器是否就绪（通常通过 RCON） |
 | PostgreSQL | Deployment `felis-postgres`，数据位于卷 `felis-postgres-data` | 保存账户、服务器归属、配额、审计日志和备份索引 |
-| 镜像仓库 | Deployment `registry`，带访问控制边车 `gate` | 存放构建产出的镜像，以及构建工具、Java 运行时与 frp 客户端的镜像副本 |
+| 镜像仓库 | Deployment `registry`，带访问控制边车 `gate` | 存放构建产出的镜像，以及构建工具与 Java 运行时的镜像副本 |
 | 下载缓存 | Deployment `felis-artifacts`，数据位于卷 `felis-artifacts` | 缓存各服务器下载的服务端软件 |
 | 归档服务 | `minecraft` 命名空间中的 Deployment `felis-archive`，数据位于卷 `felis-backups` | 保存世界备份与回收归档 |
 | 节点磁盘采样 | DaemonSet `felis-node-io`，每个节点一个 Pod，不持有任何凭据 | 读取所在节点的 `/proc/diskstats`，向 felis-api 提供磁盘读写计数，面板据此计算磁盘读写延迟 |
@@ -25,7 +25,7 @@ Felis 运行在 k3s 上，由 Helm chart `felis` 部署。控制面镜像中的 
 | 登录空间 | `minecraft` 命名空间中的系统服 `login`（Limbo + Felis 登录插件） | 为尚未绑定面板账户的玩家完成游戏内登录。见[登录空间镜像](/reference/limbo) |
 | 正式大厅 | 系统服 `lobby`（Paper + Felis 大厅插件 + LuckPerms） | 玩家认证后的中转区，提供服务器菜单。见[大厅镜像](/reference/lobby) |
 | 游戏服务器 | `minecraft` 命名空间中的 Pod 与世界卷，每台服务器一个 `MinecraftServer` 资源 | 运行用户的 Minecraft 服务器：使用白名单镜像，或在 Java 运行时镜像上运行安装到世界卷中的服务端软件 |
-| 程序 | `minecraft` 命名空间中的 Pod 与存储卷，同样使用 `MinecraftServer` 资源，以 `spec.program` 区分 | 运行 frp 客户端、上传的 jar 或容器镜像，见[程序](/guide/programs) |
+| 程序 | `minecraft` 命名空间中的 Pod 与存储卷，同样使用 `MinecraftServer` 资源，以 `spec.program` 区分 | 运行管理员指定的任意镜像与命令，默认以容器内的 root 身份运行，见[程序](/guide/programs) |
 | 镜像构建 | `felis-build` 命名空间中的 Job | 使用 BuildKit 构建投稿的整合包镜像，使用 Trivy 扫描 |
 | Cloudflare 连接器 | Deployment `felis-cloudflared`，仅在访问方式为 Cloudflare Tunnel 时存在 | 将面板经 Cloudflare Tunnel 暴露到公网 |
 | 定时任务 | CronJob `felis-watchdog`、`felis-db-backup`、`felis-offsite`、`felis-update-check`、`felis-build-tools`、`felis-reaper` | 健康检查与告警、数据库备份、异地副本、版本检查、构建工具镜像同步、世界清理。见[定时任务](/operations/#scheduled-tasks) |
@@ -68,9 +68,9 @@ chart 默认启用网络策略（Helm 参数 `networkPolicies.enabled`），各�
 
 `minecraft` 命名空间：
 
-- **入站**：默认拒绝全部入站连接。游戏服务器的游戏端口 25565 只接受游戏代理的连接，RCON 端口 25575 只接受 felis-api 与 felis-operator 的连接。
-- **游戏服务器出站**（`felis-server-egress`）：只允许访问集群 DNS、下载缓存的端口 8090 和公网。公网规则中，私有、回环、链路本地、组播与保留地址段始终被排除；安装器另外把主机与各节点自身的全部地址写入 `networkPolicies.serverEgressDenyCIDRs`，公网地址也一并排除。加入新节点后，在控制节点上重新运行安装命令以更新该列表，手动添加的地址段予以保留。
-- **程序出站**：与游戏服务器相同。开放了其他[访问目标](/guide/programs#reach)的程序另有一条由 felis-operator 维护的网络策略，允许访问游戏代理、所选服务器的额外端口或指定的局域网地址；节点与 Pod 的地址始终被排除。
+- **入站**：默认拒绝全部入站连接。游戏服务器的游戏端口 25565 只接受游戏代理与程序的连接，其中登录空间、大厅与受保护的服务器不接受程序的连接（`felis-allow-game-from-programs`，由 felis-api 维护）；RCON 端口 25575 只接受 felis-api 与 felis-operator 的连接。程序接受其他程序的连接，开启「允许游戏服务器连接此程序」后也接受游戏服务器的连接。
+- **游戏服务器出站**（`felis-server-egress`）：只允许访问集群 DNS、下载缓存的端口 8090、对服务器开放的程序和公网。公网规则中，私有、回环、链路本地、组播与保留地址段始终被排除；安装器另外把主机与各节点自身的全部地址写入 `networkPolicies.serverEgressDenyCIDRs`，公网地址也一并排除。加入新节点后，在控制节点上重新运行安装命令以更新该列表，手动添加的地址段予以保留。
+- **程序出站**（`felis-program-egress`）：允许访问公网、局域网与主机，以及集群中的游戏服务器、其他程序、游戏代理与面板。集群的 Pod 与 Service 网段（`networkPolicies.clusterCIDRs`）中的其余地址与云服务商的实例元数据地址始终被排除。
 - **登录空间**（`felis-login-to-internal-api`）：游戏服务器中只有登录空间可以访问 felis-api 的内部接口 8081。
 
 `felis` 命名空间：
