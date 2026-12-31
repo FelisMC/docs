@@ -214,7 +214,7 @@ The tables below list the main endpoint groups. `{name}` in a path is the server
 | Files | `/api/v1/servers/{name}/files…`, `…/file` | `app` | Browse, edit, upload (including chunked uploads), download, unzip, rename |
 | Backups and exports | `/api/v1/backups`, `/api/v1/servers/{name}/backup`, `…/restore-backup`, `…/world/export`, `/api/v1/exports/…` | `app` | World backup list, backup now, restore, export and download |
 | Schedules | `/api/v1/servers/{name}/schedules…` | `app` | Create, change, delete and run scheduled tasks |
-| Programs | `/api/v1/programs…`, `/api/v1/programs/{name}/frp` | `app` | List, create and change programs; read and save frp tunnels. Starting, stopping, files, backups, schedules, collaborators and deletion use `/api/v1/servers/{name}/…`; operations that exist for game servers only return `409 not_for_programs`. See [Programs](/en/guide/programs) |
+| Programs | `/api/v1/programs…`, `/api/v1/programs/{name}/frp` | `admin` | List, create and change programs; read and save frp tunnels. Starting, stopping, files, backups, schedules and deletion use `/api/v1/servers/{name}/…`; operations that exist for game servers only return `409 not_for_programs`. See [Programs](/en/guide/programs) |
 | My submissions | `/api/v1/me/submissions…` | `app` | Modpack submissions and uploads |
 | Server administration | `POST /api/v1/servers`, `PATCH /api/v1/servers/{name}`, `/api/v1/fleet`, `/api/v1/nodes`, `/api/v1/servers/{name}/migrations…` | `admin` | Create and change servers, the platform-wide server list, execution nodes, server migration |
 | Images and builds | `/api/v1/images`, `/api/v1/images/build…` | `admin` | The image whitelist; builds, build logs, cancellation, security scans and SBOMs |
