@@ -97,7 +97,7 @@ If the page does not open, see [The panel does not open](/en/operations/troubles
 6. Keep **Start after creation** ticked, accept the Minecraft EULA and select **Create**.
 7. The panel opens the page of the server, which begins to start. Wait until the status changes to **Running**. The first start downloads the server software and generates the world, which usually takes a few minutes; the current stage and the elapsed time are shown on the **Console** tab.
 
-If a message says that the required Java runtime is not ready yet, the platform is still downloading Java. Wait a few minutes and select **Create** again. If the message persists, see [The Java runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).
+If a message says that the required runtime is not ready yet, the platform is still downloading Java. Wait a few minutes and select **Create** again. If the message persists, see [The runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).
 
 On a slow network, raise the **Start time limit** in the **Settings** of the server (5 minutes by default). The change also applies to a start that is in progress.
 

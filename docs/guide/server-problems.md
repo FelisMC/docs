@@ -87,7 +87,7 @@ searchWords:
 - **使用其他核心**：通常是下载站暂时无法访问。等待数分钟后选择「重试启动」，或改选其他构建。
 - 多次重试仍然失败时，按安装输出中的错误处理。
 
-提示「所需的 Java 运行环境尚未就绪」时，平台仍在下载运行环境，安装后的首次下载通常需要数分钟，稍后重试。持续出现时，见[Java 运行时不可用](/operations/troubleshooting#runtime-unavailable)。
+提示「所需的运行环境尚未就绪」时，平台仍在下载 Java，安装后的首次下载通常需要数分钟，稍后重试。持续出现时，见[运行环境不可用](/operations/troubleshooting#runtime-unavailable)。
 
 ## 平台限制 {#platform-limits}
 

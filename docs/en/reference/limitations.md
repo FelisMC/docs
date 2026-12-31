@@ -23,6 +23,8 @@ Felis is in early development. It is for testing only and should not be used in 
 
 - **No SFTP or FTP.** Upload and download files on the **Files** tab of the panel; see [File manager](/en/guide/files).
 - <span id="host-network"></span>**Servers cannot reach the local network by default.** If a plugin needs a database in the local network, add an exception with the Helm value `networkPolicies.serverEgressAllowCIDRs`; for how to set it, see [Helm values](/en/reference/configuration#helm-values).
+- **Programs cannot connect to the game port of a server.** A Velocity or BungeeCord of your own cannot use the servers of the platform as backends; players join through the game entry of the platform. See [Reachable targets](/en/guide/programs#reach).
+- **Programs cannot run as root.** If a container image requires root, use a rootless image of the same software; see [Running a container image](/en/guide/programs#image).
 
 ## Installation and upgrades {#installation}
 

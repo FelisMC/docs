@@ -34,7 +34,7 @@ Two kinds of problems can be examined in the panel first: for messages shown by 
 | The state stays at **Starting** | [A server stays at Starting](#server-stuck-starting) |
 | The state is **Failed to start** | [A server failed to start](#server-failed) |
 | The panel shows "The server kept crashing and is no longer restarted" | [A server was stopped after crashes](#server-crash-stopped) |
-| The panel shows "The required Java runtime is not ready yet" | [The Java runtime is unavailable](#runtime-unavailable) |
+| The panel shows "The required runtime is not ready yet" | [The runtime is unavailable](#runtime-unavailable) |
 | A server cannot be stopped | [A server does not stop](#server-wont-stop) |
 | A server keeps running with nobody online | [An idle server does not hibernate or stop](#idle-stop) |
 | An idle server stops instead of hibernating | [An idle server stops instead of hibernating](#hibernate-fallback) |
@@ -626,11 +626,11 @@ sudo k3s kubectl -n minecraft logs <server>-0 -c install-server
 
 Servers that have been installed do not need to download anything when they start again.
 
-### The Java runtime is unavailable {#runtime-unavailable}
+### The runtime is unavailable {#runtime-unavailable}
 
-The Java runtimes used by servers are copied from Docker Hub automatically after Felis has been installed, and are updated daily. Java 25, 21, 17 and 8 are copied in this order. The first copy usually takes a few minutes, and servers that use a version can be created as soon as that version has been copied.
+The Java runtimes and the frp client used by servers and programs are copied from Docker Hub automatically after Felis has been installed, and are updated daily. The frp client and Java 25, 21, 17 and 8 are copied in this order. The first copy usually takes a few minutes, and servers and programs that use one of them can be created as soon as it has been copied.
 
-If the panel shows "The required Java runtime is not ready yet", try again after a few minutes. If the message persists:
+If the panel shows "The required runtime is not ready yet", try again after a few minutes. If the message persists:
 
 1. Check the progress of the copy:
 
@@ -638,7 +638,7 @@ If the panel shows "The required Java runtime is not ready yet", try again after
    sudo k3s kubectl -n felis logs -l app.kubernetes.io/component=build-tools --tail=50
    ```
 
-2. If the log shows `timeout`, `connection reset` or `connection refused`, the host cannot reach Docker Hub. Run the install command again as described in [Install through a proxy](/en/guide/deployment#proxy) or [Use a registry mirror](/en/guide/deployment#registry-mirrors), or push `mirror/eclipse-temurin` manually as described in [Hosts without internet access](#offline-build-tools).
+2. If the log shows `timeout`, `connection reset` or `connection refused`, the host cannot reach Docker Hub. Run the install command again as described in [Install through a proxy](/en/guide/deployment#proxy) or [Use a registry mirror](/en/guide/deployment#registry-mirrors), or push `mirror/eclipse-temurin` and `mirror/frpc` manually as described in [Hosts without internet access](#offline-build-tools).
 3. Run the copy again. When it has finished, create the server or save its software settings again:
 
    ```bash
@@ -1210,7 +1210,7 @@ sudo sysctl --system
 
 #### Hosts without internet access {#offline-build-tools}
 
-Get the following images on a computer with internet access, then push them to the internal image registry. If custom container images are not turned on, only `eclipse-temurin` is needed. The images must match the processor architecture of the host. Images from `docker.io` can be copied automatically through a [mirror](/en/guide/deployment#registry-mirrors), and need not be pushed manually if the host can reach one.
+Get the following images on a computer with internet access, then push them to the internal image registry. If custom container images are not turned on, only `eclipse-temurin` is needed, and `frpc` for [frp clients](/en/guide/programs#frp). The images must match the processor architecture of the host. Images from `docker.io` can be copied automatically through a [mirror](/en/guide/deployment#registry-mirrors), and need not be pushed manually if the host can reach one.
 
 | Internal name | Source |
 | --- | --- |
@@ -1220,6 +1220,7 @@ Get the following images on a computer with internet access, then push them to t
 | `mirror/trivy-db:2` | `mirror.gcr.io/aquasec/trivy-db:2` |
 | `mirror/trivy-java-db:1` | `mirror.gcr.io/aquasec/trivy-java-db:1` |
 | `mirror/eclipse-temurin:<8, 17, 21 or 25>-jre` | `docker.io/library/eclipse-temurin:<version>-jre` |
+| `mirror/frpc:0` | `docker.io/fatedier/frpc:v0.73.0` |
 
 Then, on the controller:
 

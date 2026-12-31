@@ -47,7 +47,8 @@ description: The meaning of common terms in the Felis panel and documentation.
 | Stop | Ending the server process. The world is loaded again at the next start. |
 | Claim | Taking ownership of a server that has no owner. Available in Community hosting only. |
 | Give up | The server owner hands the server back. The world is archived first, and the server is then removed. |
-| Quota | How many servers an account can own, and their total memory, CPU and storage. |
+| Program | Software that runs next to the game servers, such as an frp client; see [Programs](/en/guide/programs). |
+| Quota | How many servers and programs an account can own together, and their total memory, CPU and storage. |
 
 ## Backups {#backups}
 

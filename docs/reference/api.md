@@ -214,6 +214,7 @@ AI 工具等应用可以通过 OAuth 2.1 授权码流程（PKCE，`S256`）取�
 | 文件 | `/api/v1/servers/{name}/files…`、`…/file` | `app` | 浏览、编辑、上传（含分片上传）、下载、解压、重命名 |
 | 备份与导出 | `/api/v1/backups`、`/api/v1/servers/{name}/backup`、`…/restore-backup`、`…/world/export`、`/api/v1/exports/…` | `app` | 世界备份列表、立即备份、恢复、导出与下载 |
 | 计划任务 | `/api/v1/servers/{name}/schedules…` | `app` | 计划任务的增删改与立即执行 |
+| 程序 | `/api/v1/programs…`、`/api/v1/programs/{name}/frp` | `app` | 列出、创建与修改程序，读取与保存 frp 隧道。启停、文件、备份、计划任务、协作者与删除使用 `/api/v1/servers/{name}/…`；仅适用于游戏服务器的操作返回 `409 not_for_programs`。见[程序](/guide/programs) |
 | 我的提交 | `/api/v1/me/submissions…` | `app` | 整合包投稿与上传 |
 | 服务器管理 | `POST /api/v1/servers`、`PATCH /api/v1/servers/{name}`、`/api/v1/fleet`、`/api/v1/nodes`、`/api/v1/servers/{name}/migrations…` | `admin` | 创建与修改服务器、全平台服务器列表、执行节点、服务器迁移 |
 | 镜像与构建 | `/api/v1/images`、`/api/v1/images/build…` | `admin` | 镜像白名单；构建、构建日志、取消、安全扫描与 SBOM |

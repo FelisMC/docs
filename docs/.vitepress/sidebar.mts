@@ -30,6 +30,7 @@ const groups: Group[] = [
       ['/guide/server-resources', '性能与资源', 'Performance and resources'],
       ['/guide/collaborators', '协作者', 'Collaborators'],
       ['/guide/delete-server', '删除与找回', 'Deleting and recovering'],
+      ['/guide/programs', '程序与 frp', 'Programs and frp'],
     ],
   },
   {

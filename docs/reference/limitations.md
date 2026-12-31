@@ -23,6 +23,8 @@ Felis 处于早期开发阶段，仅供测试，不应用于生产环境。本�
 
 - **不提供 SFTP 与 FTP。** 使用面板的「文件」标签页上传与下载，见[文件管理](/guide/files)。
 - <span id="host-network"></span>**服务器默认无法访问局域网。** 插件需要连接局域网中的数据库时，须通过 Helm 参数 `networkPolicies.serverEgressAllowCIDRs` 添加例外，设置方法见[Helm 参数](/reference/configuration#helm-values)。
+- **程序不能连接服务器的游戏端口。** 自行运行的 Velocity 或 BungeeCord 不能将平台中的服务器作为后端，玩家连接须经由平台的游戏入口，见[访问范围](/guide/programs#reach)。
+- **程序不能以 root 身份运行。** 需要 root 的容器镜像应改用同一软件的免 root 镜像，见[运行容器镜像](/guide/programs#image)。
 
 ## 安装与升级 {#installation}
 

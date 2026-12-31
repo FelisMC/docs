@@ -87,7 +87,7 @@ If the panel shows "The server software could not be installed", the server file
 - **Other server software**: the download site is usually unavailable for a moment. Wait a few minutes and select **Retry start**, or choose another build.
 - If several attempts fail, act on the error in the installation output.
 
-If the message says "The required Java runtime is not ready yet", the platform is still downloading the runtime. The first download after installation usually takes a few minutes; try again later. If the message persists, see [The Java runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).
+If the message says "The required runtime is not ready yet", the platform is still downloading Java. The first download after installation usually takes a few minutes; try again later. If the message persists, see [The runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).
 
 ## Platform limits {#platform-limits}
 

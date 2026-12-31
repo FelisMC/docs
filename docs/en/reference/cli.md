@@ -203,13 +203,13 @@ sudo felis db recover [-yes] [backup name]
 
 ### felis mirror-build-tools {#mirror-build-tools}
 
-Creates a Job from the CronJob `felis-build-tools` right away, which copies the Java runtimes servers need into the in-cluster registry. With custom container images turned on, it also copies BuildKit, Trivy and its vulnerability databases. The copy uses the [proxy given at installation](/en/guide/deployment#proxy).
+Creates a Job from the CronJob `felis-build-tools` right away, which copies the Java runtimes and the frp client that servers and programs need into the in-cluster registry. With custom container images turned on, it also copies BuildKit, Trivy and its vulnerability databases. The copy uses the [proxy given at installation](/en/guide/deployment#proxy).
 
 ```bash
 sudo felis mirror-build-tools [-only tool,…]
 ```
 
-With `-only`, only the listed tools are synced; separate their names with commas. The available names, in the order they are copied, are `runtime-java25`, `runtime-java21`, `runtime-java17`, `runtime-java8`, `buildkit`, `buildkit-rootless`, `trivy`, `trivy-db` and `trivy-java-db`. If a name is wrong, the Job fails and its log lists all available names.
+With `-only`, only the listed tools are synced; separate their names with commas. The available names, in the order they are copied, are `frpc`, `runtime-java25`, `runtime-java21`, `runtime-java17`, `runtime-java8`, `buildkit`, `buildkit-rootless`, `trivy`, `trivy-db` and `trivy-java-db`. If a name is wrong, the Job fails and its log lists all available names.
 
 Once the Job is created, the command prints `job.batch/<Job name> created` and returns immediately. Use the Job name in that line to follow the progress:
 

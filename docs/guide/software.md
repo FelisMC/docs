@@ -190,4 +190,4 @@ LuckPerms 等模组在登录阶段读取玩家数据，要求转发组件提前�
 - 平台安装的 FabricProxy-Lite 在下次启动时删除，因为它在没有转发密钥时拒绝所有玩家。`config/FabricProxy-Lite.toml` 中填有密钥时保留。
 - Fabric API、Quilted Fabric API 与 Proxy Compatible Forge 保留，可以自行更新或删除。
 
-世界备份包含整个世界卷，包括上述文件。运行时镜像由平台复制到集群内的镜像仓库，相关错误见[Java 运行时不可用](/operations/troubleshooting#runtime-unavailable)。
+世界备份包含整个世界卷，包括上述文件。运行时镜像由平台复制到集群内的镜像仓库，相关错误见[运行环境不可用](/operations/troubleshooting#runtime-unavailable)。

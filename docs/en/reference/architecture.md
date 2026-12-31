@@ -16,7 +16,7 @@ Felis runs on k3s and is deployed by the Helm chart `felis`. The `felis` binary 
 | felis-api | The Deployment `felis-api` in the `felis` namespace, one replica | Serves the internal face, the external face and the web panel; reads and writes PostgreSQL; creates backup, restore, file and build jobs; runs the platform tasks requested from the panel. See the [API reference](/en/reference/api) |
 | felis-operator | The Deployment `felis-operator` | Reconciles each server's `MinecraftServer` custom resource, creates and maintains its Pod, Service and world volume, and decides when the server is ready (usually through RCON) |
 | PostgreSQL | The Deployment `felis-postgres`, with its data on the volume `felis-postgres-data` | Stores accounts, server ownership, quotas, the audit log and the backup index |
-| Image registry | The Deployment `registry`, with the access-control sidecar `gate` | Holds the images builds produce, and copies of the build tool images and the Java runtimes |
+| Image registry | The Deployment `registry`, with the access-control sidecar `gate` | Holds the images builds produce, and copies of the build tool images, the Java runtimes and the frp client |
 | Download cache | The Deployment `felis-artifacts`, with its data on the volume `felis-artifacts` | Caches the server software that servers download |
 | Archive service | The Deployment `felis-archive` in the `minecraft` namespace, with its data on the volume `felis-backups` | Keeps world backups and reclaim archives |
 | Node disk sampler | The DaemonSet `felis-node-io`, one pod per node, holding no credentials | Reads its node's `/proc/diskstats` and serves the disk read and write counters to felis-api, from which the panel computes disk latency |
@@ -25,6 +25,7 @@ Felis runs on k3s and is deployed by the Helm chart `felis`. The `felis` binary 
 | Login space | The system server `login` in the `minecraft` namespace (Limbo with the Felis login plugin) | Completes the in-game sign-in for players who have not linked a panel account. See [Login space image](/en/reference/limbo) |
 | Lobby | The system server `lobby` (Paper with the Felis lobby plugin and LuckPerms) | The post-authentication hub, with the server menu. See [Lobby image](/en/reference/lobby) |
 | Game servers | A Pod and a world volume in the `minecraft` namespace, one `MinecraftServer` resource per server | Run the users' Minecraft servers: from a whitelisted image, or as server software installed on the world volume and run on a Java runtime image |
+| Programs | A Pod and a volume in the `minecraft` namespace, also a `MinecraftServer` resource, told apart by `spec.program` | Run an frp client, an uploaded jar or a container image. See [Programs](/en/guide/programs) |
 | Image builds | Jobs in the `felis-build` namespace | Build submitted modpack images with BuildKit and scan them with Trivy |
 | Cloudflare connector | The Deployment `felis-cloudflared`, present only with the Cloudflare Tunnel access method | Exposes the panel to the internet through Cloudflare Tunnel |
 | Scheduled tasks | The CronJobs `felis-watchdog`, `felis-db-backup`, `felis-offsite`, `felis-update-check`, `felis-build-tools` and `felis-reaper` | Health checks and alerts, database backups, the off-site copy, version checks, the build tool image sync and world cleanup. See [Scheduled tasks](/en/operations/#scheduled-tasks) |
@@ -69,10 +70,12 @@ The `minecraft` namespace:
 
 - **Inbound**: every inbound connection is denied by default. A game server's game port 25565 accepts connections only from the game proxy, and the RCON port 25575 only from felis-api and felis-operator.
 - **Game server outbound** (`felis-server-egress`): only the cluster DNS, port 8090 of the download cache and the internet are reachable. The internet rule always excludes private, loopback, link-local, multicast and reserved ranges; the installer also writes every address of the host and of each node into `networkPolicies.serverEgressDenyCIDRs`, so their public addresses are excluded as well. After adding a node, run the install command again on the controller node to update that list; ranges added by hand are kept.
+- **Program outbound**: the same as for game servers. A program with further [reachable targets](/en/guide/programs#reach) has a network policy of its own, maintained by felis-operator, which admits the game proxy, the extra ports of the selected servers or the given local network addresses. The addresses of nodes and Pods always stay excluded.
 - **Login space** (`felis-login-to-internal-api`): among the game servers, only the login space can reach the felis-api internal face on 8081.
 
 The `felis` namespace:
 
+- **Game proxy** (`felis-velocity-ingress`): the game port is open to every source. The tunnel port 25566 accepts connections only from programs; it takes the players an frp client forwards and learns their real IP addresses through the PROXY protocol.
 - **PostgreSQL**: accepts connections only from felis-api, the database backup, off-site copy, version check, watchdog, build tool sync and world cleanup jobs, and the world backup jobs.
 - **Image registry**: accepts connections only from the `felis-build` namespace, felis-api, the build tool sync job and the off-site copy job; in a multi-node deployment, the worker addresses are allowed through `networkPolicies.registryNodeCIDRs`.
 - **felis-api**: the external face is open to every source; the internal face on 8081 accepts connections only from the control-plane components, the game proxy, build jobs, the login space and the world maintenance jobs. With the Cloudflare Tunnel access method, the external face accepts connections only from the Cloudflare connector, and the Service `felis-api` becomes a ClusterIP with no NodePort.

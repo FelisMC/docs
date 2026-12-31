@@ -2,7 +2,7 @@
 title: 常见问题
 description: 关于硬件要求、域名、账号、服务器管理、备份、登录与更换主机的常见问题。
 searchWords:
-  no-public-ip: frp
+  no-public-ip: frp 内网穿透
   rename: 改名字
   move-host: 换机器 新机器
 ---
@@ -35,7 +35,7 @@ Docker 可以与 Felis 共存。其他程序占用 25565 或 30443 端口时，�
 
 ### 没有公网 IP 可以使用吗？ {#no-public-ip}
 
-同一局域网内的设备可以使用主机的局域网 IP 连接。从外网连接须具有公网 IP，或自行使用内网穿透服务转发 25565/tcp；Felis 不提供内网穿透功能。面板可以通过 [Cloudflare Tunnel](/operations/access#cloudflare) 访问，但该方式不转发游戏连接。
+可以。同一局域网内的设备使用主机的局域网 IP 连接。从外网连接时，可以准备一台 frp 服务器，并在平台中[创建 frp 客户端](/guide/programs#frp)转发玩家的连接。面板可以通过 [Cloudflare Tunnel](/operations/access#cloudflare) 访问，该方式不转发游戏连接。
 
 确认宽带是否具有公网 IP：在负责拨号的设备（路由器或光猫）的状态页查看 WAN 口的 IPv4 地址，与 IP 查询网站显示的地址比较。查询时关闭代理与 VPN。
 

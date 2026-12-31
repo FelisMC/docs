@@ -190,4 +190,4 @@ After a change to a custom jar, the platform no longer updates the components in
 - FabricProxy-Lite is deleted at the next start if the platform installed it, because it turns every player away when it has no forwarding secret. It is kept if `config/FabricProxy-Lite.toml` contains a secret.
 - Fabric API, Quilted Fabric API and Proxy Compatible Forge are kept. You can update or delete them.
 
-World backups contain the whole world volume, including these files. The platform copies the runtime images to the registry in the cluster; for related errors, see [The Java runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).
+World backups contain the whole world volume, including these files. The platform copies the runtime images to the registry in the cluster; for related errors, see [The runtime is unavailable](/en/operations/troubleshooting#runtime-unavailable).

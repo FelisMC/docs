@@ -35,7 +35,7 @@ Yes. Players connect with the public IP address of the host. If the platform has
 
 ### Can it be used without a public IP? {#no-public-ip}
 
-Devices on the same local network can connect with the local IP address of the host. Connections from the internet require a public IP, or a tunnelling service of your own that forwards 25565/tcp; Felis does not provide one. The panel can be reached through [Cloudflare Tunnel](/en/operations/access#cloudflare), which does not carry game connections.
+Yes. Devices on the same local network connect with the local IP address of the host. For connections from the internet, prepare an frp server and [create an frp client](/en/guide/programs#frp) on the platform, which forwards the connections of the players. The panel can be reached through [Cloudflare Tunnel](/en/operations/access#cloudflare), which does not carry game connections.
 
 To check whether an internet connection has a public IP, look up the IPv4 address of the WAN port on the status page of the device that dials in (the router or the modem), and compare it with the address shown by an IP lookup website. Turn off proxies and VPNs for the lookup.
 
