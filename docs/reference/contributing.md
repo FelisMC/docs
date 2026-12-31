@@ -22,7 +22,7 @@ description: Felis 的仓库结构、本地开发流程、测试与检查、代�
 | `scripts/` | 开发辅助脚本，例如图标导出脚本 `generate-icons.cjs` |
 | `Dockerfile` | 控制面镜像 |
 | `bootstrap_asset.go` | 把安装器、CRD 和游戏镜像所需的源码嵌入 `felis` 二进制 |
-| `.github/workflows/` | `ci.yml`（拉取请求与 `main` 分支的检查）、`e2e.yml`（在全新的 k3s 上端到端部署）、`containers.yml`（构建并发布镜像与 Helm chart）、`release.yml`（发布） |
+| `.github/workflows/` | `ci.yml`（拉取请求与 `main` 分支的检查）、`e2e.yml`（在全新的 k3s 上端到端部署，每晚与发布前运行）、`containers.yml`（构建并发布镜像与 Helm chart）、`release.yml`（发布） |
 
 `internal/` 中的主要包：
 
@@ -131,7 +131,7 @@ curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.s
 | Go 格式 | `gofmt -l .` 不得输出任何文件 |
 | Go 静态检查 | `go vet ./...`；staticcheck（版本固定在 `ci.yml` 中） |
 | Go 测试 | `go test -race ./...` |
-| Go 漏洞检查 | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` |
+| Go 漏洞检查 | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...`，仅在 `main` 分支与发布时运行 |
 | PostgreSQL 集成测试 | `go test -race -tags pgint -count=1 ./internal/pgint/`，针对 PostgreSQL 13 和 18 |
 | Shell 脚本 | 按各脚本的 shebang 检查语法；shellcheck 0.12.0（`-S warning`） |
 | 告警规则 | `promtool check rules` |

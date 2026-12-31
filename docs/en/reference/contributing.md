@@ -22,7 +22,7 @@ This page explains how to take part in Felis development: the repository layout,
 | `scripts/` | Development helper scripts, such as the icon export script `generate-icons.cjs` |
 | `Dockerfile` | The control-plane image |
 | `bootstrap_asset.go` | Embeds the installer, the CRD and the sources the game images need into the `felis` binary |
-| `.github/workflows/` | `ci.yml` (checks on pull requests and `main`), `e2e.yml` (end-to-end deployment on a fresh k3s), `containers.yml` (builds and publishes the images and the Helm chart), `release.yml` (releases) |
+| `.github/workflows/` | `ci.yml` (checks on pull requests and `main`), `e2e.yml` (end-to-end deployment on a fresh k3s, every night and before a release), `containers.yml` (builds and publishes the images and the Helm chart), `release.yml` (releases) |
 
 The main packages in `internal/`:
 
@@ -131,7 +131,7 @@ Continuous integration (`.github/workflows/ci.yml`) runs these checks on pull re
 | Go formatting | `gofmt -l .` must list no files |
 | Go static analysis | `go vet ./...`; staticcheck (version pinned in `ci.yml`) |
 | Go tests | `go test -race ./...` |
-| Go vulnerability check | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...` |
+| Go vulnerability check | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...`, only on `main` and for releases |
 | PostgreSQL integration tests | `go test -race -tags pgint -count=1 ./internal/pgint/`, against PostgreSQL 13 and 18 |
 | Shell scripts | Syntax check with the interpreter each script's shebang names; shellcheck 0.12.0 (`-S warning`) |
 | Alert rules | `promtool check rules` |
