@@ -138,8 +138,6 @@ for f in $(git ls-files '*.sh'); do bash -n "$f"; done
 shellcheck -S warning $(git ls-files '*.sh')
 ```
 
-The end-to-end tests run in the `e2e` workflow on GitHub Actions: they deploy the Helm chart on a fresh k3s and check players joining, creating and deleting servers, the admission policies, and the Compose deployment of Felis-nano. The workflow runs every night and before a release, can be started by hand on the Actions page, and is not triggered by pull requests. The tests need a fresh host that can install k3s and are not meant for a development machine.
-
 **Alert rules**: with Prometheus's `promtool`:
 
 ```bash

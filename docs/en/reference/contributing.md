@@ -17,12 +17,12 @@ This page explains how to take part in Felis development: the repository layout,
 | `api/openapi.yaml` | The OpenAPI definition of the HTTP API, published at [/openapi.yaml](/openapi.yaml) |
 | `panel/` | The React and Vite web panel; `panel/dev/` is the local mock API |
 | `plugins/` | The Velocity, Limbo and Paper plugins and the loader mods; see [Server plugins](/en/reference/plugins) |
-| `deploy/` | The installer `install.sh`, the uninstall script `uninstall.sh`, the system server image Dockerfiles (`limbo/`, `lobby/`, `paper/`, `velocity/`), the Felis-nano Compose deployment `nano/`, the game component lock `game-stack.lock`, the CRD definitions `crd/`, the release asset script and the end-to-end test scripts |
+| `deploy/` | The installer `install.sh`, the uninstall script `uninstall.sh`, the system server image Dockerfiles (`limbo/`, `lobby/`, `paper/`, `velocity/`), the Felis-nano Compose deployment `nano/`, the game component lock `game-stack.lock`, the CRD definitions `crd/`, the release asset script and the test script for server software |
 | `assets/` | Brand icons; see [Brand icons](#brand-icons) |
 | `scripts/` | Development helper scripts, such as the icon export script `generate-icons.cjs` |
 | `Dockerfile` | The control-plane image |
 | `bootstrap_asset.go` | Embeds the installer, the CRD and the sources the game images need into the `felis` binary |
-| `.github/workflows/` | `ci.yml` (checks on pull requests and `main`), `e2e.yml` (end-to-end deployment on a fresh k3s, every night and before a release), `containers.yml` (builds and publishes the images and the Helm chart), `release.yml` (releases) |
+| `.github/workflows/` | `ci.yml` (checks on pull requests and `main`), `containers.yml` (builds and publishes the images and the Helm chart), `release.yml` (releases) |
 
 The main packages in `internal/`:
 
@@ -118,7 +118,7 @@ For a complete integration and acceptance environment, use a clean Linux virtual
 curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
 ```
 
-To verify changes not yet merged into `main`, build the control-plane image, import it into k3s's containerd, and deploy from the local chart. The steps in `e2e.yml` that build the image (Build local linux/amd64 …), import it into k3s (Install k3s and import built image) and deploy the chart (Deploy Felis Helm chart) give the complete commands. See [Release channels](/en/guide/deployment#channels) for the channels and installer behaviour.
+To verify changes not yet merged into `main`, [build the control-plane image](/en/guide/building#images), import it into k3s's containerd, and run `helm upgrade` with the repository's `charts/felis`. `image.repository` and `image.tag` name that image; `velocity.image`, `velocity.loginImage` and `velocity.lobbyImage` name the images of the proxy, the login space and the lobby. Try changes to installation, upgrades or backups there by hand. See [Release channels](/en/guide/deployment#channels) for the channels and installer behaviour.
 
 The image's version determines what `felis update` compares against. When testing update features, stamp a version with the Dockerfile's `FELIS_VERSION` build argument; an unstamped `go build` reports `dev` and has update reporting disabled. See [Backend](/en/guide/building#backend).
 

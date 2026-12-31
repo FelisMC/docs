@@ -138,8 +138,6 @@ for f in $(git ls-files '*.sh'); do bash -n "$f"; done
 shellcheck -S warning $(git ls-files '*.sh')
 ```
 
-端到端测试在 GitHub Actions 的 `e2e` 工作流中运行：在全新的 k3s 上部署 Helm chart，检查玩家进服、服务器的创建与删除和准入策略，以及 Felis-nano 的 Compose 部署。该工作流每晚与发布前运行，拉取请求不触发，也可以在 Actions 页面手动启动。它需要可以安装 k3s 的全新主机，不适合在开发机上运行。
-
 **告警规则**：使用 Prometheus 的 `promtool`：
 
 ```bash

@@ -17,12 +17,12 @@ description: Felis 的仓库结构、本地开发流程、测试与检查、代�
 | `api/openapi.yaml` | HTTP API 的 OpenAPI 定义，发布在 [/openapi.yaml](/openapi.yaml) |
 | `panel/` | React 与 Vite Web 面板；`panel/dev/` 是本地模拟 API |
 | `plugins/` | Velocity、Limbo、Paper 插件与加载器模组，见[服务端插件](/reference/plugins) |
-| `deploy/` | 安装器 `install.sh`、卸载脚本 `uninstall.sh`、系统服镜像的 Dockerfile（`limbo/`、`lobby/`、`paper/`、`velocity/`）、Felis-nano 的 Compose 部署 `nano/`、游戏组件版本锁 `game-stack.lock`、CRD 定义 `crd/`、发布资产脚本和端到端测试脚本 |
+| `deploy/` | 安装器 `install.sh`、卸载脚本 `uninstall.sh`、系统服镜像的 Dockerfile（`limbo/`、`lobby/`、`paper/`、`velocity/`）、Felis-nano 的 Compose 部署 `nano/`、游戏组件版本锁 `game-stack.lock`、CRD 定义 `crd/`、发布资产脚本和服务端软件的测试脚本 |
 | `assets/` | 品牌图标，见[品牌图标](#brand-icons) |
 | `scripts/` | 开发辅助脚本，例如图标导出脚本 `generate-icons.cjs` |
 | `Dockerfile` | 控制面镜像 |
 | `bootstrap_asset.go` | 把安装器、CRD 和游戏镜像所需的源码嵌入 `felis` 二进制 |
-| `.github/workflows/` | `ci.yml`（拉取请求与 `main` 分支的检查）、`e2e.yml`（在全新的 k3s 上端到端部署，每晚与发布前运行）、`containers.yml`（构建并发布镜像与 Helm chart）、`release.yml`（发布） |
+| `.github/workflows/` | `ci.yml`（拉取请求与 `main` 分支的检查）、`containers.yml`（构建并发布镜像与 Helm chart）、`release.yml`（发布） |
 
 `internal/` 中的主要包：
 
@@ -118,7 +118,7 @@ curl -X POST http://127.0.0.1:5173/api/v1/__mock/reset
 curl -fsSL https://raw.githubusercontent.com/FelisMC/Felis/main/deploy/install.sh | sudo bash -s -- --dev
 ```
 
-验证尚未合入 `main` 的改动时，构建控制面镜像并导入 k3s 的 containerd，再以本地 chart 部署。`e2e.yml` 中构建镜像（Build local linux/amd64 …）、导入 k3s（Install k3s and import built image）与部署 chart（Deploy Felis Helm chart）的步骤给出了完整的命令。通道和安装器行为见[发布通道](/guide/deployment#channels)。
+验证尚未合入 `main` 的改动时，先[构建控制面镜像](/guide/building#images)并导入 k3s 的 containerd，再以仓库中的 `charts/felis` 执行 `helm upgrade`。`image.repository` 与 `image.tag` 指定该镜像，`velocity.image`、`velocity.loginImage` 与 `velocity.lobbyImage` 指定代理、登录空间与大厅的镜像。改动涉及安装、升级或备份时，须在该环境中实际操作一遍。通道和安装器行为见[发布通道](/guide/deployment#channels)。
 
 镜像的版本号决定 `felis update` 的比较对象。测试更新相关功能时，通过 Dockerfile 的 `FELIS_VERSION` 构建参数写入版本号；未写入版本号的 `go build` 产物显示 `dev`，并禁用更新报告。见[后端](/guide/building#backend)。
 
